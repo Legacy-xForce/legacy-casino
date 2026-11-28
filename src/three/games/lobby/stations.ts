@@ -2,10 +2,10 @@
  * Where each station stands in the hall, and how the camera frames it.
  * Pure data (no three) so the view can share the ids and order.
  */
-export type StationId = 'slots' | 'blackjack' | 'crazy' | 'poker'
+export type StationId = 'slots' | 'blackjack' | 'crazy' | 'roulette' | 'poker'
 
 /** Left to right in the hall; also the keyboard / swipe order. */
-export const STATION_ORDER: readonly StationId[] = ['slots', 'blackjack', 'crazy', 'poker']
+export const STATION_ORDER: readonly StationId[] = ['slots', 'blackjack', 'crazy', 'roulette', 'poker']
 
 export interface StationLayout {
   id: StationId
@@ -27,5 +27,6 @@ export const STATIONS: Record<StationId, StationLayout> = {
   slots: { id: 'slots', x: -4.15, z: -2.35, yaw: 0.52, focus: [0, 1.55, 0], plate: [0, 3.2, 0.1], frame: [2.1, 2.9], elevation: 9 },
   blackjack: { id: 'blackjack', x: -2.0, z: 0.1, yaw: 0.3, focus: [0, 0.78, 0.15], plate: [0, 1.45, -0.3], frame: [2.3, 1.3], elevation: 34 },
   crazy: { id: 'crazy', x: 0.15, z: -3.05, yaw: 0, focus: [0, 1.95, 0], plate: [0, 3.75, 0.1], frame: [3.4, 3.8], elevation: 7 },
+  roulette: { id: 'roulette', x: 4.55, z: -2.6, yaw: -0.42, focus: [0, 0.94, 0], plate: [0, 2.15, 0.1], frame: [2.3, 2.3], elevation: 34 },
   poker: { id: 'poker', x: 2.85, z: -0.45, yaw: -0.34, focus: [0, 0.76, 0], plate: [0, 1.45, -0.35], frame: [2.6, 1.5], elevation: 36 },
 }

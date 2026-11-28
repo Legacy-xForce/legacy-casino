@@ -9,7 +9,8 @@
  */
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { FastForward, Minus, Plus } from '@lucide/vue'
+import { FastForward, Minus, Plus, Sparkles } from '@lucide/vue'
+import { sfx } from '@/audio'
 import Explosivo2D from '@/components/fallback/Explosivo2D.vue'
 import ExplosivoSymbol from '@/components/fallback/explosivo/ExplosivoSymbol.vue'
 import GameStage from '@/components/stage/GameStage.vue'
@@ -98,6 +99,9 @@ watch(
 )
 
 const short = computed(() => game.cost > session.balance)
+const bonusShort = computed(() => game.bonusCost > session.balance)
+/** A bought round shows its scatter-trigger spin before handing over the bonus. */
+const bonusIntro = computed(() => !!game.outcome?.bonusBuy && game.presenting && game.shown.spinIndex === 0)
 
 function spin() {
   if (game.presenting) return
@@ -110,6 +114,11 @@ function toggleAnte() {
   game.setAnte(!game.ante)
   tap(game.ante ? 'chip-place' : 'chip-collect')
 }
+function buyBonus() {
+  if (!game.canBuyBonus) return
+  sfx.play('bonus-buy')
+  void game.buyFeature()
+}
 </script>
 
 <template>
@@ -118,6 +127,7 @@ function toggleAnte() {
   </div>
   <GameShell v-else v-model:drawer="drawer" class="ex-neon" title="Esqueleto Explosivo" drawer-title="Paytable and rules" @insets="onInsets">
     <template #stage>
+      <div class="ex-stage-wrap">
       <GameStage
         ref="stageRef"
         :factory="factory"
@@ -142,6 +152,14 @@ function toggleAnte() {
           </span>
         </template>
       </GameStage>
+      <Transition name="ex-intro">
+        <div v-if="bonusIntro" class="ex-intro" aria-live="polite">
+          <span class="ex-intro__eyebrow">Feature buy</span>
+          <strong class="ex-intro__title">Bonus game</strong>
+          <span class="ex-intro__count tabular">{{ game.outcome?.freeSpins ?? config.bonusBuy.award }} free spins</span>
+        </div>
+      </Transition>
+      </div>
     </template>
 
     <template #status>
@@ -196,6 +214,17 @@ function toggleAnte() {
         </span>
       </button>
 
+      <button
+        type="button"
+        class="ex-buy hud-plate"
+        :disabled="!game.canBuyBonus"
+        :aria-label="`Buy the free spins bonus for ${format(game.bonusCost)} chips`"
+        @click="buyBonus"
+      >
+        <Sparkles :size="16" :stroke-width="1.9" aria-hidden="true" />
+        <span class="ex-buy__text">Buy bonus <span class="ex-buy__cost tabular">{{ format(game.bonusCost) }}</span></span>
+      </button>
+
       <ActionButton
         v-if="!game.presenting"
         variant="primary"
@@ -213,6 +242,7 @@ function toggleAnte() {
         <span class="sr-only">Skip animation</span>
       </ActionButton>
       <p v-if="short && !game.presenting" class="ex-short">Not enough chips for this stake.</p>
+      <p v-else-if="bonusShort && !game.presenting" class="ex-short">Not enough chips to buy the bonus.</p>
     </template>
 
     <template #drawer>
@@ -252,6 +282,13 @@ function toggleAnte() {
         {{ config.freeSpins.trigger }} or more piñatas award {{ config.freeSpins.award }} free spins; {{ config.freeSpins.retrigger }} or more during them add
         {{ config.freeSpins.retriggerAward }} more, up to {{ config.freeSpins.maxTotal }}. The multiplier does not reset between free spins and climbs on to
         {{ config.ladder.free.slice(config.ladder.base.length).map((step) => `×${step}`).join(', ') }}.
+      </p>
+      <h3>Buy the bonus</h3>
+      <p>
+        <span class="ex-inline"><Sparkles :size="14" /></span>
+        Pay {{ format(game.bonusCost) }} chips ({{ config.bonusBuy.costMultiplier }}× the stake) to skip straight to
+        {{ config.bonusBuy.award }} free spins, with the same ladder, retriggers and cap as an earned feature. The price is set from our own measured
+        feature value, so it returns about {{ pct(CALIBRATION.featureMean / config.bonusBuy.costMultiplier) }} — not the commercial game's price.
       </p>
       <h3>Ante bet and limits</h3>
       <ul>
@@ -362,6 +399,48 @@ function toggleAnte() {
   z-index: 200;
   background: #030008;
 }
+.ex-stage-wrap { position: relative; width: 100%; height: 100%; }
+.ex-intro {
+  position: absolute;
+  left: 50%;
+  top: 15%;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  padding: 0.7rem 1.6rem 0.85rem;
+  transform: translate(-50%, -50%);
+  border-radius: 10px;
+  pointer-events: none;
+  text-align: center;
+  background: radial-gradient(120% 140% at 50% 0%, rgb(58 8 56 / 0.92), rgb(8 2 20 / 0.94));
+  box-shadow: inset 0 0 0 1px var(--c-brass), 0 0 42px -10px var(--c-neon-pink);
+}
+.ex-intro__eyebrow {
+  font-family: var(--font-sans);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--c-brass);
+}
+.ex-intro__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 5vw, 3.2rem);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--c-brass-hi);
+  text-shadow: 0 0 18px color-mix(in oklab, var(--c-brass) 70%, transparent);
+}
+.ex-intro__count {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--c-ink);
+}
+.ex-intro-enter-active, .ex-intro-leave-active { transition: opacity 220ms ease, transform 220ms ease; }
+.ex-intro-enter-from, .ex-intro-leave-to { opacity: 0; transform: translate(-50%, -42%) scale(0.96); }
+@media (prefers-reduced-motion: reduce) { .ex-intro-enter-active, .ex-intro-leave-active { transition: none; } }
 .ex-popup {
   display: inline-block;
   transform: translate(-50%, -50%);
@@ -508,6 +587,29 @@ function toggleAnte() {
 .ex-ante[aria-pressed='true'] .ex-ante__switch span {
   transform: translateX(16px);
   background: var(--c-brass-hi);
+}
+.ex-buy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 52px;
+  padding: 0.4rem 0.8rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--c-brass-hi);
+  border-color: color-mix(in oklab, var(--c-brass) 45%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--c-brass) 14%, var(--c-surface-2)), var(--c-surface-2));
+}
+.ex-buy svg { color: var(--c-brass); }
+.ex-buy__text { display: grid; line-height: 1.2; text-align: left; }
+.ex-buy__cost { font-size: 0.6875rem; font-weight: 500; color: var(--c-muted); }
+.ex-buy:hover:not(:disabled) { color: var(--c-ink); border-color: var(--c-brass); box-shadow: 0 0 18px -6px var(--c-brass); }
+.ex-buy:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.ex-buy:disabled { opacity: 0.45; cursor: default; }
+@media (max-width: 560px) {
+  .ex-buy { min-height: 44px; padding: 0.3rem 0.6rem; }
 }
 .ex-short {
   width: 100%;

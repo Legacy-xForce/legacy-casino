@@ -104,7 +104,8 @@ async function present(event: SpinEvent, { signal }: PlayOptions) {
         const x = cells.reduce((sum, cell) => sum + cell.col, 0) / cells.length
         const y = cells.reduce((sum, cell) => sum + cell.row, 0) / cells.length
         callout.value = { x, y, win: event.win, multiplier: event.multiplier, key: event.stepIndex + event.spinIndex * 100 }
-        sound('cluster-pop', { rate: 1 + Math.min(event.stepIndex, 6) * 0.05 })
+        const skulls = event.clusters.some((cluster) => cluster.symbol === 'calavera')
+        sound(skulls ? 'skull-chorus' : 'cluster-pop', { rate: 1 + Math.min(event.stepIndex, 6) * 0.05 })
         await pause(480, 380)
         for (const cell of event.removed) {
           const tile = at(cell)

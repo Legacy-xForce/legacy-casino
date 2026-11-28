@@ -6,6 +6,7 @@ import MemberLedger from '@/components/lobby/MemberLedger.vue'
 import PositionsLedger from '@/components/lobby/PositionsLedger.vue'
 import RoomCrazy from '@/components/lobby/RoomCrazy.vue'
 import RoomExplosivo from '@/components/lobby/RoomExplosivo.vue'
+import RoomRoulette from '@/components/lobby/RoomRoulette.vue'
 import RoomTable from '@/components/lobby/RoomTable.vue'
 import StationNav from '@/components/lobby/StationNav.vue'
 import { greeting, useClub } from '@/components/lobby/useClub'
@@ -268,6 +269,7 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
 
         <section class="rooms" aria-label="Rooms">
           <RoomCrazy class="rooms__crazy" :players="occupancy.crazy" />
+          <RoomRoulette class="rooms__roulette" :players="occupancy.roulette" />
           <RoomExplosivo class="rooms__slots" :players="occupancy.slots" />
           <div class="rooms__cards">
             <p class="label-deco rooms__cardlabel">The card room</p>
@@ -306,6 +308,7 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
   --tint-slots: var(--c-neon-pink);
   --tint-blackjack: var(--c-neon-cyan);
   --tint-crazy: var(--c-neon-amber);
+  --tint-roulette: var(--c-win);
   --tint-poker: var(--c-neon-violet);
 }
 .hall__stage::after {
@@ -438,6 +441,9 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
 }
 .plate--crazy {
   --tint: var(--tint-crazy);
+}
+.plate--roulette {
+  --tint: var(--tint-roulette);
 }
 .plate--poker {
   --tint: var(--tint-poker);
@@ -598,7 +604,8 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: 1.25rem;
   }
-  .rooms__crazy {
+  .rooms__crazy,
+  .rooms__roulette {
     grid-column: 1 / -1;
   }
   .rooms__cards {

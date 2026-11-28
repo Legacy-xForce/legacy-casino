@@ -86,4 +86,30 @@ describe('explosivo store', () => {
     expect(await game.spin()).toBeNull()
     expect(session.balance).toBe(50)
   })
+
+  it('buys a scatter spin that grants the feature and settles it like any other round', async () => {
+    const game = useExplosivoStore()
+    const session = useSessionStore()
+    game.setRng(createSeededRng('store-buy'))
+    expect(game.bonusCost).toBe(9360)
+    const before = session.balance
+    const round = (await game.buyFeature())!
+    expect(round.bonusBuy).toBe(true)
+    expect(round.cost).toBe(9360)
+    expect(session.balance).toBe(before - 9360 + round.win)
+    expect(session.visibleBalance).toBe(session.balance)
+    expect(game.presenting).toBe(false)
+    expect(round.spins[0]!.free).toBe(false)
+    expect(round.spins[0]!.scatters).toHaveLength(3)
+    expect(round.spins.slice(1).every((s) => s.free)).toBe(true)
+  })
+
+  it('refuses a feature buy it cannot pay for', async () => {
+    const game = useExplosivoStore()
+    const session = useSessionStore()
+    session.balance = 9000
+    expect(game.canBuyBonus).toBe(false)
+    expect(await game.buyFeature()).toBeNull()
+    expect(session.balance).toBe(9000)
+  })
 })

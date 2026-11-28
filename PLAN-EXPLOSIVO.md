@@ -30,6 +30,7 @@ This plan sits on top of [PLAN-3D.md](PLAN-3D.md) (engine, look, milestones) and
 | RTP | 96.0–96.5% combined, matching PLAN.md §7.3, not the original's 94.22%. |
 | Max exposure | 2,000× stake, the PLAN.md payout ceiling (not the original's 7,500×). |
 | First playable | Everything: clusters, avalanches, multiplier, exploding wilds, free spins + retriggers, ante bet. |
+| Feature buy | Added in the same shape as the source game's Feature Buy: the purchase plays a spin that lands the scatters, then the bonus starts. Priced at 93.6× stake from our own calibration so its return is ~96.4%, not a positive-EV shortcut. |
 | Engine | Follow PLAN-3D.md: one three.js renderer, one scene, DOM HUD, outcome-first stage channel. |
 
 ### 1.1 Reference facts about the source game
@@ -39,6 +40,32 @@ symbols, the "Avalanche" cascade mechanic, "Explosivo Wilds", "Mucho
 Multipliers", a Free Spins bonus with retriggers, and an ante-bet option.
 RTP 94.22%, high volatility, 7,500× max exposure. Those figures are **not**
 copied; ours are in §2.4.
+
+Further research (2026-11-28, for the skin and the feature buy):
+
+- [Thunderkick — Esqueleto Explosivo 3](https://www.thunderkick.com/games/esqueleto-explosivo-3/):
+  Day of the Dead fiesta, 5×5 cluster pay, avalanches, exploding wilds,
+  Mucho Multipliers, Bonus Game with free spins and retriggers. The sequel
+  advertises **Feature Buy** — "hop straight in" (Thunderkick's
+  *Esqueleto Explosivo 2 – Reborn*).
+- [OLBG — Esqueleto Explosivo 3 review](https://www.olbg.com/slots/games/esqueleto-explosivo-3):
+  the commercial bonus costs **75× the bet** and its multiplier ladder reaches
+  1,024× in the feature. Those numbers are calibrated for that game; ours are not.
+- [Correct Casinos — Esqueleto Explosivo 3](https://www.correctcasinos.com/slots/esqueleto-explosivo-3/):
+  Feature Buy at 75× "triggers a spin that grants access to the Bonus Game" —
+  which is why our bought round now plays a scatter spin before the feature (§2.7).
+- [Stake — Esqueleto Explosivo 2](https://stake.com/casino/games/thunderkick-esqueleto-explosivo-2-tk):
+  3/4/5 scatters award 10/12/14 free spins; scatters and wild collection matter
+  during the feature. We keep our simpler 3+ → 10, 2+ → 5 retrigger contract (§2.4).
+- Thunderkick describes the cast as a "band of bony musicians" and the game was
+  shortlisted for a soundtrack award. We do **not** copy that music: the skulls
+  get an original synthesized mariachi call (`skull-chorus`) when a calavera
+  cluster drops.
+
+**Adaptation:** the scene now wears an original Día de Muertos night skin
+(violet sky, lit town, papel picado, marigolds) and original synthesized fiesta
+SFX; no commercial artwork, logo, music or character design is used. The feature
+buy is priced from our recorded feature mean (§2.7), not copied from the source.
 
 ---
 
@@ -171,6 +198,20 @@ trigger rate (200k seeded spins per stake) and the feature value (15k seeded
 features) and requires each to match the record within 4.5 standard errors;
 (4) runs 200k seeded full rounds as a smoke test and asserts no round pays more
 than 2,000×.
+
+### 2.7 Feature buy
+
+`bonusBuy.costMultiplier = 93.6` chips per stake, buying `bonusBuy.award = 10`
+free spins (same 50-total cap and retriggers as an earned feature). As in the
+source game's Feature Buy, the purchase plays **one spin that lands three
+scatters and hands over the bonus**, then the free spins run. The price is
+`(CALIBRATION.base.paidSpin + CALIBRATION.featureMean) / 0.963 ≈ 93.6`, so the
+bought round returns ~96.4% and cannot be farmed for free chips. The round keeps
+the 2,000× cap, including the trigger spin's win.
+`buyBonus()` in `spin.ts` is the single decision entry; the store debits the
+price, settles once, and presents the same event stream as any other round.
+Because the price is checked against the recorded feature mean in `spin.test.ts`,
+`bonusBuy` is excluded from `configFingerprint()` (it cannot change base/ante RTP).
 
 ## 3. Store and outcome-first wiring
 

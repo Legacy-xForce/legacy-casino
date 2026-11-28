@@ -460,6 +460,51 @@ export const SOUNDS: Record<SfxName, SoundDef> = {
     },
   },
 
+  /**
+   * Original synth: the skeletal mariachi band's little motif when a calavera
+   * cluster drops. A short trumpet call over shaker and a tambor tap — inspired
+   * by the theme, not a copy of the commercial game's soundtrack.
+   */
+  'skull-chorus': {
+    level: 0.5,
+    reverb: 0.32,
+    maxVoices: 2,
+    minGapMs: 280,
+    build(v) {
+      const notes = [E5, G5, A5, B5]
+      notes.forEach((freq, i) => {
+        const at = i * 0.085
+        brass(v, at, [freq], 0.075, 0.04, 0.2)
+        mallet(v, at, freq * 2, 0.09, 0.28)
+      })
+      brass(v, 0.36, [E5, A5, E6], 0.06, 0.16, 0.5)
+      tambor(v, 0, 145, 0.4)
+      for (let i = 0; i < 6; i += 1) shaker(v, i * 0.07, 0.09 + i * 0.015)
+    },
+  },
+
+  /** Original synth: a fiesta sting for jumping straight into the bonus. */
+  'bonus-buy': {
+    level: 0.62,
+    reverb: 0.3,
+    maxVoices: 1,
+    minGapMs: 500,
+    build(v) {
+      for (let i = 0; i < 14; i += 1) shaker(v, i * 0.055, 0.1 + i * 0.02)
+      tambor(v, 0, 120, 0.55)
+      ;[E4, A4, Cs5, E5].forEach((freq, i) => {
+        const at = i * 0.12
+        brass(v, at, [freq], 0.08, 0.05, 0.16)
+        mallet(v, at, freq * 2, 0.12, 0.32)
+      })
+      const hit = 0.5
+      brass(v, hit, [A4, Cs5, E5, A5], 0.075, 0.28, 0.7)
+      tambor(v, hit, 95, 0.85)
+      bell(v, hit + 0.05, E6, 0.14, 0.9)
+      shimmer(v, hit, 0.16, 0.85, 0.06)
+    },
+  },
+
   coin: {
     level: 0.81,
     reverb: 0.14,

@@ -53,6 +53,17 @@ export interface ExplosivoConfig {
     /** Scatter weight used in every base column while the ante is on. */
     scatterWeight: number
   }
+  /**
+   * Feature buy: play one spin that lands the scatters, then the free-spin round.
+   * Price in stakes = (paid-spin value + feature value) / target RTP
+   * = (0.5483 + 89.66) / 0.963 ≈ 93.6, so it cannot be farmed for positive EV.
+   * The commercial game's 75x price belongs to its own calibration, not ours.
+   */
+  bonusBuy: {
+    costMultiplier: number
+    award: number
+    maxTotal: number
+  }
   /** Cascade multipliers. The last entry repeats once reached. */
   ladder: {
     base: readonly number[]
@@ -105,6 +116,7 @@ export const EXPLOSIVO_CONFIG: ExplosivoConfig = {
     free: [FREE_COLUMN, FREE_COLUMN, FREE_COLUMN, FREE_COLUMN, FREE_COLUMN],
   },
   ante: { costPercent: 25, scatterWeight: 1903 },
+  bonusBuy: { costMultiplier: 93.6, award: 10, maxTotal: 50 },
   ladder: {
     base: [1, 2, 3, 5, 10, 20, 32],
     free: [1, 2, 3, 5, 10, 20, 32, 50, 100, 250],
@@ -124,12 +136,19 @@ export function spinCost(bet: number, ante: boolean, config: ExplosivoConfig = E
   return ante ? bet + (bet * config.ante.costPercent) / 100 : bet
 }
 
+/** Chips charged to jump straight into the free-spin feature. */
+export function bonusCost(bet: number, config: ExplosivoConfig = EXPLOSIVO_CONFIG): number {
+  return bet * config.bonusBuy.costMultiplier
+}
+
 /**
  * Stable fingerprint of everything that affects the maths (not tiers or bet levels).
  * The calibration record stores it; the RTP test fails when the config moved on.
  */
 export function configFingerprint(config: ExplosivoConfig = EXPLOSIVO_CONFIG): string {
-  const { tiers: _tiers, betLevels: _levels, ...maths } = config
+  // Bonus buy is priced from the recorded feature value and checked separately
+  // (spin.test.ts); it does not change the base/ante calibration.
+  const { tiers: _tiers, betLevels: _levels, bonusBuy: _buy, ...maths } = config
   const text = JSON.stringify(maths, (_key, value: unknown) =>
     value && typeof value === 'object' && !Array.isArray(value)
       ? Object.fromEntries(

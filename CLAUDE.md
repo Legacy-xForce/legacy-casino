@@ -12,6 +12,7 @@ on local mock data; no backend. Plans: `PLAN.md` (product, rules), `PLAN-3D.md`
 - `src/shared/` — pure game rules and config. No Vue, no three.
 - `src/shared/stage.ts` — store → presenter channel. Outcome first, then animation.
 - `src/shared/explosivo/` — Esqueleto Explosivo rules, config, calibration (the slot game; `PLAN-EXPLOSIVO.md`). Scene: `src/three/games/explosivo/`, grid kit `src/three/kit/tileGrid.ts`. Store `src/stores/explosivo.ts` (id `slots`).
+- `src/shared/roulette/` — American roulette pockets, felt, resolver and exact RTP (`PLAN-ROULETTE.md`). Scene `src/three/games/roulette/`, 2D wheel `src/components/fallback/Roulette2D.vue`, store `src/stores/roulette.ts`. The felt lives in the DOM; the scene frames itself between the HUD insets.
 - Session: `balance` is truth; HUD shows `visibleBalance`. `applyDelta(x, label, { defer: key })` + `revealPending(key)` hold a win until its presentation ends.
 - `src/stores/` — truth.
 - `src/three/core|look|fx` — engine. `src/three/kit` — cards, chips, felt. `src/three/games/*` — scenes. Contract: `src/three/core/types.ts`.

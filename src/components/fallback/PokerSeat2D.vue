@@ -17,16 +17,16 @@ function actionLabel() {
 
 <template>
   <div
-    class="flex min-h-32 flex-col items-center justify-between rounded-xl border border-dashed border-white/15 bg-black/15 p-1.5 text-center"
-    :class="[seat.isYou ? '!border-win/70 !bg-win/10' : '', toAct ? '!border-gold ring-2 ring-gold/40' : '', seat.folded ? 'opacity-50' : '']"
+    class="poker-seat"
+    :class="{ 'is-you': seat.isYou, 'is-acting': toAct, 'is-folded': seat.folded, 'is-winner': seat.isWinner }"
   >
-    <div class="flex flex-col items-center">
+    <div class="poker-seat__head">
       <Avatar :user="getUser(seat.playerId)" size="xs" :show-online="!!seat.playerId" />
-      <p class="mt-0.5 max-w-full truncate text-[9px] font-bold text-white/80">{{ seat.name }}</p>
-      <p v-if="seat.playerId" class="text-[9px] tabular text-gold">{{ seat.stack.toLocaleString() }}</p>
-      <span v-if="seat.isButton" class="mt-0.5 rounded-full bg-white/90 px-1.5 text-[8px] font-extrabold text-black">D</span>
+      <span v-if="seat.isButton" class="poker-seat__button" title="Dealer button" aria-label="Dealer button">D</span>
+      <span class="poker-seat__name">{{ seat.name }}</span>
     </div>
-    <div class="mt-1 flex min-h-12 gap-0.5">
+    <div class="poker-seat__stack tabular">{{ seat.playerId ? seat.stack.toLocaleString() : '—' }}</div>
+    <div class="poker-seat__cards">
       <PlayingCard
         v-for="card in seat.cards"
         :key="card.id"
@@ -38,16 +38,115 @@ function actionLabel() {
       />
       <button
         v-if="!seat.playerId && canSit"
-        class="focus-ring self-center rounded-md bg-white/10 px-1.5 py-0.5 text-[9px] font-bold text-white/70 hover:bg-win hover:text-black"
+        class="poker-seat__sit"
+        aria-label="Take this seat"
         @click="$emit('sit')"
-      >
-        Sit
-      </button>
+      >Sit</button>
     </div>
-    <p class="min-h-3 text-[9px] font-bold text-white/60">
-      {{ actionLabel() }}<span v-if="seat.committed" class="text-gold"> · {{ seat.committed }}</span>
-    </p>
-    <p v-if="seat.shown" class="text-[9px] text-white/70">{{ seat.shown.name }}</p>
-    <p v-if="seat.isWinner" class="text-[9px] font-extrabold text-win">WINS {{ seat.won.toLocaleString() }}</p>
+    <div class="poker-seat__foot">
+      <span>{{ actionLabel() }}</span>
+      <span v-if="seat.committed" class="poker-seat__bet tabular">{{ seat.committed }}</span>
+    </div>
+    <div v-if="seat.shown" class="poker-seat__shown">{{ seat.shown.name }}</div>
+    <div v-if="seat.isWinner" class="poker-seat__win tabular">WINS {{ seat.won.toLocaleString() }}</div>
   </div>
 </template>
+
+<style scoped>
+.poker-seat {
+  display: grid;
+  gap: 0.12rem;
+  padding: 0.3rem 0.35rem 0.25rem;
+  border-radius: 8px;
+  text-align: center;
+  color: var(--c-ink);
+  background: rgb(3 8 6 / 0.55);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 4px 12px -8px #000;
+}
+.poker-seat.is-you { box-shadow: inset 0 0 0 1px var(--c-win), 0 0 16px -8px var(--c-win); }
+.poker-seat.is-acting {
+  box-shadow: inset 0 0 0 2px var(--c-gold), 0 0 20px -6px var(--c-gold);
+  animation: seat-pulse 1.8s ease-in-out infinite;
+}
+.poker-seat.is-folded { opacity: 0.45; }
+.poker-seat.is-winner { box-shadow: inset 0 0 0 2px var(--c-win), 0 0 22px -6px var(--c-win); }
+.poker-seat__head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.poker-seat__name {
+  overflow: hidden;
+  max-width: 100%;
+  font-family: var(--font-sans);
+  font-size: 0.625rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.poker-seat__button {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 0.5rem;
+  font-weight: 800;
+  color: #1a1008;
+  background: var(--c-brass-hi);
+}
+.poker-seat__stack {
+  font-size: 0.625rem;
+  font-weight: 600;
+  color: var(--c-gold);
+}
+.poker-seat__cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  min-height: 2.1rem;
+}
+.poker-seat__sit {
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  color: var(--c-muted);
+  background: rgb(255 255 255 / 0.08);
+}
+.poker-seat__sit:hover { color: #06120e; background: var(--c-win); }
+.poker-seat__foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 0.8rem;
+  font-family: var(--font-sans);
+  font-size: 0.5625rem;
+  font-weight: 600;
+  color: color-mix(in oklab, white 70%, transparent);
+}
+.poker-seat__bet { color: var(--c-gold); }
+.poker-seat__shown, .poker-seat__win { font-size: 0.5625rem; }
+.poker-seat__win { font-weight: 800; color: var(--c-win); }
+@keyframes seat-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 2px var(--c-gold), 0 0 14px -8px var(--c-gold); }
+  50% { box-shadow: inset 0 0 0 2px var(--c-gold), 0 0 24px -4px var(--c-gold); }
+}
+@media (max-width: 767px) {
+  .poker-seat { padding: 0.2rem 0.15rem 0.15rem; gap: 0.05rem; }
+  .poker-seat__name { font-size: 0.5rem; }
+  .poker-seat__stack { font-size: 0.5rem; }
+  .poker-seat__cards { min-height: 1.5rem; }
+  .poker-seat__foot { font-size: 0.5rem; }
+  .poker-seat__sit { padding: 0.05rem 0.25rem; font-size: 0.5rem; }
+  .poker-seat__cards :deep(.h-16.w-11) { height: 3rem; width: 2.25rem; font-size: 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) { .poker-seat.is-acting { animation: none; } }
+</style>

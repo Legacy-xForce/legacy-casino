@@ -202,7 +202,8 @@ export function roundEvents(round: RoundOutcome, startedAt: number, config: Expl
       events.push({
         ...base,
         type: 'FREE_SPINS',
-        retrigger: result.free,
+        // A bought feature's opening award is not a retrigger.
+        retrigger: result.free && result.index > 0,
         awarded: result.freeSpinsAwarded,
         freeSpinsLeft: result.freeSpinsLeft,
         totalAwarded,

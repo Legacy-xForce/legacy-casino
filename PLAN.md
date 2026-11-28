@@ -186,6 +186,15 @@ Replaces the earlier 5×3 / 20-payline "Legacy Reels" spec. Full rules: [PLAN-EX
 - **UI:** 24h probability sparkline backed by persisted `MarketPricePoint` rows, live position pill, quick-trade bottom drawer, and a persisted comment thread.
 - **Verification:** invariant tests for buy→sell round trips, price bounds and monotonicity, no free-chip arbitrage across many random trade sequences, log-sum-exp stability at large $q$, and exact settlement sums.
 
+### 7.6 American roulette (double zero)
+
+38 pockets (1–36 plus green 0 and 00), standard wheel order and felt layout.
+Payouts are total return on stake: straight 36×, split 18×, street 12×, corner
+9×, six line 6×, dozen/column 3×, even money 2×, first five 7×. Exact RTP is
+36/38 (5.26% edge) on every bet except the first five at 35/38 (7.89%). Full
+rules, sources, config and tests: [PLAN-ROULETTE.md](PLAN-ROULETTE.md); code:
+`src/shared/roulette/`.
+
 ---
 
 ## 8. API, realtime & observability
@@ -221,7 +230,7 @@ enum LedgerType {
   MARKET_BUY MARKET_SELL MARKET_SETTLEMENT MARKET_CANCEL_REFUND
   MARKET_FEE HOUSE_SUBSIDY
 }
-enum GameKind { BLACKJACK CRAZY_TIME SLOTS POKER }
+enum GameKind { BLACKJACK CRAZY_TIME SLOTS POKER ROULETTE }
 enum RoundStatus { PENDING ACTIVE SETTLED VOID }
 enum SeatStatus { ACTIVE SIT_OUT AWAY }
 enum MarketStatus { OPEN LOCKED PENDING_SETTLEMENT DISPUTED RESOLVED CANCELLED }

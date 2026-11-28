@@ -6,6 +6,7 @@ import type { ActivityKind } from '@/types'
 export const ACTIVITY_META: Record<ActivityKind, { icon: Component; tone: string; label: string }> = {
   BIG_WIN: { icon: Flame, tone: 'text-gold', label: 'Big win' },
   CRAZY_WIN: { icon: Flame, tone: 'text-gold', label: 'Wheel win' },
+  ROULETTE_WIN: { icon: Flame, tone: 'text-gold', label: 'Roulette win' },
   SLOT_WIN: { icon: Dices, tone: 'text-win', label: 'Reels win' },
   BLACKJACK_WIN: { icon: Spade, tone: 'text-win', label: 'Blackjack win' },
   POKER_WIN: { icon: Users, tone: 'text-win', label: 'Poker win' },

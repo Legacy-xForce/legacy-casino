@@ -1,0 +1,228 @@
+<script setup lang="ts">
+/**
+ * Flat 38-pocket roulette wheel: the WebGL fallback, and the whole game on
+ * devices without WebGL2. It attaches to the store channel and draws only what
+ * the store's events say — the wheel angle comes from `wheelAngle(event.spin, t)`,
+ * so a late joiner seeks to the same frame. Controls and result text stay in the
+ * DOM (RouletteView); the canvas here is decorative.
+ */
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { pocketColor, pocketKey, SEGMENT_DEG, WHEEL_ORDER } from '@/shared/roulette/config'
+import type { RouletteEvent } from '@/shared/roulette/events'
+import { wheelAngle } from '@/shared/roulette/wheel'
+import type { PlayOptions } from '@/shared/stage'
+import { useRouletteStore } from '@/stores/roulette'
+import { animate, prefersReducedMotion, wait } from './present'
+
+const game = useRouletteStore()
+const angle = ref(game.angle)
+const landed = ref<number | null>(null)
+/** Ball angle in `polar` degrees (90 = under the pointer) and distance from centre. */
+const ballDeg = ref(90)
+const ballRadius = ref(108)
+let detach: (() => void) | null = null
+
+function polar(deg: number, radius: number): [number, number] {
+  const rad = ((deg - 90) * Math.PI) / 180
+  return [150 + radius * Math.cos(rad), 150 + radius * Math.sin(rad)]
+}
+
+function wedge(index: number, outer: number, inner: number) {
+  const a = index * SEGMENT_DEG
+  const [x1, y1] = polar(a, outer)
+  const [x2, y2] = polar(a + SEGMENT_DEG, outer)
+  const [x3, y3] = polar(a + SEGMENT_DEG, inner)
+  const [x4, y4] = polar(a, inner)
+  const [tx, ty] = polar(a + SEGMENT_DEG / 2, (outer + inner) / 2)
+  return {
+    path: `M ${x1} ${y1} A ${outer} ${outer} 0 0 1 ${x2} ${y2} L ${x3} ${y3} A ${inner} ${inner} 0 0 0 ${x4} ${y4} Z`,
+    x: tx,
+    y: ty,
+    mid: a + SEGMENT_DEG / 2,
+  }
+}
+
+const segments = WHEEL_ORDER.map((pocket, index) => ({
+  ...wedge(index, 132, 86),
+  label: pocketKey(pocket),
+  color: pocketColor(pocket) === 'red' ? '#a51b25' : pocketColor(pocket) === 'black' ? '#14151b' : '#0d6b3f',
+}))
+
+const winningLabel = computed(() => (landed.value === null ? null : pocketKey(WHEEL_ORDER[landed.value]!)))
+const winningColor = computed(() => (landed.value === null ? 'var(--c-muted)' : (segments[landed.value]!.color as string)))
+const ballPosition = computed(() => polar(ballDeg.value, ballRadius.value))
+
+/** Jump to a stored state with nothing moving. */
+function sync() {
+  const state = game.snapshot
+  angle.value = state.angle
+  landed.value = state.round?.winningSegment ?? null
+  ballDeg.value = 90
+  ballRadius.value = 108
+}
+
+async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOptions) {
+  signal.addEventListener('abort', sync, { once: true })
+  const still = prefersReducedMotion()
+  if (event.type === 'spin') {
+    landed.value = null
+    ballDeg.value = 90
+    ballRadius.value = 124
+    const duration = event.spin.durationMs
+    const roll = (elapsed: number) => {
+      angle.value = still ? event.spin.toAngle : wheelAngle(event.spin, elapsed)
+      if (still) return
+      const u = Math.min(1, elapsed / duration)
+      // Four turns against the wheel, slowing down; then drop into the pocket.
+      ballDeg.value = 90 - 1440 * (1 - (1 - u) ** 2)
+      const drop = Math.max(0, (u - 0.86) / 0.14)
+      ballRadius.value = 124 - 16 * drop + (drop === 0 ? Math.sin(elapsed / 90) * 1.5 * (1 - u) : 0)
+    }
+    if (still) {
+      roll(duration)
+      await wait(400, signal)
+    } else {
+      await animate(duration, startOffsetMs, signal, roll)
+    }
+    ballDeg.value = 90
+    ballRadius.value = 108
+  } else {
+    landed.value = event.winningSegment
+    angle.value = game.angle
+    await wait(still ? 400 : 1200, signal)
+  }
+}
+
+onMounted(() => {
+  sync()
+  detach = game.channel.attach(present)
+})
+onUnmounted(() => detach?.())
+</script>
+
+<template>
+  <div class="r2d" aria-hidden="true">
+    <svg class="r2d__wheel" viewBox="0 0 300 300" role="img">
+      <circle cx="150" cy="150" r="143" class="r2d__base" />
+      <circle cx="150" cy="150" r="136" class="r2d__rail" />
+      <g :style="{ transform: `rotate(${angle}deg)`, transformOrigin: '150px 150px' }">
+        <path v-for="(segment, index) in segments" :key="index" :d="segment.path" :fill="segment.color" class="r2d__pocket" />
+        <text
+          v-for="(segment, index) in segments"
+          :key="`l-${index}`"
+          :x="segment.x"
+          :y="segment.y"
+          :transform="`rotate(${segment.mid} 150 150)`"
+          class="r2d__label"
+        >
+          {{ segment.label }}
+        </text>
+        <circle cx="150" cy="150" r="82" class="r2d__field" />
+        <circle cx="150" cy="150" r="74" class="r2d__field-line" />
+        <text x="150" y="144" class="r2d__brand">LEGACY</text>
+        <text x="150" y="166" class="r2d__brand r2d__brand--sub">CASINO</text>
+      </g>
+      <circle :cx="ballPosition[0]" :cy="ballPosition[1]" r="5.5" class="r2d__ball" />
+      <path d="M 143 5 L 157 5 L 150 22 Z" class="r2d__pointer" />
+    </svg>
+    <div v-if="winningLabel" class="r2d__win tabular" :style="{ '--tint': winningColor }">
+      <span>{{ winningLabel }}</span>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.r2d {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 560px);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.7));
+}
+.r2d__wheel {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.r2d__base {
+  fill: #0b0907;
+  stroke: #b89151;
+  stroke-width: 2;
+}
+.r2d__rail {
+  fill: none;
+  stroke: #e8c889;
+  stroke-width: 5;
+}
+.r2d__pocket {
+  stroke: #d8b875;
+  stroke-width: 0.7;
+}
+.r2d__label {
+  fill: #fff8e8;
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+.r2d__field {
+  fill: #0a0806;
+  stroke: #c7a15f;
+  stroke-width: 2.5;
+}
+.r2d__field-line {
+  fill: none;
+  stroke: rgb(199 161 95 / 0.45);
+  stroke-width: 1;
+}
+.r2d__brand {
+  fill: #dfc084;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-anchor: middle;
+}
+.r2d__brand--sub {
+  font-size: 8px;
+  letter-spacing: 0.3em;
+  opacity: 0.7;
+}
+.r2d__ball {
+  fill: #fffdf4;
+  stroke: #b89151;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 5px rgb(255 245 210 / 0.8));
+}
+.r2d__pointer {
+  fill: #f4d38b;
+  stroke: #6d4a1f;
+  stroke-width: 1;
+}
+.r2d__win {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  min-width: 3.4rem;
+  min-height: 3.4rem;
+  padding: 0.3rem;
+  border-radius: 999px;
+  color: #fff8e8;
+  background: color-mix(in srgb, var(--tint) 85%, #050403);
+  box-shadow: 0 0 0 4px rgb(5 4 3 / 0.85), 0 0 28px var(--tint);
+  font-family: var(--font-sans);
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .r2d__win {
+    box-shadow: 0 0 0 4px rgb(5 4 3 / 0.85);
+  }
+}
+</style>

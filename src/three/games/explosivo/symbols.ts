@@ -37,14 +37,14 @@ type Stops = [number, string][]
  * hue, so a cluster reads by colour before its shape is even parsed.
  */
 const GROUND: Record<SymbolId, [string, string, string]> = {
-  calavera: ['#6a2fb0', '#160828', '#c08bff'],
-  guitar: ['#a8183a', '#26050c', '#ff5a7a'],
-  trumpet: ['#1f5ad0', '#060f2c', '#6aa8ff'],
-  tequila: ['#13845a', '#03190d', '#4cf0a8'],
-  marigold: ['#0e7c8c', '#031c22', '#3ae6ff'],
-  candle: ['#8a4a14', '#1c0a03', '#ffb347'],
-  wild: ['#b02a06', '#1c0502', '#ff7a2a'],
-  scatter: ['#c0187e', '#2a0420', '#ff4fc0'],
+  calavera: ['#7b1fa2', '#1c0726', '#ff8fd8'],
+  guitar: ['#b3133d', '#260509', '#ff6f8b'],
+  trumpet: ['#a85c0b', '#1f0f03', '#ffc061'],
+  tequila: ['#0d7a4f', '#031a10', '#6cffb0'],
+  marigold: ['#c45a06', '#241002', '#ffb03a'],
+  candle: ['#a87412', '#1c1003', '#ffd36b'],
+  wild: ['#b02a06', '#1c0502', '#ff8a3a'],
+  scatter: ['#c0187e', '#2a0420', '#ff7fd8'],
 }
 
 /** How much of the symbol glows by itself (keeps it vivid in a dark room; under 1, so bloom leaves it crisp). */

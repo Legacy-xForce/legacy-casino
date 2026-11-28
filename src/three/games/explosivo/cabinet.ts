@@ -1,7 +1,7 @@
 /**
  * The Esqueleto Explosivo cabinet, retrowave: black piano lacquer and chrome, a
- * striped sunset crown with a neon-etched calavera medallion, magenta light boxes,
- * cyan marquee LEDs, a glass window over the 5×5 grid, a button deck and a
+ * papel-picado crown with a gold-lit calavera medallion, magenta light boxes,
+ * amber marquee LEDs, a glass window over the 5×5 grid, a button deck and a
  * multiplier meter. All geometry and textures are generated here.
  *
  * World units are metres. The grid centre is at (0, GRID_Y, 0) and the cabinet's
@@ -409,7 +409,7 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
   )
   add(new PlaneGeometry(BODY_W + 0.18, 0.16), titleMaterial, 0, PLATE_Y, FRONT + 0.041, false)
 
-  // Sunburst: a striped sunset half-ellipse.
+  // Crown fan: a papel-picado pinwheel in fiesta colours, not a synthwave sunset.
   const fanRx = 0.86
   const fanRy = 0.5
   const fanShape = new Shape()
@@ -420,8 +420,8 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
     new ShaderMaterial({
       name: 'sunburst',
       uniforms: {
-        uInner: { value: color(palette.studioAmber, 2.6) },
-        uOuter: { value: color(palette.studioMagenta, 1.1) },
+        uInner: { value: color(palette.gold, 2.2) },
+        uOuter: { value: color(palette.studioViolet, 1.5) },
         uIntensity: { value: 1 },
         uRadii: { value: [fanRx, fanRy] },
       },
@@ -433,12 +433,12 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
         varying vec2 vP;
         void main() {
           float r = length(vP / uRadii);
-          // Sunset: a vertical gradient and widening dark bands across the lower half.
-          float h = vP.y / uRadii.y;
-          vec3 sunset = mix(uOuter * 1.6, uInner, smoothstep(0.0, 0.9, h)) * (0.4 + 0.6 * smoothstep(1.02, 0.8, r));
-          float band = step(0.5, fract(h * 9.0)) + step(0.55, h);
-          float cut = mix(1.0, 0.08, (1.0 - clamp(band, 0.0, 1.0)) * smoothstep(0.62, 0.05, h));
-          gl_FragColor = vec4(sunset * cut * uIntensity, 1.0);
+          float a = atan(vP.y, vP.x);
+          // Radial paper fans: gold centre, violet edge, alternating cut wedges.
+          vec3 fiesta = mix(uOuter * 1.4, uInner, smoothstep(0.05, 0.95, r));
+          float wedge = step(0.5, fract(a / 6.2831853 * 18.0));
+          float cut = mix(1.0, 0.22, wedge) * (0.55 + 0.45 * smoothstep(1.02, 0.15, r));
+          gl_FragColor = vec4(fiesta * cut * uIntensity, 1.0);
         }`,
     }),
   )
@@ -475,7 +475,7 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
       color: 0x1a1824,
       metalness: 0.9,
       roughness: 0.28,
-      emissive: color(palette.studioCyan),
+      emissive: color(palette.gold),
       emissiveMap: lines,
       emissiveIntensity: 2.4,
       clearcoat: 0.6,
@@ -637,7 +637,7 @@ export function buildMeter(bag: DisposeBag, maxSteps: number, labels: readonly n
     uLevel: { value: 0 },
     uAtlas: { value: atlas },
     uCells: { value: labels.length },
-    uHot: { value: color(0xffffff, 2.2).lerp(color(palette.studioCyan, 2.2), 0.45) },
+    uHot: { value: color(0xffffff, 2.2).lerp(color(palette.studioAmber, 2.2), 0.5) },
     uWarm: { value: color(palette.studioMagenta, 0.9) },
     uDim: { value: color(palette.studioViolet, 0.32) },
   }

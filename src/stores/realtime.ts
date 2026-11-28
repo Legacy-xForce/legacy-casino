@@ -7,6 +7,7 @@ import { useChatStore } from './chat'
 import { useCrazyTimeStore } from './crazyTime'
 import { useMarketsStore } from './markets'
 import { usePresenceStore } from './presence'
+import { useRouletteStore } from './roulette'
 
 export const useRealtimeStore = defineStore('realtime', () => {
   const connected = ref(socket.connected)
@@ -28,6 +29,7 @@ export function registerRealtime() {
   const activity = useActivityStore()
   const markets = useMarketsStore()
   const crazy = useCrazyTimeStore()
+  const roulette = useRouletteStore()
   const realtime = useRealtimeStore()
 
   const track = (name: string) => {
@@ -54,5 +56,9 @@ export function registerRealtime() {
   socket.on('crazy:round:start', (payload: Parameters<typeof crazy.startRound>[0]) => {
     void crazy.startRound(payload)
     track('crazy:round:start')
+  })
+  socket.on('roulette:round:start', (payload: Parameters<typeof roulette.startRound>[0]) => {
+    void roulette.startRound(payload)
+    track('roulette:round:start')
   })
 }

@@ -1,6 +1,7 @@
 import { io } from 'socket.io-client'
 import { ACTIVITY, USERS } from '@/mock/data'
 import { createCrazyFeed } from '@/shared/crazytime/feed'
+import { createRouletteFeed } from '@/shared/roulette/feed'
 import { createCryptoRng } from '@/shared/rng'
 import type { ActivityEvent } from '@/types'
 
@@ -30,6 +31,7 @@ class MockSocket implements RealtimeSocket {
             'u-you': 'Blackjack · Table 2',
             'u-marco': 'Poker · Table 1',
             'u-elia': 'Crazy Time',
+            'u-sofia': 'Roulette',
             'u-giulia': 'Lobby',
           },
         })
@@ -48,6 +50,12 @@ class MockSocket implements RealtimeSocket {
       window.setInterval(() => {
         this.dispatch('crazy:round:start', nextRound(Date.now()))
       }, 32000),
+    )
+    const nextRouletteRound = createRouletteFeed(createCryptoRng())
+    this.timers.push(
+      window.setInterval(() => {
+        this.dispatch('roulette:round:start', nextRouletteRound(Date.now()))
+      }, 45000),
     )
 
     this.timers.push(

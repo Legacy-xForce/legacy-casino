@@ -1,0 +1,304 @@
+/**
+ * Roulette — the 3D presenter. Like every other scene here it never decides an
+ * outcome: the wheel angle comes only from `wheelAngle(event.spin, t)` and a gsap
+ * timeline drives `t`, so a late joiner seeks to the identical frame. The ball is
+ * cosmetic and seeded by the round. Controls and result text stay in the DOM.
+ */
+import {
+  CircleGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  Fog,
+  Group,
+  HemisphereLight,
+  MathUtils,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  PointLight,
+  Scene,
+  SphereGeometry,
+  TorusGeometry,
+} from 'three'
+import { sfx } from '@/audio'
+import { TIMING } from '@/shared/roulette/config'
+import type { RouletteEvent, RouletteSnapshot } from '@/shared/roulette/events'
+import { wheelAngle } from '@/shared/roulette/wheel'
+import type { PlayOptions } from '@/shared/stage'
+import { createTimeline, DisposeBag, playTimeline, wait, type Timeline } from '@/three/core'
+import type { GameScene, PostSettings, StageContext, Viewport } from '@/three/core/types'
+import { ParticleBurst } from '@/three/fx'
+import { color, ContactShadows, keyLight, materials, palette, ReflectiveFloor } from '@/three/look'
+import { rouletteFace } from './face'
+import { addRouletteDetail } from './detail'
+
+export interface RouletteScene extends GameScene<RouletteSnapshot, RouletteEvent> {
+  /** HUD heights in CSS px, so the wheel is framed in the free band between them. */
+  setInsets(insets: { top: number; bottom: number }): void
+}
+
+const HUB_Y = 0.94
+const BALL_R = 1.22
+
+const BASE_POST: PostSettings = {
+  exposure: 1.05,
+  bloomIntensity: 0.55,
+  bloomThreshold: 1.1,
+  bloomRadius: 0.6,
+  aoRadius: 0.3,
+  aoIntensity: 1.4,
+  vignette: 0.44,
+  focusRange: 2.4,
+  bokehScale: 1.3,
+  grain: 0.02,
+  contrast: 1.02,
+  saturation: 1.0,
+  toneMapping: 'neutral',
+}
+
+export function createRouletteScene(context: StageContext): RouletteScene {
+  const scene = new Scene()
+  const camera = new PerspectiveCamera(34, 16 / 10, 0.1, 50)
+  const bag = new DisposeBag()
+  const post: PostSettings = { ...BASE_POST }
+
+  let rotor!: Group
+  let ball!: Mesh
+  let coins!: ParticleBurst
+  let shadows!: ContactShadows
+  let loaded = false
+  let elapsedSeconds = 0
+  let insets = { top: 0, bottom: 0 }
+  let lastViewport: Viewport = { width: 1440, height: 900, pixelRatio: 1, portrait: false }
+
+  /** Ball runs counter to the wheel around the rim, then drops into the pocket. */
+  const ballState = { deg: 0, radius: BALL_R, y: HUB_Y + 0.085 }
+
+  function setRotor(degrees: number) {
+    rotor.rotation.y = -MathUtils.degToRad(degrees)
+  }
+
+  function applyBall() {
+    const rad = MathUtils.degToRad(ballState.deg)
+    ball.position.set(Math.sin(rad) * ballState.radius, ballState.y, -Math.cos(rad) * ballState.radius)
+  }
+
+  function restBall() {
+    ballState.deg = 0
+    ballState.radius = 1.04
+    ballState.y = HUB_Y + 0.02
+    applyBall()
+  }
+
+  function build() {
+    const s = context.settings
+    scene.background = new Color(0x030008)
+    scene.fog = new Fog(0x050309, 9, 24)
+    const env = context.environment('table')
+    scene.environment = env
+    scene.environmentIntensity = 0.6
+    scene.add(new HemisphereLight(0xa89cff, 0x211109, 0.8))
+
+    const floor = bag.track(new ReflectiveFloor({ size: [24, 24], resolution: s.reflectionSize, roughness: 0.14, blur: 0.26, minReflectance: 0.05, specular: 0.08, color: 0x050309 }))
+    scene.add(floor)
+
+    const lacquer = bag.track(materials.lacquer({ clearcoatRoughness: 0.08, smudge: 0 }))
+    const brass = bag.track(materials.polishedBrass({ roughness: 0.22 }))
+    brass.envMapIntensity = 1.6
+
+    const pedestal = bag.track(new CylinderGeometry(1.42, 1.56, 0.52, 64))
+    const base = new Mesh(pedestal, lacquer)
+    base.position.y = 0.26
+    base.castShadow = true
+    scene.add(base)
+
+    const footRing = bag.track(new TorusGeometry(1.46, 0.035, 10, 96).rotateX(Math.PI / 2))
+    const footMesh = new Mesh(footRing, brass)
+    footMesh.position.y = 0.48
+    scene.add(footMesh)
+
+    rotor = new Group()
+    rotor.position.y = HUB_Y
+    scene.add(rotor)
+
+    const disc = bag.track(new CircleGeometry(1.18, 128).rotateX(-Math.PI / 2))
+    const faceMaterial = bag.track(
+      new MeshStandardMaterial({ map: rouletteFace(), roughness: 0.34, metalness: 0.12, envMapIntensity: 0.65 }),
+    )
+    rotor.add(new Mesh(disc, faceMaterial))
+    addRouletteDetail(bag, rotor, 1.18)
+
+    const body = bag.track(new CylinderGeometry(1.18, 1.15, 0.1, 96))
+    const bodyMesh = new Mesh(body, lacquer)
+    bodyMesh.position.y = -0.055
+    rotor.add(bodyMesh)
+
+    const spindle = bag.track(new CylinderGeometry(0.065, 0.075, 0.06, 24))
+    const spindleMesh = new Mesh(spindle, brass)
+    spindleMesh.position.y = 0.05
+    rotor.add(spindleMesh)
+
+    const rim = bag.track(new TorusGeometry(1.25, 0.075, 12, 96).rotateX(Math.PI / 2))
+    const rimMesh = new Mesh(rim, brass)
+    rimMesh.position.y = HUB_Y
+    rimMesh.castShadow = true
+    scene.add(rimMesh)
+
+    const innerRim = bag.track(new TorusGeometry(1.2, 0.014, 8, 96).rotateX(Math.PI / 2))
+    const innerMesh = new Mesh(innerRim, brass)
+    innerMesh.position.y = HUB_Y + 0.045
+    scene.add(innerMesh)
+
+    const pointer = bag.track(new ConeGeometry(0.075, 0.2, 4))
+    const pointerMesh = new Mesh(pointer, brass)
+    pointerMesh.rotation.x = Math.PI / 2
+    pointerMesh.position.set(0, HUB_Y + 0.1, -1.26)
+    scene.add(pointerMesh)
+
+    const ballGeometry = bag.track(new SphereGeometry(0.055, 20, 14))
+    const ballMaterial = bag.track(materials.chrome({ roughness: 0.06 }))
+    ballMaterial.envMapIntensity = 1.9
+    ball = new Mesh(ballGeometry, ballMaterial)
+    scene.add(ball)
+
+    const key = keyLight(s, { position: [1.4, 6.2, 4.2], target: [0, 0.8, 0], intensity: 78, angle: 0.48, penumbra: 0.85, near: 2, far: 15, color: 0xfff1df })
+    scene.add(key, key.target)
+    const warm = new PointLight(color(palette.gold), 6, 7, 2)
+    warm.position.set(-2.6, 2.1, 1.4)
+    scene.add(warm)
+    const cool = new PointLight(color(palette.rimCool), 4, 7, 2)
+    cool.position.set(2.4, 2.6, -1.8)
+    scene.add(cool)
+
+    shadows = bag.track(new ContactShadows({ size: [3.6, 3.6], resolution: s.contactShadowSize, height: 1.2, blur: 3, darkness: 1.3, opacity: 0.85 }))
+    shadows.position.y = 0.004
+    scene.add(shadows)
+
+    const coinMaterial = bag.track(materials.polishedBrass({ roughness: 0.18 }))
+    coinMaterial.emissive = color(palette.gold)
+    coinMaterial.emissiveIntensity = 0.45
+    coins = bag.track(new ParticleBurst({ kind: 'coins', count: Math.round(160 * s.particleScale), material: coinMaterial }))
+    scene.add(coins)
+
+    setRotor(0)
+    restBall()
+    loaded = true
+  }
+
+  // ------------------------------------------------------------------ presenter
+
+  function spinTimeline(event: Extract<RouletteEvent, { type: 'spin' }>): Timeline {
+    const duration = event.spin.durationMs / 1000
+    const clock = { ms: 0 }
+    const tl = createTimeline()
+    tl.fromTo(
+      clock,
+      { ms: 0 },
+      { ms: event.spin.durationMs, duration, ease: 'none', onUpdate: () => setRotor(wheelAngle(event.spin, clock.ms)) },
+      0,
+    )
+    // The ball is launched against the wheel's direction, runs the rim with a
+    // tiny vertical chatter, then leaves it and drops/bounces into the pocket.
+    // Four whole turns end at the same angle (mod 360) as the winning pocket.
+    ballState.deg = 0
+    ballState.radius = BALL_R
+    ballState.y = HUB_Y + 0.085
+    tl.to(ballState, {
+      deg: -1440,
+      duration: duration * 0.86,
+      ease: 'power2.out',
+      onUpdate: () => {
+        ballState.y = HUB_Y + 0.085 + Math.sin(ballState.deg * 0.055) * 0.012
+        applyBall()
+      },
+    }, 0)
+    tl.to(ballState, { radius: 1.04, y: HUB_Y + 0.02, duration: duration * 0.14, ease: 'power2.in', onUpdate: applyBall }, duration * 0.86)
+    tl.to(ballState, { y: HUB_Y + 0.07, duration: 0.1, ease: 'power2.out', yoyo: true, repeat: 1, onUpdate: applyBall }, duration * 0.95)
+    // Roulette is a ball clicking round the rim, not the Crazy Time bearing: no
+    // looping air bed. Quiet ticks that thin out and fade as the wheel settles.
+    for (let t = 0.4; t < duration - 0.3; t += 0.52) {
+      const fade = 1 - t / duration
+      tl.call(() => sfx.play('wheel-tick', { volume: 0.12 + 0.26 * fade, rate: 0.94 + 0.09 * fade }), [], t)
+    }
+    tl.call(() => sfx.play('coin', { volume: 0.4 }), [], duration - 0.04)
+    return tl
+  }
+
+  async function play(event: RouletteEvent, options: PlayOptions): Promise<void> {
+    if (!loaded) return
+    if (event.type === 'spin') {
+      await playTimeline(spinTimeline(event), options)
+      setRotor(event.spin.toAngle)
+      restBall()
+      return
+    }
+    if (event.won > 0) {
+      coins.emit({
+        origin: [0, HUB_Y + 0.35, 0],
+        spread: 0.9,
+        speed: [1.1, 2.7],
+        life: 1.7,
+        stagger: 0.3,
+        count: event.tier === 'huge' ? undefined : 80,
+        seed: event.roundId,
+        time: elapsedSeconds,
+      })
+      sfx.play(event.tier === 'huge' ? 'win-huge' : event.tier === 'big' ? 'win-big' : 'win-small')
+    }
+    await wait(TIMING.payoutMs, options.signal)
+  }
+
+  function sync(snapshot: RouletteSnapshot) {
+    if (!loaded) return
+    setRotor(snapshot.angle)
+    restBall()
+    coins.stop()
+  }
+
+  function layout(viewport: Viewport) {
+    lastViewport = viewport
+    const aspect = viewport.width / Math.max(1, viewport.height)
+    const free = Math.max(200, viewport.height - insets.top - insets.bottom)
+    const portrait = aspect < 0.85
+    // The wheel fills whatever band the HUD leaves: large while the felt is
+    // folded away for a spin, smaller while the betting table is on screen.
+    const distance = (portrait
+      ? MathUtils.clamp(12.2 - (free - 200) / 78, 6.2, 12.2)
+      : MathUtils.clamp(8.2 - (free - 340) / 120, 4.9, 8.2)) * 0.85
+    // Aim below the wheel so it sits in the middle of the band left by the HUD.
+    const shift = (viewport.height / 2 - (insets.top + free / 2)) / viewport.height
+    // Higher and closer in Z: a three-quarter overhead view, not a flat plan view.
+    camera.position.set(0, 1.0 + distance * 0.95, distance * 0.52)
+    camera.lookAt(0, 0.94 - shift * (portrait ? 6.4 : 5.4), 0)
+    camera.aspect = aspect
+    camera.updateProjectionMatrix()
+    context.invalidate()
+  }
+
+  return {
+    scene,
+    camera,
+    post,
+    load: async () => {
+      build()
+    },
+    sync,
+    play,
+    update(_dt, elapsed) {
+      elapsedSeconds = elapsed
+      coins?.update(elapsed)
+    },
+    layout,
+    setInsets(next) {
+      insets = next
+      if (loaded) layout(lastViewport)
+    },
+    setQuality() {
+      // The scene is built at the tier chosen on mount, like the other rooms.
+    },
+    dispose() {
+      bag.dispose()
+    },
+  }
+}

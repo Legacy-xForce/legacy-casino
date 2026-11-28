@@ -1,7 +1,7 @@
 /**
- * The interactive lobby: one hall with four stations (the Esqueleto Explosivo
- * cabinet, a blackjack table, the Crazy Time wheel and a poker table under a brass
- * lamp). The view drives it:
+ * The interactive lobby: one hall with five stations (the Esqueleto Explosivo
+ * cabinet, a blackjack table, the Crazy Time wheel, a roulette wheel and a poker
+ * table under a brass lamp). The view drives it:
  *
  *   scene.setHover(id)        light a station (pointer or keyboard focus)
  *   scene.select(id | null)   visit a station, or return to the overview
@@ -45,6 +45,7 @@ import { BLACKJACK_RULES } from '@/shared/blackjack/rules'
 import type { SymbolId } from '@/shared/explosivo'
 import { buildHall, radialTexture, type Hall } from '@/three/kit/retroHall'
 import { STATION_ORDER, STATIONS, type StationId } from './stations'
+import { buildRouletteStation } from './rouletteStation'
 
 export interface LobbySnapshot {
   wheel: {
@@ -97,6 +98,7 @@ const TINT: Record<StationId, number> = {
   slots: palette.studioMagenta,
   blackjack: palette.studioCyan,
   crazy: palette.studioAmber,
+  roulette: palette.emerald,
   poker: palette.studioViolet,
 }
 const NEON_BJ: TableStyle = { id: 'neon-bj', felt: 0x16648e, ink: 0xc8f6ff, accent: palette.studioMagenta, type: 'neon', metal: 'chrome', leather: 0x3a2a5e }
@@ -258,6 +260,10 @@ export function createLobbyScene(context: StageContext): LobbyScene {
     batchStatic(wheelRoot, bag, (mesh) => isUnder(mesh, wheel.rotor))
     batchStatic(wheel.rotor, bag)
     placeStation('crazy', wheelRoot)
+
+    const rouletteRoot = new Group()
+    rouletteRoot.add(buildRouletteStation(bag))
+    placeStation('roulette', rouletteRoot)
 
     const slotRoot = new Group()
     // Jost paints the neon title; make sure it is loaded before the canvas is drawn.
