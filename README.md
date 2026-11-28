@@ -1,0 +1,79 @@
+# Legacy Casino — frontend mockup
+
+A Vite + Vue 3 + TypeScript prototype of the Legacy Casino UI. Everything runs on
+local mock data: no backend, no auth and no real database yet. The point is to
+see the layout, flows and realtime wiring before any backend implementation.
+
+## Run
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # typecheck + production build
+npm run typecheck
+```
+
+## Screenshots
+
+| Desktop lobby | Mobile lobby |
+| :--- | :--- |
+| ![Lobby desktop](mockups/lobby.png) | ![Lobby mobile](mockups/mobile.png) |
+
+| Crazy Time | Blackjack | Poker |
+| :--- | :--- | :--- |
+| ![Crazy Time](mockups/crazy.png) | ![Blackjack](mockups/blackjack.png) | ![Poker](mockups/poker.png) |
+
+| Esqueleto Explosivo (2D board) |
+| :--- |
+| ![Esqueleto Explosivo](mockups/explosivo.png) |
+
+## What is in the prototype
+
+| Route | Screen |
+| :--- | :--- |
+| `/` | Lobby: wallet/streak hero, live-game strip, game cards, open positions |
+| `/markets` | Market list, filters, search, and a create-market dialog |
+| `/markets/:id` | Market detail: probability chart, outcomes, quick trade, comments, dispute/vote, demo resolution |
+| `/leaderboard` | Podium, net-worth ranking, stats |
+| `/activity` | Filterable group activity feed + table chat |
+| `/games/blackjack` | 5-seat table, dealer state machine, chip tray, hit/stand/double/split, hand journal |
+| `/games/crazy-time` | SVG 54-segment wheel, top slot, 8 bet spots with live presence, synchronized spin |
+| `/games/slots` | Esqueleto Explosivo: 5×5 cluster pays, avalanches, multiplier ladder, Explosivo Wilds, free spins, ante bet (2D board until the 3D cabinet lands) |
+| `/games/poker` | 10-seat tables, auto-seating, unlimited new tables, board/dealer button, actions |
+
+The shell has a sticky top bar with wallet pill, desktop left rail, desktop right
+sidebar (activity + chat), and a fixed mobile bottom nav. Three themes are
+available: dark (default), OLED (header toggle) and Catppuccin (set
+`data-theme="catppuccin"` on `<html>`). All colours come from CSS token blocks in
+`src/style.css`; no hard-coded hex values in components.
+
+## Mock data & state
+
+- `src/mock/data.ts` — friends, markets, activity, chat, tables, wheel spots.
+- `src/shared/explosivo/` — Esqueleto Explosivo rules, config and calibration record (see `PLAN-EXPLOSIVO.md`).
+- `src/stores/` — Pinia stores own the session/wallet, presence, chat, activity,
+  markets, and each game. Actions already follow the plan's rules (idempotent
+  claims, buy/sell at LMSR prices, buy-ins, bet accounting, payout caps) but
+  settle locally instead of through a backend.
+- `src/lib/cards.ts` — card drawing and blackjack hand totals.
+
+## Realtime (Socket.IO ready)
+
+`src/lib/realtime.ts` exports one socket-like interface with `on`, `off`, `emit`
+and `connected`:
+
+- With no `VITE_REALTIME_URL`, a `MockSocket` emits the same event names on
+  timers: `presence:update`, `market:price`, `crazy:round:start`,
+  `activity:new`, and `chat:message`. This is what the screenshots use.
+- Set `VITE_REALTIME_URL` in `.env` to use `socket.io-client` against a real
+  backend instead. The stores subscribe in `registerRealtime()`
+  (`src/stores/realtime.ts`), so no view needs to change.
+
+Copy `.env.example` to `.env` to get started. Later the backend will also issue
+single-use socket tickets (the mock authenticates nobody).
+
+## Not implemented yet
+
+Authentication (Legacy Auth OIDC), real ledger transactions, persisted data,
+server-authoritative game logic, RNG commit/reveal verification, tests, and CI.
+The backend plan lives in [PLAN.md](PLAN.md).

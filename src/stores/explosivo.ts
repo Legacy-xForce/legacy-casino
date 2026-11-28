@@ -1,0 +1,236 @@
+/**
+ * Esqueleto Explosivo — store (truth). Replaces Legacy Reels; the store id stays
+ * `slots` so route meta and saved state keep working.
+ *
+ * spin(): decide the whole round with `spin()` from src/shared/explosivo, settle the
+ * ledger at once (bet debit visible, win credit deferred), set the snapshot to the
+ * final state, then queue every event on `channel` and follow along in `shown`.
+ * When the last event resolves (or is skipped: route change, skip button) the
+ * session reveals the win and `announcement` gets the result sentence.
+ */
+import { defineStore } from 'pinia'
+import { computed, markRaw, reactive, ref, shallowRef } from 'vue'
+import { YOU } from '@/mock/data'
+import { createStageChannel } from '@/shared/stage'
+import {
+  EXPLOSIVO_CONFIG,
+  createCryptoRng,
+  roundEvents,
+  spin as decideRound,
+  spinCost,
+  type ExplosivoSnapshot,
+  type Grid,
+  type Rng,
+  type RoundOutcome,
+  type SpinEvent,
+  type WinTier,
+} from '@/shared/explosivo'
+import { useActivityStore } from './activity'
+import { useSessionStore } from './session'
+
+const HOLD = 'explosivo'
+const GAME = 'Esqueleto Explosivo'
+
+/** A calm, win-free opening grid (no cluster of five). */
+const OPENING: Grid = [
+  ['calavera', 'tequila', 'candle', 'guitar', 'marigold'],
+  ['marigold', 'trumpet', 'calavera', 'candle', 'tequila'],
+  ['guitar', 'candle', 'scatter', 'trumpet', 'calavera'],
+  ['tequila', 'calavera', 'marigold', 'guitar', 'candle'],
+  ['candle', 'guitar', 'tequila', 'marigold', 'trumpet'],
+]
+
+export const useExplosivoStore = defineStore('slots', () => {
+  const config = EXPLOSIVO_CONFIG
+  const channel = markRaw(createStageChannel<SpinEvent>())
+  let rng: Rng = createCryptoRng()
+
+  const bet = ref(100)
+  const ante = ref(false)
+  /** Last decided round (already final while it is being presented). */
+  const outcome = shallowRef<RoundOutcome | null>(null)
+  const grid = shallowRef<Grid>(OPENING)
+  const presenting = ref(false)
+  const spins = ref(0)
+  const lastWin = ref(0)
+  const lastTier = ref<WinTier>('none')
+  /** Final sentence for aria-live, set only after the presentation. */
+  const announcement = ref('')
+
+  /** What the HUD shows: follows the presentation event by event. */
+  const shown = reactive({
+    grid: OPENING as Grid,
+    multiplier: config.ladder.base[0]!,
+    ladderIndex: 0,
+    free: false,
+    freeSpinsLeft: 0,
+    spinIndex: 0,
+    roundWin: 0,
+    /** Set when the round's RESULT has been presented. */
+    result: null as null | { win: number; multiplier: number; tier: WinTier; freeSpins: number; capped: boolean },
+  })
+
+  const cost = computed(() => spinCost(bet.value, ante.value, config))
+  const canSpin = computed(() => !presenting.value && useSessionStore().balance >= cost.value)
+
+  const snapshot = computed<ExplosivoSnapshot>(() => ({
+    roundId: outcome.value?.roundId ?? null,
+    bet: bet.value,
+    ante: ante.value,
+    grid: grid.value,
+    ladder: config.ladder.base,
+    ladderIndex: 0,
+    multiplier: config.ladder.base[0]!,
+    freeSpinsLeft: 0,
+    lastWin: lastWin.value,
+    lastTier: lastTier.value,
+    presenting: presenting.value,
+  }))
+
+  function follow(event: SpinEvent) {
+    switch (event.type) {
+      case 'SPIN_START':
+        shown.grid = event.grid
+        shown.free = event.free
+        shown.spinIndex = event.spinIndex
+        shown.ladderIndex = event.ladderIndex
+        shown.multiplier = event.multiplier
+        shown.freeSpinsLeft = event.freeSpinsLeft
+        shown.roundWin = event.roundWin
+        break
+      case 'CASCADE':
+        shown.roundWin = event.roundWin
+        break
+      case 'DROP':
+        shown.grid = event.grid
+        shown.ladderIndex = event.ladderIndex
+        shown.multiplier = event.multiplier
+        break
+      case 'FREE_SPINS':
+        shown.freeSpinsLeft = event.freeSpinsLeft
+        break
+      case 'RESULT':
+        shown.grid = event.final
+        shown.roundWin = event.roundWin
+        shown.freeSpinsLeft = event.freeSpinsLeft
+        break
+      case 'WILD':
+        break
+    }
+  }
+
+  function settleShown(round: RoundOutcome) {
+    const last = round.spins.at(-1)!
+    shown.grid = last.final
+    shown.free = false
+    shown.freeSpinsLeft = 0
+    shown.spinIndex = 0
+    shown.ladderIndex = 0
+    shown.multiplier = config.ladder.base[0]!
+    shown.roundWin = round.win
+    shown.result = { win: round.win, multiplier: round.multiplier, tier: round.tier, freeSpins: round.freeSpins, capped: round.capped }
+  }
+
+  function describe(round: RoundOutcome): string {
+    const parts: string[] = []
+    parts.push(round.win > 0 ? `You won ${round.win.toLocaleString('en-US')} chips, ${round.multiplier}× your stake` : 'No win')
+    if (round.freeSpins) parts.push(`${round.freeSpins} free spins played`)
+    if (round.capped) parts.push('Maximum win reached')
+    return `${parts.join('. ')}.`
+  }
+
+  function record(round: RoundOutcome) {
+    if (round.win <= 0 || round.multiplier < 10) return
+    const activity = useActivityStore()
+    const big = round.multiplier >= 100 && activity.bigWinAllowed(YOU.id)
+    activity.add({
+      id: `act-${round.roundId}`,
+      kind: big ? 'BIG_WIN' : 'SLOT_WIN',
+      userId: YOU.id,
+      title: `You won ${round.win.toLocaleString('en-US')} chips on ${GAME}`,
+      detail: round.freeSpins ? `${round.freeSpins} free spins` : 'Avalanche win',
+      multiplier: round.multiplier,
+      createdAt: Date.now(),
+    })
+  }
+
+  /** Decide, settle and present one round. Resolves when it has been presented (or skipped). */
+  async function spin(): Promise<RoundOutcome | null> {
+    const session = useSessionStore()
+    if (presenting.value || !config.betLevels.includes(bet.value) || session.balance < cost.value) return null
+
+    const round = decideRound(rng, { bet: bet.value, ante: ante.value })
+    const startedAt = Date.now()
+    session.applyDelta(-round.cost, `${GAME} bet${round.ante ? ' · ante' : ''}`)
+    if (round.win > 0) session.applyDelta(round.win, `${GAME} win`, { defer: HOLD })
+
+    outcome.value = round
+    grid.value = round.spins.at(-1)!.final
+    lastWin.value = round.win
+    lastTier.value = round.tier
+    spins.value += 1
+    presenting.value = true
+    announcement.value = ''
+    shown.result = null
+
+    const events = roundEvents(round, startedAt, config)
+    // Queue the whole round at once so one skip() drops all of it.
+    const played = events.map((event) => channel.play(event))
+    try {
+      for (let i = 0; i < events.length; i += 1) {
+        await played[i]
+        follow(events[i]!)
+      }
+    } finally {
+      settleShown(round)
+      session.revealPending(HOLD)
+      presenting.value = false
+      announcement.value = describe(round)
+      record(round)
+    }
+    return round
+  }
+
+  /** Finish the current presentation now (skip button, route change). */
+  function skip() {
+    channel.skip()
+  }
+
+  function setBet(next: number) {
+    if (presenting.value || !config.betLevels.includes(next)) return
+    bet.value = next
+  }
+
+  function setAnte(next: boolean) {
+    if (presenting.value) return
+    ante.value = next
+  }
+
+  /** Tests and the lab only: decide outcomes from a seeded stream. */
+  function setRng(next: Rng) {
+    rng = next
+  }
+
+  return {
+    config,
+    channel,
+    snapshot,
+    bet,
+    ante,
+    cost,
+    canSpin,
+    outcome,
+    grid,
+    presenting,
+    spins,
+    lastWin,
+    lastTier,
+    announcement,
+    shown,
+    spin,
+    skip,
+    setBet,
+    setAnte,
+    setRng,
+  }
+})

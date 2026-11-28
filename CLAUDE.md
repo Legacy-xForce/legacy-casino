@@ -1,0 +1,26 @@
+# Legacy Casino — working notes
+
+Vue 3 + TypeScript + Vite + Pinia + Tailwind 4 + three.js 0.187. Frontend mockup
+on local mock data; no backend. Plans: `PLAN.md` (product, rules), `PLAN-3D.md`
+(3D scenes and interface redesign).
+
+## Commands
+- `npm run typecheck`, `npm run test`, `npm run build`
+- Screenshots: `node scripts/shot.mjs --url http://localhost:5173/<route> --out <file.png>` (`--mobile`, `--click`, `--eval`, `--frames`)
+
+## Layout
+- `src/shared/` — pure game rules and config. No Vue, no three.
+- `src/shared/stage.ts` — store → presenter channel. Outcome first, then animation.
+- `src/shared/explosivo/` — Esqueleto Explosivo rules, config, calibration (the slot game; `PLAN-EXPLOSIVO.md`). Scene: `src/three/games/explosivo/`, grid kit `src/three/kit/tileGrid.ts`. Store `src/stores/explosivo.ts` (id `slots`).
+- Session: `balance` is truth; HUD shows `visibleBalance`. `applyDelta(x, label, { defer: key })` + `revealPending(key)` hold a win until its presentation ends.
+- `src/stores/` — truth.
+- `src/three/core|look|fx` — engine. `src/three/kit` — cards, chips, felt. `src/three/games/*` — scenes. Contract: `src/three/core/types.ts`.
+- `src/components/stage/` — canvas host and HUD over it. `src/audio/` — sound.
+
+## Rules
+- Scenes never decide outcomes. Cosmetic randomness is seeded from the round id.
+- Controls and result text stay in the DOM (keyboard + aria-live); canvas is aria-hidden.
+- UI colours come from tokens in `src/style.css`; scene colours from `src/three/look/palette.ts`.
+- Dispose every geometry, material and texture a scene creates.
+- Honour `prefers-reduced-motion`.
+- No emoji as game art. No third-party brand artwork.

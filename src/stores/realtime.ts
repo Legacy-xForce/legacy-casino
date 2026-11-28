@@ -1,0 +1,58 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+import { isMockRealtime, socket } from '@/lib/realtime'
+import type { ActivityEvent, ChatMessage } from '@/types'
+import { useActivityStore } from './activity'
+import { useChatStore } from './chat'
+import { useCrazyTimeStore } from './crazyTime'
+import { useMarketsStore } from './markets'
+import { usePresenceStore } from './presence'
+
+export const useRealtimeStore = defineStore('realtime', () => {
+  const connected = ref(socket.connected)
+  const mock = isMockRealtime
+  const lastEvent = ref('—')
+
+  return { connected, mock, lastEvent }
+})
+
+let registered = false
+
+/** Subscribes every store to the same event names the backend will emit. */
+export function registerRealtime() {
+  if (registered) return
+  registered = true
+
+  const presence = usePresenceStore()
+  const chat = useChatStore()
+  const activity = useActivityStore()
+  const markets = useMarketsStore()
+  const crazy = useCrazyTimeStore()
+  const realtime = useRealtimeStore()
+
+  const track = (name: string) => {
+    realtime.lastEvent = name
+    realtime.connected = socket.connected
+  }
+
+  socket.on('presence:update', (payload) => {
+    presence.apply(payload)
+    track('presence:update')
+  })
+  socket.on('chat:message', (message: ChatMessage) => {
+    chat.add(message)
+    track('chat:message')
+  })
+  socket.on('activity:new', (event: ActivityEvent) => {
+    activity.add(event)
+    track('activity:new')
+  })
+  socket.on('market:price', (payload: { marketId: string; optionId: string; price: number }) => {
+    markets.tick(payload)
+    track('market:price')
+  })
+  socket.on('crazy:round:start', (payload: Parameters<typeof crazy.startRound>[0]) => {
+    void crazy.startRound(payload)
+    track('crazy:round:start')
+  })
+}
