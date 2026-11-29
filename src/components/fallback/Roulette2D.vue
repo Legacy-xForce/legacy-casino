@@ -9,7 +9,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { pocketColor, pocketKey, SEGMENT_DEG, WHEEL_ORDER } from '@/shared/roulette/config'
 import type { RouletteEvent } from '@/shared/roulette/events'
-import { pointerFor, wheelAngle } from '@/shared/roulette/wheel'
+import { fretBounce, pointerFor, wheelAngle } from '@/shared/roulette/wheel'
 import type { PlayOptions } from '@/shared/stage'
 import { useRouletteStore } from '@/stores/roulette'
 import { animate, prefersReducedMotion, wait } from './present'
@@ -57,7 +57,14 @@ const segments = WHEEL_ORDER.map((pocket, index) => ({
 
 const winningLabel = computed(() => (landed.value === null ? null : pocketKey(WHEEL_ORDER[landed.value]!)))
 const winningColor = computed(() => (landed.value === null ? 'var(--c-muted)' : (segments[landed.value]!.color as string)))
-const ballPosition = computed(() => polar(ballDeg.value, ballRadius.value))
+/** Metal frets between the pockets kick the ball inward as it crosses them. */
+const dividers = WHEEL_ORDER.map((_, index) => {
+  const a = index * SEGMENT_DEG
+  const [x1, y1] = polar(a, 86)
+  const [x2, y2] = polar(a, 132)
+  return { x1, y1, x2, y2 }
+})
+const ballPosition = computed(() => polar(ballDeg.value, ballRadius.value - fretBounce(ballDeg.value) * 3))
 
 /** Jump to a stored state with nothing moving. */
 function sync() {
@@ -116,6 +123,7 @@ onUnmounted(() => detach?.())
       <circle cx="150" cy="150" r="136" class="r2d__rail" />
       <g :style="{ transform: `rotate(${angle + landingOffset}deg)`, transformOrigin: '150px 150px' }">
         <path v-for="(segment, index) in segments" :key="index" :d="segment.path" :style="{ fill: segment.color }" class="r2d__pocket" />
+        <line v-for="(line, index) in dividers" :key="`fret-${index}`" :x1="line.x1" :y1="line.y1" :x2="line.x2" :y2="line.y2" class="r2d__fret" />
         <text
           v-for="(segment, index) in segments"
           :key="`l-${index}`"
@@ -132,9 +140,6 @@ onUnmounted(() => detach?.())
         <text x="150" y="166" class="r2d__brand r2d__brand--sub">CASINO</text>
       </g>
       <circle :cx="ballPosition[0]" :cy="ballPosition[1]" r="5.5" class="r2d__ball" />
-      <g :style="{ transform: `rotate(${landingOffset}deg)`, transformOrigin: '150px 150px' }">
-        <path d="M 143 5 L 157 5 L 150 22 Z" class="r2d__pointer" />
-      </g>
     </svg>
     <div v-if="winningLabel" class="r2d__win tabular" :style="{ '--tint': winningColor }">
       <span>{{ winningLabel }}</span>
@@ -169,6 +174,13 @@ onUnmounted(() => detach?.())
 .r2d__pocket {
   stroke: var(--c-line-strong);
   stroke-width: 0.7;
+}
+.r2d__fret {
+  stroke: var(--c-accent-2);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.8));
 }
 .r2d__label {
   fill: var(--c-ink);
@@ -206,11 +218,6 @@ onUnmounted(() => detach?.())
   stroke: var(--c-accent-2);
   stroke-width: 1.5;
   filter: drop-shadow(0 0 5px var(--c-accent-2));
-}
-.r2d__pointer {
-  fill: var(--c-accent);
-  stroke: var(--c-accent-hi);
-  stroke-width: 1;
 }
 .r2d__win {
   position: absolute;

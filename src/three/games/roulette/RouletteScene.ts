@@ -8,7 +8,6 @@
 import {
   CircleGeometry,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   Fog,
   Group,
@@ -25,7 +24,7 @@ import {
 import { sfx } from '@/audio'
 import { TIMING } from '@/shared/roulette/config'
 import type { RouletteEvent, RouletteSnapshot } from '@/shared/roulette/events'
-import { pointerFor, wheelAngle } from '@/shared/roulette/wheel'
+import { fretBounce, pointerFor, wheelAngle } from '@/shared/roulette/wheel'
 import type { PlayOptions } from '@/shared/stage'
 import { createTimeline, DisposeBag, playTimeline, wait, type Timeline } from '@/three/core'
 import type { GameScene, PostSettings, StageContext, Viewport } from '@/three/core/types'
@@ -81,7 +80,6 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   const post: PostSettings = { ...BASE_POST }
 
   let rotor!: Group
-  let pointerGroup!: Group
   let ball!: Mesh
   let coins!: ParticleBurst
   let shadows!: ContactShadows
@@ -99,7 +97,6 @@ export function createRouletteScene(context: StageContext): RouletteScene {
 
   function applyOffset(seed: string | null | undefined) {
     landingOffset = pointerFor(seed)
-    pointerGroup.rotation.y = -MathUtils.degToRad(landingOffset)
   }
 
   function setRotor(degrees: number) {
@@ -108,7 +105,10 @@ export function createRouletteScene(context: StageContext): RouletteScene {
 
   function applyBall() {
     const rad = MathUtils.degToRad(ballState.deg)
-    ball.position.set(Math.sin(rad) * ballState.radius, ballState.y, -Math.cos(rad) * ballState.radius)
+    // The frets kick the ball inward and up each time it crosses a divider.
+    const hop = fretBounce(ballState.deg) * (ballState.radius > 1.1 ? 1 : 0.25)
+    const radius = ballState.radius - hop * 0.05
+    ball.position.set(Math.sin(rad) * radius, ballState.y + hop * 0.02, -Math.cos(rad) * radius)
   }
 
   function restBall() {
@@ -181,15 +181,6 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     innerMesh.position.y = HUB_Y + 0.045
     scene.add(innerMesh)
 
-    // The marker follows the ball's landing place instead of sitting at the top.
-    pointerGroup = new Group()
-    scene.add(pointerGroup)
-    const pointer = bag.track(new ConeGeometry(0.075, 0.2, 4))
-    const pointerMesh = new Mesh(pointer, chrome)
-    pointerMesh.rotation.x = Math.PI / 2
-    pointerMesh.position.set(0, HUB_Y + 0.1, -1.26)
-    pointerGroup.add(pointerMesh)
-
     const ballGeometry = bag.track(new SphereGeometry(0.055, 20, 14))
     const ballMaterial = bag.track(materials.chrome({ roughness: 0.06 }))
     ballMaterial.envMapIntensity = 1.9
@@ -254,10 +245,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
       deg: landingOffset - 1440,
       duration: duration * 0.86,
       ease: 'power2.out',
-      onUpdate: () => {
-        ballState.y = HUB_Y + 0.085 + Math.sin(ballState.deg * 0.055) * 0.012
-        applyBall()
-      },
+      onUpdate: applyBall,
     }, 0)
     tl.to(ballState, { radius: 1.04, y: HUB_Y + 0.02, duration: duration * 0.14, ease: 'power2.in', onUpdate: applyBall }, duration * 0.86)
     tl.to(ballState, { y: HUB_Y + 0.07, duration: 0.1, ease: 'power2.out', yoyo: true, repeat: 1, onUpdate: applyBall }, duration * 0.95)

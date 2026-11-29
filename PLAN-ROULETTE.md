@@ -95,6 +95,10 @@ Payouts are integer chips; `settleRound()` applies the ledger-level cap
   whole wheel by that amount so the decided pocket is under the ball wherever it
   stops — the ball no longer always drops at the top. Four whole turns end at the
   same angle (mod 360), so the drop stays aligned with the pocket.
+  Raised metal **frets** divide all 38 pockets (`detail.ts` in 3D, drawn lines in
+  the 2D wheel). `fretBounce()` kicks the ball inward/up each time it crosses one,
+  which is what makes the slowing ball hop between pockets (the nonlinearity
+  described in roulette-physics literature). Both views use the same pure function.
 - When betting closes, the felt folds out of the way and the free stage band grows;
   the scene reads the new HUD insets and moves the camera in, so the wheel becomes
   the hero during the spin. It returns when the next betting window opens.

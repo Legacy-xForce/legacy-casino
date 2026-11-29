@@ -37,6 +37,15 @@ export function pointerFor(seed: string | null | undefined): number {
   return createSeededRng(`${seed}:roulette:pointer`).next() * 360
 }
 
+/**
+ * Bounce off the frets: 1 when the ball crosses a divider, decaying to 0 as it
+ * crosses the pocket. Pure and seekable, so both presenters show the same hops.
+ */
+export function fretBounce(degrees: number): number {
+  const phase = mod(degrees, SEGMENT_DEG) / SEGMENT_DEG
+  return Math.exp(-phase * 7)
+}
+
 /** Resting angle in [0, 360) that puts `segment` under the pointer. */
 export function landingAngle(segment: number, jitter = 0): number {
   return mod(-(segment + 0.5 + jitter) * SEGMENT_DEG, 360)

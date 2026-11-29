@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { SEGMENT_COUNT, WHEEL_ORDER } from './config'
-import { landingAngle, mod, pointerFor, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
+import { SEGMENT_COUNT, SEGMENT_DEG, WHEEL_ORDER } from './config'
+import { fretBounce, landingAngle, mod, pointerFor, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
 
 describe('roulette wheel geometry', () => {
   it('has 38 distinct pockets, red/black alternating around the zeroes', () => {
@@ -22,6 +22,13 @@ describe('roulette wheel geometry', () => {
       expect(segmentAtAngle(landingAngle(segment, 0.3))).toBe(segment)
       expect(segmentAtAngle(landingAngle(segment, -0.3))).toBe(segment)
     }
+  })
+
+  it('bounces off each fret and settles across the pocket', () => {
+    expect(fretBounce(0)).toBe(1)
+    expect(fretBounce(SEGMENT_DEG)).toBeCloseTo(1, 6)
+    expect(fretBounce(SEGMENT_DEG / 2)).toBeLessThan(0.04)
+    expect(fretBounce(-SEGMENT_DEG)).toBeCloseTo(1, 6)
   })
 
   it('gives every round a reproducible, varying ball landing place', () => {
