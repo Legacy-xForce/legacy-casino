@@ -24,7 +24,7 @@ import {
 import { sfx } from '@/audio'
 import { TIMING } from '@/shared/roulette/config'
 import type { RouletteEvent, RouletteSnapshot } from '@/shared/roulette/events'
-import { fretBounce, pointerFor, wheelAngle } from '@/shared/roulette/wheel'
+import { fretBounce, fretDeflection, fretPhase, pointerFor, wheelAngle } from '@/shared/roulette/wheel'
 import type { PlayOptions } from '@/shared/stage'
 import { createTimeline, DisposeBag, playTimeline, wait, type Timeline } from '@/three/core'
 import type { GameScene, PostSettings, StageContext, Viewport } from '@/three/core/types'
@@ -107,11 +107,15 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   }
 
   function applyBall() {
-    const rad = MathUtils.degToRad(ballState.deg)
-    // The frets kick the ball inward and up each time it crosses a divider.
+    // The fret first knocks the ball backwards, then lets it roll on.
+    const deflect = fretDeflection(ballState.deg) * motion.bounce
+    const rad = MathUtils.degToRad(ballState.deg + deflect)
     const hop = fretBounce(ballState.deg) * motion.bounce
+    const phase = fretPhase(ballState.deg)
+    const dip = Math.sin(phase * Math.PI * 2) * motion.bounce * 0.022
     const radius = ballState.radius - hop * 0.075
-    ball.position.set(Math.sin(rad) * radius, ballState.y + hop * 0.055, -Math.cos(rad) * radius)
+    const y = Math.max(HUB_Y + 0.03, ballState.y + hop * 0.055 + dip)
+    ball.position.set(Math.sin(rad) * radius, y, -Math.cos(rad) * radius)
   }
 
   function restBall() {

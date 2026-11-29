@@ -100,6 +100,8 @@ Payouts are integer chips; `settleRound()` applies the ledger-level cap
   which is what makes the slowing ball hop between pockets (the nonlinearity
   described in roulette-physics literature). The kick is a damped oscillation that
   fades with the ball's speed, is continuous across each divider (no one-frame snap),
+  and `fretDeflection()` briefly knocks the ball backwards (then forwards) so it
+  changes direction like a real collision,
   and `pointerFor()` snaps the final rest near a pocket
   centre, so the ball never sits on a divider. Both views use the same pure functions.
 - When betting closes, the felt folds out of the way and the free stage band grows;

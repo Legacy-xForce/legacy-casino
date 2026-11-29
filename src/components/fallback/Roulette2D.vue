@@ -9,7 +9,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { pocketColor, pocketKey, SEGMENT_DEG, WHEEL_ORDER } from '@/shared/roulette/config'
 import type { RouletteEvent } from '@/shared/roulette/events'
-import { fretBounce, pointerFor, wheelAngle } from '@/shared/roulette/wheel'
+import { fretBounce, fretDeflection, pointerFor, wheelAngle } from '@/shared/roulette/wheel'
 import type { PlayOptions } from '@/shared/stage'
 import { useRouletteStore } from '@/stores/roulette'
 import { animate, prefersReducedMotion, wait } from './present'
@@ -66,7 +66,12 @@ const dividers = WHEEL_ORDER.map((_, index) => {
 })
 /** Fade the hops out with the ball's speed, so it never rests on a divider. */
 const bounceStrength = ref(0)
-const ballPosition = computed(() => polar(ballDeg.value, ballRadius.value - fretBounce(ballDeg.value) * bounceStrength.value * 5.5))
+const ballPosition = computed(() => {
+  const strength = bounceStrength.value
+  const angle = ballDeg.value + fretDeflection(ballDeg.value) * strength
+  const radius = ballRadius.value - fretBounce(ballDeg.value) * strength * 5.5
+  return polar(angle, radius)
+})
 
 /** Jump to a stored state with nothing moving. */
 function sync() {

@@ -47,12 +47,26 @@ export function pointerFor(seed: string | null | undefined): number {
  * Damped oscillation rather than a flat decay, so the hop reads as a real
  * collision. Pure and seekable; presenters fade it out as the ball settles.
  */
+export function fretPhase(degrees: number): number {
+  return mod(degrees, SEGMENT_DEG) / SEGMENT_DEG
+}
+
 export function fretBounce(degrees: number): number {
-  const phase = mod(degrees, SEGMENT_DEG) / SEGMENT_DEG
+  const phase = fretPhase(degrees)
   // Distance to the nearest fret: 0 on the divider, 1 at the pocket centre.
   // Using both sides keeps the pulse continuous as the ball crosses — no snap.
   const distance = Math.min(phase, 1 - phase) * 2
   return Math.exp(-distance * 3.6) * (0.5 + 0.5 * Math.cos(distance * Math.PI * 2))
+}
+
+/**
+ * Tangential deflection after a fret collision, in degrees. The ball is knocked
+ * backwards, then rolls forward again — continuous across the divider and zero
+ * at rest, so alignment with the winning pocket is preserved.
+ */
+export function fretDeflection(degrees: number): number {
+  const phase = fretPhase(degrees)
+  return Math.sin(phase * Math.PI * 2) * Math.exp(-phase * 1.6) * 1.8
 }
 
 /** Resting angle in [0, 360) that puts `segment` under the pointer. */
