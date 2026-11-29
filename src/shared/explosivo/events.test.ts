@@ -4,15 +4,26 @@ import { roundEvents } from './events'
 import { spin } from './spin'
 
 describe('round events', () => {
-  it('follow SPIN_START (CASCADE WILD? DROP)* FREE_SPINS? RESULT per spin, carrying ids and chips', () => {
+  it('follow SPIN_START (CASCADE? BLAST? WILD? DROP)* UPGRADE? FREE_SPINS? RESULT per spin, carrying ids and chips', () => {
     let features = 0
     for (let i = 0; i < 3000; i += 1) {
       const round = spin(createSeededRng(`events-${i}`), { bet: 200 })
       const events = roundEvents(round, 1234)
       const grammar = events
-        .map((event) => ({ SPIN_START: 'S', CASCADE: 'C', WILD: 'W', DROP: 'D', FREE_SPINS: 'F', RESULT: 'R' })[event.type])
+        .map((event) => ({ SPIN_START: 'S', CASCADE: 'C', BLAST: 'B', WILD: 'W', DROP: 'D', UPGRADE: 'U', FREE_SPINS: 'F', RESULT: 'R' })[event.type])
         .join('')
-      expect(grammar).toMatch(/^(S(CW?D)*F?R)+$/)
+      expect(grammar).toMatch(/^(S((CB?W?|B)D)*U?F?R)+$/)
+      // What the cascade and the blast clear adds up to the holes the drop fills.
+      events.forEach((event, k) => {
+        if (event.type !== 'DROP') return
+        const cleared = new Set<string>()
+        for (let back = k - 1; events[back]!.type !== 'SPIN_START' && events[back]!.type !== 'DROP'; back -= 1) {
+          const earlier = events[back]!
+          if (earlier.type === 'CASCADE' || earlier.type === 'BLAST') for (const c of earlier.removed) cleared.add(`${c.col}:${c.row}`)
+          if (earlier.type === 'WILD') for (const c of earlier.positions) cleared.delete(`${c.col}:${c.row}`)
+        }
+        expect(event.holes.flat().filter((cell) => cell === null)).toHaveLength(cleared.size)
+      })
       expect(events.every((event) => event.roundId === round.roundId && event.startedAt === 1234)).toBe(true)
       const results = events.filter((event) => event.type === 'RESULT')
       expect(results).toHaveLength(round.spins.length)

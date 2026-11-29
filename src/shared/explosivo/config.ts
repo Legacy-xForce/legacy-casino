@@ -59,36 +59,52 @@ export interface ExplosivoConfig {
   }
   /**
    * Feature buy: play one spin that lands the scatters, then the free-spin round.
-   * Price in stakes = (trigger-spin value + feature value) / target RTP
-   * = (0.2628 + 89.66) / 0.963 ≈ 93.4, so it cannot be farmed for positive EV.
-   * The commercial game's 75x price belongs to its own calibration, not ours.
+   * Price in stakes = mean value of a bought round / target RTP (measured in
+   * calibration.ts), so it cannot be farmed for positive EV. The commercial game's
+   * price belongs to its own calibration, not ours.
    */
   bonusBuy: {
     costMultiplier: number
-    award: number
   }
-  /** Cascade multipliers. The last entry repeats once reached. */
-  ladder: {
-    base: readonly number[]
-    /** Free spins: never resets between the free spins of one round. */
-    free: readonly number[]
-  }
+  /**
+   * Avalanche multipliers: one step per avalanche, and every spin starts at the
+   * first. The last entry repeats once reached. Free spins use the same ladder,
+   * doubled once per meter level (see `ladderFor`).
+   */
+  ladder: readonly number[]
   wilds: {
     enabled: boolean
     /** A winning cluster of this symbol leaves one Explosivo Wild behind. */
     fromSymbol: PaySymbol
-    /** Extra ladder steps per wild created (on top of the normal +1). 0 disables the bonus. */
-    ladderBonus: number
+    /**
+     * Every wild on the grid substitutes in that avalanche's wins and then
+     * explodes with it, clearing the square of this reach around it (1 = 3×3).
+     */
+    blastRadius: number
+    /** Symbols an explosion leaves standing. Must include the scatter. */
+    spares: readonly SymbolId[]
   }
   freeSpins: {
     /** Scatters on a resting base grid that trigger the feature. */
     trigger: number
+    /** Free spins for exactly `trigger` scatters... */
     award: number
+    /** ...plus this many for each scatter beyond it. */
+    awardPerExtra: number
     /** Scatters on a resting free-spin grid that retrigger. */
     retrigger: number
     retriggerAward: number
     /** Most free spins one round can award in total. */
     maxTotal: number
+  }
+  /**
+   * The free-spin wild meter: every `wildsPerLevel` wilds exploded during the
+   * feature doubles the multiplier ladder from the next spin and adds spins.
+   */
+  meter: {
+    wildsPerLevel: number
+    levels: number
+    spinsPerLevel: number
   }
   /** Round cap as a multiple of the stake: the paid spin plus all its free spins. */
   maxWin: number
@@ -99,7 +115,7 @@ export interface ExplosivoConfig {
 }
 
 const BASE_COLUMN: ColumnWeights = { candle: 30000, marigold: 27000, tequila: 24000, trumpet: 18000, guitar: 14000, calavera: 12000, wild: 1000, scatter: 1600 }
-const FREE_COLUMN: ColumnWeights = { candle: 30000, marigold: 27000, tequila: 24000, trumpet: 18000, guitar: 14000, calavera: 12000, wild: 3275, scatter: 600 }
+const FREE_COLUMN: ColumnWeights = { candle: 30000, marigold: 27000, tequila: 24000, trumpet: 18000, guitar: 14000, calavera: 12000, wild: 3250, scatter: 600 }
 
 export const EXPLOSIVO_CONFIG: ExplosivoConfig = {
   columns: 5,
@@ -107,28 +123,42 @@ export const EXPLOSIVO_CONFIG: ExplosivoConfig = {
   minCluster: 5,
   sizeBands: [5, 6, 7, 8, 9, 10, 12, 15, 18, 20, 25],
   paytable: {
-    calavera: [2.5, 4, 5, 6, 8, 12, 20, 40, 75, 150, 300],
-    guitar: [2, 2.5, 4, 5, 6, 10, 15, 25, 50, 100, 200],
-    trumpet: [1.5, 2, 2.5, 4, 5, 8, 12, 20, 40, 75, 150],
-    tequila: [1, 1.2, 1.5, 2, 2.5, 5, 8, 12, 25, 50, 100],
-    marigold: [0.9, 1, 1.2, 1.5, 2, 4, 6, 10, 20, 40, 80],
-    candle: [0.6, 0.9, 1, 1.2, 1.5, 2.5, 5, 8, 15, 25, 50],
+    calavera: [2.3, 3.6, 4.5, 5.4, 7.2, 10.8, 18, 36, 67.5, 135, 270],
+    guitar: [1.8, 2.3, 3.6, 4.5, 5.4, 9, 13.5, 22.5, 45, 90, 180],
+    trumpet: [1.4, 1.8, 2.3, 3.6, 4.5, 7.2, 10.8, 18, 36, 67.5, 135],
+    tequila: [0.9, 1.1, 1.4, 1.8, 2.3, 4.5, 7.2, 10.8, 22.5, 45, 90],
+    marigold: [0.8, 0.9, 1.1, 1.4, 1.8, 3.6, 5.4, 9, 18, 36, 72],
+    candle: [0.5, 0.8, 0.9, 1.1, 1.4, 2.3, 4.5, 7.2, 13.5, 22.5, 45],
   },
   strips: {
     base: [BASE_COLUMN, BASE_COLUMN, BASE_COLUMN, BASE_COLUMN, BASE_COLUMN],
     free: [FREE_COLUMN, FREE_COLUMN, FREE_COLUMN, FREE_COLUMN, FREE_COLUMN],
   },
-  ante: { costPercent: 25, scatterWeight: 1903 },
-  bonusBuy: { costMultiplier: 93.4, award: 10 },
-  ladder: {
-    base: [1, 2, 3, 5, 10, 20, 32],
-    free: [1, 2, 3, 5, 10, 20, 32, 50, 100, 250],
-  },
-  wilds: { enabled: true, fromSymbol: 'calavera', ladderBonus: 1 },
-  freeSpins: { trigger: 3, award: 10, retrigger: 2, retriggerAward: 5, maxTotal: 50 },
+  ante: { costPercent: 25, scatterWeight: 1914 },
+  bonusBuy: { costMultiplier: 79.1 },
+  ladder: [1, 2, 4, 8, 16, 32],
+  wilds: { enabled: true, fromSymbol: 'calavera', blastRadius: 1, spares: ['calavera', 'guitar', 'trumpet', 'wild', 'scatter'] },
+  freeSpins: { trigger: 3, award: 10, awardPerExtra: 2, retrigger: 2, retriggerAward: 5, maxTotal: 50 },
+  meter: { wildsPerLevel: 3, levels: 5, spinsPerLevel: 1 },
   maxWin: 2000,
   betLevels: [20, 40, 100, 200, 400, 1000, 2000, 4000],
   tiers: { big: 20, huge: 100 },
+}
+
+/** The multipliers in play at a meter level: level 0 is the base game's ladder. */
+export function ladderFor(level: number, config: ExplosivoConfig = EXPLOSIVO_CONFIG): number[] {
+  return config.ladder.map((step) => step * 2 ** level)
+}
+
+/** The meter level reached after `wilds` explosions in the feature. */
+export function meterLevel(wilds: number, config: ExplosivoConfig = EXPLOSIVO_CONFIG): number {
+  return Math.min(config.meter.levels, Math.floor(wilds / config.meter.wildsPerLevel))
+}
+
+/** Free spins awarded to a paid (or bought) spin resting on `scatters` scatters. */
+export function triggerAward(scatters: number, config: ExplosivoConfig = EXPLOSIVO_CONFIG): number {
+  const { trigger, award, awardPerExtra, maxTotal } = config.freeSpins
+  return scatters < trigger ? 0 : Math.min(maxTotal, award + (scatters - trigger) * awardPerExtra)
 }
 
 /** Pays are integers in units of 1/10 of the stake. */

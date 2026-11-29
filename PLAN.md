@@ -159,8 +159,8 @@ Keep a checked-in token source (`src/shared/tokens.json`) that generates the CSS
 Replaces the earlier 5×3 / 20-payline "Legacy Reels" spec. Full rules: [PLAN-EXPLOSIVO.md](PLAN-EXPLOSIVO.md) §2; code: `src/shared/explosivo/`.
 
 - 5×5 grid, per-column weighted symbol tables, clusters of 5+ orthogonally connected identical symbols (wilds substitute), paytable by cluster size.
-- Avalanche: winning tiles explode, survivors fall, new tiles drop; the multiplier ladder `1,2,3,5,10,20,32` climbs per winning resolution (free spins continue `50,100,250` and do not reset between spins).
-- Explosivo Wilds from winning calavera clusters (+1 extra ladder step each); 3+ scatters → 10 free spins, 2+ during them → +5, at most 50; ante bet +25% for more scatters.
+- Avalanche: winning tiles explode, survivors fall, new tiles drop; the multiplier doubles with each avalanche, `1,2,4,8,16,32`, and starts again at ×1 on every spin.
+- Explosivo Wilds substitute, then explode, clearing a 3×3 square (top skulls and scatters survive); winning calavera clusters leave one behind. 3/4/5 scatters → 10/12/14 free spins, 2+ during them → +5, at most 50. In free spins every 3 exploded wilds double the ladder (up to ×1,024) and add a spin. Ante bet +25% for more scatters.
 - 96.0–96.5% RTP for both stakes, `MAX_WIN = 2,000×` stake per round (paid spin plus its free spins). No exact enumeration is possible, so the band is set by a large stratified Monte Carlo calibration recorded in `src/shared/explosivo/calibration.ts` with its 95% interval; the committed test pins the config fingerprint and re-measures each component with a fixed seed.
 - The frontend animation is cosmetic; the whole round is decided before anything moves.
 

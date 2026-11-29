@@ -39,7 +39,7 @@ npm run typecheck
 | `/games/blackjack` | 5-seat table, dealer state machine, chip tray, hit/stand/double/split, hand journal |
 | `/games/crazy-time` | SVG 54-segment wheel, top slot, 8 bet spots with live presence, synchronized spin |
 | `/games/roulette` | American 38-pocket wheel, full felt (straight, split, street, corner, six line, first five, dozens, columns, even money), live presence, exact 5.26%/7.89% edges ([PLAN-ROULETTE.md](PLAN-ROULETTE.md)) |
-| `/games/slots` | Esqueleto Explosivo: 5×5 cluster pays, avalanches, multiplier ladder, Explosivo Wilds, free spins, ante bet and a 93.4× feature buy, in an original Día de Muertos skin ([PLAN-EXPLOSIVO.md](PLAN-EXPLOSIVO.md)) |
+| `/games/slots` | Esqueleto Explosivo: 5×5 cluster pays, avalanches, multiplier ladder, Explosivo Wilds, a wild meter in free spins, ante bet and a 79.1× feature buy, in an original Día de Muertos skin ([PLAN-EXPLOSIVO.md](PLAN-EXPLOSIVO.md)) |
 | `/games/poker` | 10-seat tables, auto-seating, unlimited new tables, board/dealer button, actions |
 
 The shell has a sticky top bar with wallet pill, desktop left rail, desktop right

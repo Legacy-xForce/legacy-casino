@@ -13,7 +13,7 @@ defineProps<{ awarded: number; retrigger: boolean; left: number }>()
     <p class="award__text">
       <strong class="award__count tabular">{{ retrigger ? `+${awarded}` : awarded }}</strong>
       <span class="award__title">{{ retrigger ? 'more free spins' : 'free spins' }}</span>
-      <span class="award__detail">{{ retrigger ? `${left} to play` : 'The multiplier keeps climbing between spins' }}</span>
+      <span class="award__detail">{{ retrigger ? `${left} to play` : 'Exploding wilds double the multipliers' }}</span>
     </p>
   </div>
 </template>

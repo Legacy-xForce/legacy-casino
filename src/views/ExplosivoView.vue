@@ -16,13 +16,14 @@ import { GRITOS, gritoSamples } from '@/audio/gritos'
 import Explosivo2D from '@/components/fallback/Explosivo2D.vue'
 import FreeSpinsAward from '@/components/slots/FreeSpinsAward.vue'
 import FreeSpinsCounter from '@/components/slots/FreeSpinsCounter.vue'
+import MeterUpgrade from '@/components/slots/MeterUpgrade.vue'
 import ExplosivoSymbol from '@/components/fallback/explosivo/ExplosivoSymbol.vue'
 import GameStage from '@/components/stage/GameStage.vue'
 import ActionButton from '@/components/stage/hud/ActionButton.vue'
 import GameShell from '@/components/stage/hud/GameShell.vue'
 import ResultBanner from '@/components/stage/hud/ResultBanner.vue'
 import { shell, tap } from '@/components/stage/hud/shell'
-import { CALIBRATION, PAY_SYMBOLS, SYMBOLS, type SymbolId } from '@/shared/explosivo'
+import { CALIBRATION, ladderFor, PAY_SYMBOLS, SYMBOLS, triggerAward, type SymbolId } from '@/shared/explosivo'
 import { useExplosivoStore } from '@/stores/explosivo'
 import { useSessionStore } from '@/stores/session'
 import type { GameScene } from '@/three/core/types'
@@ -87,7 +88,11 @@ function stepBet(direction: -1 | 1) {
   if (next !== undefined) game.setBet(next)
 }
 
-const ladder = computed(() => (game.shown.free ? config.ladder.free : config.ladder.base))
+const ladder = computed(() => (game.shown.free ? ladderFor(game.shown.level) : config.ladder))
+/** The highest multiplier a full wild meter reaches. */
+const topMultiplier = ladderFor(config.meter.levels).at(-1)!
+/** What the explosions leave standing, in words. */
+const spared = config.wilds.spares.filter((id) => id !== 'wild' && id !== 'scatter').map((id) => SYMBOLS.find((symbol) => symbol.id === id)!.name)
 const meterIndex = computed(() => Math.min(game.shown.ladderIndex, ladder.value.length - 1))
 
 const result = computed(() => (game.presenting || dismissed.value ? null : game.shown.result))
@@ -201,7 +206,7 @@ function buyBonus() {
         <div v-if="bonusIntro" class="ex-intro" aria-live="polite">
           <span class="ex-intro__eyebrow">Feature buy</span>
           <strong class="ex-intro__title">Bonus game</strong>
-          <span class="ex-intro__count tabular">{{ config.bonusBuy.award }} free spins</span>
+          <span class="ex-intro__count tabular">{{ config.freeSpins.award }} or more free spins</span>
         </div>
       </Transition>
       </div>
@@ -218,11 +223,20 @@ function buyBonus() {
     </template>
 
     <template #overlay>
-      <FreeSpinsCounter v-if="freeSpins" :left="game.shown.freeSpinsLeft" :spin="game.shown.spinIndex" />
+      <FreeSpinsCounter
+        v-if="freeSpins"
+        :left="game.shown.freeSpinsLeft"
+        :spin="game.shown.spinIndex"
+        :level="game.shown.upgrade?.level ?? game.shown.level"
+        :wilds="game.shown.meterWilds"
+        :per-level="config.meter.wildsPerLevel"
+        :levels="config.meter.levels"
+      />
     </template>
 
     <template #banner>
-      <FreeSpinsAward v-if="game.shown.award" v-bind="game.shown.award" />
+      <MeterUpgrade v-if="game.shown.upgrade" v-bind="game.shown.upgrade" />
+      <FreeSpinsAward v-else-if="game.shown.award" v-bind="game.shown.award" />
       <ResultBanner
         v-else-if="bannerTier && result"
         :tier="bannerTier"
@@ -295,9 +309,9 @@ function buyBonus() {
     <template #drawer>
       <h3>How it pays</h3>
       <p>
-        Five or more matching symbols touching edge to edge (not diagonally) pay. Wilds join any cluster. Winning tiles explode, the rest fall,
-        new tiles drop in, and the multiplier steps up for every win in a row:
-        <strong class="text-ink">{{ config.ladder.base.map((step) => `×${step}`).join(' → ') }}</strong>.
+        Five or more matching symbols touching edge to edge (not diagonally) pay. Wilds join any cluster. Winning tiles burst, the rest fall,
+        new tiles drop in, and the multiplier doubles with every avalanche:
+        <strong class="text-ink">{{ config.ladder.map((step) => `×${step}`).join(' → ') }}</strong>. Every spin starts again at ×{{ config.ladder[0] }}.
       </p>
       <h3>Paytable (× stake)</h3>
       <table class="ex-paytable">
@@ -320,22 +334,29 @@ function buyBonus() {
       <h3>Explosivo Wild</h3>
       <p>
         <span class="ex-inline"><ExplosivoSymbol symbol="wild" /></span>
-        Every winning {{ name(config.wilds.fromSymbol) }} cluster leaves a Wild behind. It also lifts the next multiplier one extra step, and stays until
-        it is part of a win or the spin ends.
+        A Wild counts for any cluster it touches, then explodes, clearing the 3×3 square around it. {{ spared.join(', ') }} and the piñatas
+        survive the blast. An explosion starts a new avalanche, even when nothing paid. Wilds drop in by chance, and every winning
+        {{ name(config.wilds.fromSymbol) }} cluster leaves one behind.
       </p>
       <h3>Free spins</h3>
       <p>
         <span class="ex-inline"><ExplosivoSymbol symbol="scatter" /></span>
-        {{ config.freeSpins.trigger }} or more piñatas award {{ config.freeSpins.award }} free spins; {{ config.freeSpins.retrigger }} or more during them add
-        {{ config.freeSpins.retriggerAward }} more, up to {{ config.freeSpins.maxTotal }}. The multiplier does not reset between free spins and climbs on to
-        {{ config.ladder.free.slice(config.ladder.base.length).map((step) => `×${step}`).join(', ') }}.
+        {{ [0, 1, 2].map((extra) => `${config.freeSpins.trigger + extra} piñatas award ${triggerAward(config.freeSpins.trigger + extra)}`).join(', ') }} free spins, and each one more adds
+        {{ config.freeSpins.awardPerExtra }}. During free spins, {{ config.freeSpins.retrigger }} or more add {{ config.freeSpins.retriggerAward }}, up to
+        {{ config.freeSpins.maxTotal }} in one round.
+      </p>
+      <h3>Wild meter</h3>
+      <p>
+        In free spins, every {{ config.meter.wildsPerLevel }} Wilds that explode double all the multipliers from the next spin and add
+        {{ config.meter.spinsPerLevel }} free spin. It fills up to {{ config.meter.levels }} times, taking the top multiplier to
+        <strong class="text-ink">×{{ format(topMultiplier) }}</strong>.
       </p>
       <h3>Buy the bonus</h3>
       <p>
         <span class="ex-inline"><Sparkles :size="14" /></span>
-        Pay {{ format(game.bonusCost) }} chips ({{ config.bonusBuy.costMultiplier }}× the stake) to skip straight to
-        {{ config.bonusBuy.award }} free spins, with the same ladder, retriggers and cap as an earned feature. The price is set from our own measured
-        feature value, so it returns about {{ pct((CALIBRATION.buyTriggerSpin + CALIBRATION.featureMean) / config.bonusBuy.costMultiplier) }} — not the commercial game's price.
+        Pay {{ format(game.bonusCost) }} chips ({{ config.bonusBuy.costMultiplier }}× the stake) to land at least {{ config.freeSpins.trigger }} piñatas
+        and play the bonus, with the same awards, meter and cap as an earned one. The price comes from our own measured value of a bought round, so it
+        returns about {{ pct(CALIBRATION.buyValue / config.bonusBuy.costMultiplier) }}.
       </p>
       <h3>Ante bet and limits</h3>
       <ul>

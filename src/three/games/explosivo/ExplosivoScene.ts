@@ -10,8 +10,8 @@
 import { Color, Fog, HemisphereLight, PerspectiveCamera, Scene, Vector3, type RectAreaLight, type SpotLight } from 'three'
 import { sfx, type SfxName, type SfxOptions } from '@/audio'
 import { cascadeRate, cascadeShout } from '@/audio/cascade'
-import type { ExplosivoSnapshot, HoleGrid, Position, SpinEvent } from '@/shared/explosivo'
-import { EXPLOSIVO_CONFIG } from '@/shared/explosivo/config'
+import type { Cluster, ExplosivoSnapshot, HoleGrid, Position, SpinEvent } from '@/shared/explosivo'
+import { EXPLOSIVO_CONFIG, ladderFor } from '@/shared/explosivo/config'
 import type { GameScene, PostSettings, StageContext, Viewport } from '@/three/core/types'
 import { AssetLoader, CameraRig, createTimeline, DisposeBag, disposeObject, playTimeline, type Timeline } from '@/three/core'
 import { applyShadowQuality, areaLight, color, ContactShadows, keyLight, materials, palette, ReflectiveFloor } from '@/three/look'
@@ -34,8 +34,9 @@ export interface ExplosivoScene extends GameScene<ExplosivoSnapshot, SpinEvent> 
 
 const COLS = EXPLOSIVO_CONFIG.columns
 const ROWS = EXPLOSIVO_CONFIG.rows
-const LADDER_LABELS = [...new Set([...EXPLOSIVO_CONFIG.ladder.base, ...EXPLOSIVO_CONFIG.ladder.free])]
-const MAX_STEPS = Math.max(EXPLOSIVO_CONFIG.ladder.base.length, EXPLOSIVO_CONFIG.ladder.free.length)
+/** Every multiplier any meter level can show. */
+const LADDER_LABELS = [...new Set(Array.from({ length: EXPLOSIVO_CONFIG.meter.levels + 1 }, (_, level) => ladderFor(level)).flat())]
+const MAX_STEPS = EXPLOSIVO_CONFIG.ladder.length
 const TILE_Z = -0.004
 /** The grid's centre in this room: raised to give the band its stage. */
 const BOARD_Y = GRID_Y + BAND_LIFT
@@ -121,10 +122,12 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
 
   /** What is on screen at rest (old tiles for the next spin to drop out). */
   let shown: HoleGrid = []
-  let ladder: readonly number[] = EXPLOSIVO_CONFIG.ladder.base
+  let ladder: readonly number[] = EXPLOSIVO_CONFIG.ladder
   let outlines: GlowTube[] = []
   const mood = { value: 0 }
   const push = { value: 0 }
+  /** Camera kick of an explosion: 1 at the blast, 0 at rest. */
+  const shake = { value: 0 }
   const burstClock = { coins: -1, confetti: -1 }
   let clusterAnchor: Vector3 | null = null
   let anchorsDirty = true
@@ -250,6 +253,7 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       tube.dispose()
     }
     outlines = []
+    shake.value = 0
     sparks?.reset()
     coins?.stop()
     confetti?.stop()
@@ -276,6 +280,41 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     if (next === ladder || (next.length === ladder.length && next.every((v, i) => v === ladder[i]))) return
     ladder = next
     meter.setLadder(next)
+  }
+
+  /** A neon line round a set of cells, drawn on from `at` and gone by `until`. */
+  function ring(tl: Timeline, cells: Position[], hue: number, at: number, until: number, radius = 0.0055) {
+    const z = grid.depth / 2 + 0.03
+    for (const loop of outlineLoops(cells)) {
+      const points: [number, number, number][] = []
+      const n = loop.length
+      for (let i = 0; i < n; i += 1) {
+        const a = loop[i]!
+        const b = loop[(i + 1) % n]!
+        const ax = (a[0] - COLS / 2) * PITCH
+        const ay = (ROWS / 2 - a[1]) * PITCH
+        const bx = (b[0] - COLS / 2) * PITCH
+        const by = (ROWS / 2 - b[1]) * PITCH
+        for (const t of [0.12, 0.5, 0.88]) points.push([ax + (bx - ax) * t, ay + (by - ay) * t, z])
+      }
+      const tube = new GlowTube({ points, closed: true, radius, color: hue, intensity: 3.4, segments: Math.max(64, points.length * 6), progress: 0 })
+      tube.userData.noContactShadow = true
+      grid.add(tube)
+      outlines.push(tube)
+      tl.to(tube, { progress: 1, duration: Math.min(0.4, (until - at) / 2), ease: 'power2.out' }, at)
+      tl.fromTo(tube, { pulse: 0 }, { pulse: 1, duration: until - at, ease: 'none', immediateRender: false }, at + 0.1)
+      tl.to(tube, { intensity: 0, duration: 0.22, ease: 'power2.in' }, until)
+    }
+  }
+
+  /** The cells each explosion reaches, clipped to the board. */
+  function blastArea(centre: Position): Position[] {
+    const reach = EXPLOSIVO_CONFIG.wilds.blastRadius
+    const cells: Position[] = []
+    for (let col = Math.max(0, centre.col - reach); col <= Math.min(COLS - 1, centre.col + reach); col += 1) {
+      for (let row = Math.max(0, centre.row - reach); row <= Math.min(ROWS - 1, centre.row + reach); row += 1) cells.push({ col, row })
+    }
+    return cells
   }
 
   function local(col: number, row: number, z = 0.06) {
@@ -335,45 +374,29 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     }
   }
 
+  /** Pay anchor for the HUD at the biggest cluster. */
+  function anchorPay(clusters: Cluster[]) {
+    const biggest = [...clusters].sort((a, b) => b.size - a.size)[0]
+    if (!biggest) return
+    const c = biggest.cells.reduce((acc, p) => ({ x: acc.x + p.col / biggest.cells.length, y: acc.y + p.row / biggest.cells.length }), { x: 0, y: 0 })
+    clusterAnchor = grid.localToWorld(new Vector3(grid.colX(c.x), grid.rowY(c.y), 0.1))
+    anchorsDirty = true
+  }
+
   function cascade(tl: Timeline, event: Extract<SpinEvent, { type: 'CASCADE' }>) {
     const tiles = place(event.grid)
     shown = event.grid
     const removed = new Set(event.removed.map((c) => key(c.col, c.row)))
+    // Wilds in a cluster light up with it but stay: their explosion follows.
+    const paying = new Set(event.clusters.flatMap((cluster) => cluster.cells.map((c) => key(c.col, c.row))))
     const winners = [...tiles.entries()].filter(([k]) => removed.has(k)).map(([, t]) => t)
-    const others = [...tiles.entries()].filter(([k]) => !removed.has(k)).map(([, t]) => t)
+    const lit = [...tiles.entries()].filter(([k]) => paying.has(k)).map(([, t]) => t)
+    const others = [...tiles.entries()].filter(([k]) => !paying.has(k)).map(([, t]) => t)
     const seed = `${event.roundId}:${event.spinIndex}:${event.stepIndex}`
 
     // Neon outline around every cluster, drawn on.
-    const z = grid.depth / 2 + 0.03
-    for (const cluster of event.clusters) {
-      for (const loop of outlineLoops(cluster.cells)) {
-        const points: [number, number, number][] = []
-        const n = loop.length
-        for (let i = 0; i < n; i += 1) {
-          const a = loop[i]!
-          const b = loop[(i + 1) % n]!
-          const ax = (a[0] - COLS / 2) * PITCH
-          const ay = (ROWS / 2 - a[1]) * PITCH
-          const bx = (b[0] - COLS / 2) * PITCH
-          const by = (ROWS / 2 - b[1]) * PITCH
-          for (const t of [0.12, 0.5, 0.88]) points.push([ax + (bx - ax) * t, ay + (by - ay) * t, z])
-        }
-        const tube = new GlowTube({ points, closed: true, radius: 0.0055, color: palette.studioCyan, intensity: 3.4, segments: Math.max(64, points.length * 6), progress: 0 })
-        tube.userData.noContactShadow = true
-        grid.add(tube)
-        outlines.push(tube)
-        tl.to(tube, { progress: 1, duration: 0.4, ease: 'power2.out' }, 0.05)
-        tl.fromTo(tube, { pulse: 0 }, { pulse: 1, duration: 0.8, ease: 'none', immediateRender: false }, 0.3)
-        tl.to(tube, { intensity: 0, duration: 0.22, ease: 'power2.in' }, 0.95)
-      }
-    }
-    // Pay anchor for the HUD at the biggest cluster.
-    const biggest = [...event.clusters].sort((a, b) => b.size - a.size)[0]
-    if (biggest) {
-      const c = biggest.cells.reduce((acc, p) => ({ x: acc.x + p.col / biggest.cells.length, y: acc.y + p.row / biggest.cells.length }), { x: 0, y: 0 })
-      clusterAnchor = grid.localToWorld(new Vector3(grid.colX(c.x), grid.rowY(c.y), 0.1))
-      anchorsDirty = true
-    }
+    for (const cluster of event.clusters) ring(tl, cluster.cells, palette.studioCyan, 0.05, 0.95)
+    anchorPay(event.clusters)
     tl.call(() => {
       play('tile-flip', { rate: 1.2 })
       context.emit({ type: 'cluster-win', win: event.win, multiplier: event.multiplier, roundWin: event.roundWin })
@@ -381,8 +404,8 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
 
     // Highlight: winners lift and glow, everything else steps back.
     tl.to(others, { dim: 0.62, duration: 0.3, ease: 'power2.out' }, 0.05)
-    tl.to(winners, { glow: 1, z: 0.03, scale: 1.05, duration: 0.28, ease: 'power2.out' }, 0.08)
-    tl.to(winners, { glow: 0.5, duration: 0.22, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0.45)
+    tl.to(lit, { glow: 1, z: 0.03, scale: 1.05, duration: 0.28, ease: 'power2.out' }, 0.08)
+    tl.to(lit, { glow: 0.5, duration: 0.22, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0.45)
 
     // Explosion.
     const E = 0.95
@@ -416,6 +439,7 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     tl.to({}, { duration: 0.01 }, E + 0.62)
   }
 
+  /** A new Explosivo Wild spins into the place of a burst skull. */
   function wilds(tl: Timeline, event: Extract<SpinEvent, { type: 'WILD' }>) {
     const tiles = place(event.holes)
     shown = event.holes
@@ -428,16 +452,93 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       tl.to(tile, { flash: 0, duration: 0.35, ease: 'power2.out' }, at + 0.08)
       tl.to(tile, { glow: 0, duration: 0.5, ease: 'sine.inOut' }, at + 0.55)
       const origin = local(p.col, p.row, 0.08)
-      bursts.push({ origin, delay: at, count: 1, kind: 'flash', size: 0.6, tint: 0 })
-      bursts.push({ origin, delay: at, count: 22, kind: 'spark', speed: [0.9, 2.4], tint: 0 })
-      tl.call(() => play('wild-boom', { pan: (p.col - 2) * 0.3 }), [], at)
-      if (i === 0) tl.call(() => play('voice-ay', { pan: (p.col - 2) * 0.3 }), [], at + 0.12)
+      bursts.push({ origin, delay: at, count: 1, kind: 'flash', size: 0.4, tint: 0 })
+      bursts.push({ origin, delay: at, count: 14, kind: 'spark', speed: [0.6, 1.5], tint: 0 })
+      tl.call(() => play('tile-flip', { pan: (p.col - 2) * 0.3, rate: 0.72 }), [], at)
       strike(tl, [p.col], at, 1, 0.7)
     })
     sparks.load(bursts, `${event.roundId}:${event.spinIndex}:${event.stepIndex}:wild`, context.settings.particleScale > 0.5 ? 1 : 0.6)
     tl.fromTo(sparks, { time: 0 }, { time: 1.4, duration: 1.4, ease: 'none', immediateRender: false }, 0)
-    tl.to(post, { bloomIntensity: (BASE_POST.bloomIntensity ?? 0.75) * 1.5, duration: 0.1 }, 0.05)
-    tl.to(post, { bloomIntensity: BASE_POST.bloomIntensity, duration: 0.6 }, 0.15)
+  }
+
+  /** The wilds swell, shake and explode, throwing out everything around them. */
+  function blast(tl: Timeline, event: Extract<SpinEvent, { type: 'BLAST' }>) {
+    const tiles = place(event.grid)
+    shown = event.grid
+    const fused = new Set(event.positions.map((c) => key(c.col, c.row)))
+    const gone = new Set(event.removed.map((c) => key(c.col, c.row)))
+    const bombs = event.positions.flatMap((p) => tiles.get(key(p.col, p.row)) ?? [])
+    const caught = [...tiles.entries()].filter(([k]) => gone.has(k) && !fused.has(k)).map(([, t]) => t)
+    const others = [...tiles.entries()].filter(([k]) => !gone.has(k)).map(([, t]) => t)
+    const reached = new Set(event.positions.flatMap((p) => blastArea(p).map((c) => key(c.col, c.row))))
+    const spared = [...tiles.entries()].filter(([k]) => reached.has(k) && !gone.has(k)).map(([, t]) => t)
+
+    // Fuse: the wild swells and trembles while the rest steps back.
+    const B = 0.55
+    tl.to(others, { dim: 0.5, duration: 0.25, ease: 'power2.out' }, 0.02)
+    tl.fromTo(bombs, { glow: 0.3, scale: 1 }, { glow: 1, z: 0.06, scale: 1.34, duration: B, ease: 'power2.in', immediateRender: false }, 0)
+    tl.to(bombs, { keyframes: { spin: [0, -0.12, 0.14, -0.17, 0.19, -0.2, 0] }, duration: B, ease: 'none' }, 0)
+    tl.to(bombs, { keyframes: { flash: [0, 0.55, 0.1, 0.75, 0.25, 1] }, duration: B, ease: 'none' }, 0)
+    event.positions.forEach((p) => {
+      tl.call(() => play('tile-flip', { pan: (p.col - 2) * 0.3, rate: 1.5 }), [], 0.05)
+      ring(tl, blastArea(p), palette.studioAmber, B - 0.3, B + 0.35, 0.007)
+    })
+
+    // Boom.
+    const bursts: SparkBurst[] = []
+    event.positions.forEach((p, i) => {
+      const origin = local(p.col, p.row, 0.1)
+      const delay = i * 0.05
+      bursts.push({ origin, delay, count: 1, kind: 'flash', size: 1.1, tint: 0 })
+      bursts.push({ origin, delay, count: 48, kind: 'spark', speed: [1.2, 3.4], tint: 0 })
+      bursts.push({ origin, delay: delay + 0.04, count: 22, kind: 'ember', speed: [0.5, 1.6], tint: 1 })
+    })
+    for (const tile of caught) bursts.push({ origin: local(tile.col, tile.row, 0.08), delay: 0.07, count: 8, kind: 'spark', speed: [0.6, 1.6], tint: 1 })
+    sparks.load(bursts, `${event.roundId}:${event.spinIndex}:${event.stepIndex}:blast`, context.settings.particleScale > 0.5 ? 1 : 0.6)
+    tl.fromTo(sparks, { time: 0 }, { time: 1.5, duration: 1.5, ease: 'none', immediateRender: false }, B)
+    event.positions.forEach((p, i) => {
+      tl.call(() => play('wild-boom', { pan: (p.col - 2) * 0.3 }), [], B + i * 0.05)
+      strike(tl, new Set(blastArea(p).map((c) => c.col)), B - 0.1, 1, 0.8, 0.02)
+    })
+    tl.call(() => play('voice-ay'), [], B + 0.16)
+    tl.to(bombs, { scale: 1.7, flash: 1, duration: 0.08, ease: 'power2.out' }, B)
+    tl.to(bombs, { scale: 0, duration: 0.16, ease: 'power3.in' }, B + 0.08)
+    // Whatever is caught is thrown away from the nearest explosion.
+    caught.forEach((tile) => {
+      const from = [...event.positions].sort((a, b) => Math.hypot(a.col - tile.col, a.row - tile.row) - Math.hypot(b.col - tile.col, b.row - tile.row))[0]!
+      const dx = tile.col - from.col
+      const dy = from.row - tile.row
+      const length = Math.hypot(dx, dy) || 1
+      const at = B + 0.04 + length * 0.025
+      tl.to(tile, { x: tile.x + (dx / length) * PITCH * 0.8, y: tile.y + (dy / length) * PITCH * 0.8, z: 0.1, spin: dx < 0 ? 0.9 : -0.9, flash: 1, duration: 0.24, ease: 'power2.out' }, at)
+      tl.to(tile, { scale: 0, duration: 0.2, ease: 'power2.in' }, at + 0.07)
+    })
+    // The survivors inside the square take the jolt.
+    for (const tile of spared) landing(tl, tile, B + 0.07)
+    if (!context.reducedMotion) tl.fromTo(shake, { value: 1 }, { value: 0, duration: 0.45, ease: 'power2.out', immediateRender: false }, B)
+    tl.to(post, { bloomIntensity: (BASE_POST.bloomIntensity ?? 0.75) * 1.7, duration: 0.07 }, B)
+    tl.to(post, { bloomIntensity: BASE_POST.bloomIntensity, duration: 0.6, ease: 'power2.in' }, B + 0.07)
+    tl.to(others, { dim: 0, duration: 0.3, ease: 'power2.inOut' }, B + 0.3)
+    tl.to({}, { duration: 0.01 }, B + 0.62)
+  }
+
+  /** The wild meter fills: the ladder sweeps and comes back doubled. */
+  function upgrade(tl: Timeline, event: Extract<SpinEvent, { type: 'UPGRADE' }>) {
+    const tiles = [...place(shown).values()]
+    const top = event.ladder.length - 1
+    tl.to(tiles, { dim: 0.6, duration: 0.3 }, 0)
+    tl.to(meter, { level: 0, duration: 0.25, ease: 'power2.in' }, 0)
+    tl.call(() => setLadder(event.ladder), [], 0.28)
+    tl.to(meter, { level: top, duration: 0.9, ease: 'power1.inOut' }, 0.35)
+    tl.to(meter, { level: 0, duration: 0.4, ease: 'power2.inOut' }, 1.45)
+    for (let i = 0; i < 3; i += 1) tl.call(() => play('multiplier-up', { rate: 1 + i * 0.2 }), [], 0.35 + i * 0.28)
+    tl.call(() => play('voice-ayayay'), [], 0.5)
+    strike(tl, ALL_COLUMNS, 0.2, 3, 1.6, 0.07)
+    tl.to(post, { bloomIntensity: (BASE_POST.bloomIntensity ?? 0.75) * 1.45, duration: 0.3 }, 0.28)
+    tl.to(post, { bloomIntensity: BASE_POST.bloomIntensity, duration: 0.8 }, 1.1)
+    tl.to(tiles, { dim: 0, duration: 0.35 }, 1.75)
+    // Hold long enough for the banner to be read.
+    tl.to({}, { duration: 0.01 }, 2.2)
   }
 
   function drop(tl: Timeline, event: Extract<SpinEvent, { type: 'DROP' }>) {
@@ -546,6 +647,85 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     tl.to({}, { duration: 0.01 }, big ? 3.8 : 0.9)
   }
 
+  /**
+   * Reduced motion: each event is one still picture, held long enough to read.
+   * Nothing travels, shakes or bursts; lit tiles mark what pays or explodes.
+   */
+  function still(tl: Timeline, event: SpinEvent) {
+    let hold = 0.3
+    const show = (cells: HoleGrid, lit: Position[] = []) => {
+      shown = cells
+      const tiles = place(cells)
+      for (const cell of lit) {
+        const tile = tiles.get(key(cell.col, cell.row))
+        if (tile) tile.glow = 1
+      }
+    }
+    switch (event.type) {
+      case 'SPIN_START':
+        setLadder(event.ladder)
+        meter.level = event.ladderIndex
+        mood.value = event.free ? 1 : 0
+        show(event.grid)
+        play('tile-drop')
+        hold = 0.45
+        break
+      case 'CASCADE': {
+        show(event.grid, event.clusters.flatMap((cluster) => cluster.cells))
+        anchorPay(event.clusters)
+        context.emit({ type: 'cluster-win', win: event.win, multiplier: event.multiplier, roundWin: event.roundWin })
+        play('skull-burst', { rate: cascadeRate(event.stepIndex) })
+        hold = 0.8
+        break
+      }
+      case 'BLAST':
+        show(event.grid, event.removed)
+        play('wild-boom')
+        play('voice-ay')
+        hold = 0.7
+        break
+      case 'WILD':
+        show(event.holes, event.positions)
+        break
+      case 'DROP':
+        show(event.grid)
+        meter.level = event.ladderIndex
+        play('tile-drop')
+        hold = 0.45
+        break
+      case 'UPGRADE':
+        setLadder(event.ladder)
+        meter.level = 0
+        play('multiplier-up', { rate: 1.2 })
+        play('voice-ayayay')
+        hold = 2
+        break
+      case 'FREE_SPINS':
+        mood.value = 1
+        show(shown, event.scatters)
+        context.emit({ type: 'free-spins', awarded: event.awarded, retrigger: event.retrigger, left: event.freeSpinsLeft })
+        play('free-spins')
+        hold = 2
+        break
+      case 'RESULT': {
+        show(event.final)
+        if (!event.roundComplete) break
+        mood.value = 0
+        if (event.tier === 'big' || event.tier === 'huge') {
+          context.emit({ type: 'big-win', tier: event.tier, amount: event.roundWin, multiplier: event.roundMultiplier })
+          play(event.tier === 'huge' ? 'win-huge' : 'win-big')
+          hold = 2
+        } else if (event.roundWin > 0) {
+          play('win-small')
+          hold = 0.8
+        }
+        break
+      }
+    }
+    context.invalidate()
+    tl.to({}, { duration: hold }, 0)
+  }
+
   // ------------------------------------------------------------------ framing
 
   function frame() {
@@ -603,6 +783,7 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
   }
 
   const self: ExplosivoScene = {
+    ownsReducedMotion: true,
     scene,
     camera,
     post,
@@ -640,6 +821,10 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       if (!loaded) return Promise.resolve()
       clearTransient()
       const tl = createTimeline()
+      if (context.reducedMotion) {
+        still(tl, event)
+        return playTimeline(tl, options)
+      }
       switch (event.type) {
         case 'SPIN_START':
           spinStart(tl, event)
@@ -649,6 +834,12 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
           break
         case 'WILD':
           wilds(tl, event)
+          break
+        case 'BLAST':
+          blast(tl, event)
+          break
+        case 'UPGRADE':
+          upgrade(tl, event)
           break
         case 'DROP':
           drop(tl, event)
@@ -672,6 +863,11 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       } else {
         rig.position.copy(basePose.position)
         rig.target.copy(basePose.target)
+      }
+      if (shake.value > 0.0001) {
+        const kick = shake.value * shake.value * 0.022
+        rig.position.x += Math.sin(shake.value * 43) * kick
+        rig.position.y += Math.cos(shake.value * 57) * kick * 0.7
       }
       rig.update(dt, elapsed)
       // The lens follows the camera, so a push-in keeps the grid sharp.
