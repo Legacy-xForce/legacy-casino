@@ -49,7 +49,10 @@ export function pointerFor(seed: string | null | undefined): number {
  */
 export function fretBounce(degrees: number): number {
   const phase = mod(degrees, SEGMENT_DEG) / SEGMENT_DEG
-  return Math.exp(-phase * 3.4) * Math.abs(Math.cos(phase * Math.PI * 1.5))
+  // Distance to the nearest fret: 0 on the divider, 1 at the pocket centre.
+  // Using both sides keeps the pulse continuous as the ball crosses — no snap.
+  const distance = Math.min(phase, 1 - phase) * 2
+  return Math.exp(-distance * 3.6) * (0.5 + 0.5 * Math.cos(distance * Math.PI * 2))
 }
 
 /** Resting angle in [0, 360) that puts `segment` under the pointer. */

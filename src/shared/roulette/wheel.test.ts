@@ -30,6 +30,8 @@ describe('roulette wheel geometry', () => {
     expect(fretBounce(-SEGMENT_DEG)).toBeCloseTo(1, 6)
     expect(fretBounce(SEGMENT_DEG / 2)).toBeLessThan(0.2)
     expect(fretBounce(SEGMENT_DEG * 0.66)).toBeLessThan(fretBounce(SEGMENT_DEG * 0.05))
+    // Continuous across a divider: no one-frame snap that reads as lag.
+    expect(Math.abs(fretBounce(-0.01) - fretBounce(0.01))).toBeLessThan(0.01)
   })
 
   it('gives every round a reproducible, varying ball landing place', () => {

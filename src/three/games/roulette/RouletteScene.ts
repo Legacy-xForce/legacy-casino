@@ -110,8 +110,8 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     const rad = MathUtils.degToRad(ballState.deg)
     // The frets kick the ball inward and up each time it crosses a divider.
     const hop = fretBounce(ballState.deg) * motion.bounce
-    const radius = ballState.radius - hop * 0.07
-    ball.position.set(Math.sin(rad) * radius, ballState.y + hop * 0.04, -Math.cos(rad) * radius)
+    const radius = ballState.radius - hop * 0.032
+    ball.position.set(Math.sin(rad) * radius, ballState.y + hop * 0.018, -Math.cos(rad) * radius)
   }
 
   function restBall() {
