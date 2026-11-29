@@ -1,8 +1,8 @@
 /** Esqueleto Explosivo — public surface of the pure rules (PLAN-EXPLOSIVO.md §2). */
 export * from './types'
 export * from './events'
-export { EXPLOSIVO_CONFIG, PAY_SYMBOLS, PAY_UNITS_PER_STAKE, SYMBOLS, configFingerprint, spinCost, type ExplosivoConfig, type SymbolInfo } from './config'
+export { EXPLOSIVO_CONFIG, PAY_SYMBOLS, PAY_UNITS_PER_STAKE, SYMBOLS, bonusCost, configFingerprint, spinCost, type ExplosivoConfig, type SymbolInfo } from './config'
 export { CALIBRATION } from './calibration'
-export { spin, winTier, simulateRound, simulateFeature, engineFor } from './spin'
+export { spin, buyBonus, winTier, simulateRound, simulateFeature, engineFor } from './spin'
 export { createEngine, type Engine } from './evaluate'
 export { createCryptoRng, createSeededRng, type Rng } from './rng'

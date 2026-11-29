@@ -57,9 +57,10 @@ export interface Engine {
   findClusters(grid: Grid): Cluster[]
   /**
    * Play one spin from a fresh drop. `roundUnits` is the round win before this spin
-   * (for the cap). Returns the spin's own win in units.
+   * (for the cap). `minScatters` lands at least that many scatters with the first
+   * drop (feature buy). Returns the spin's own win in units.
    */
-  spin(rng: Rng, strips: StripSet, ladder: 'base' | 'free', ladderStart: number, roundUnits: number, record: boolean): FlatSpin
+  spin(rng: Rng, strips: StripSet, ladder: 'base' | 'free', ladderStart: number, roundUnits: number, record: boolean, minScatters?: number): FlatSpin
 }
 
 export interface FlatSpin {
@@ -145,6 +146,23 @@ export function createEngine(config: ExplosivoConfig = EXPLOSIVO_CONFIG): Engine
     }
   }
 
+  /** Tops the fresh drop up to `wanted` scatters, adding at most one per scatter-free column. */
+  function landScatters(rng: Rng, wanted: number) {
+    let showing = 0
+    const open: number[] = []
+    for (let col = 0; col < columns; col += 1) {
+      let here = 0
+      for (let row = 0; row < rows; row += 1) if (grid[col * rows + row] === SCATTER) here += 1
+      if (here === 0) open.push(col)
+      showing += here
+    }
+    while (showing < wanted && open.length > 0) {
+      const [col] = open.splice(rng.int(open.length), 1)
+      grid[col! * rows + rng.int(rows)] = SCATTER
+      showing += 1
+    }
+  }
+
   /** Writes clusters into the cluster buffers; returns how many. */
   function scan(): number {
     counts.fill(0)
@@ -222,11 +240,12 @@ export function createEngine(config: ExplosivoConfig = EXPLOSIVO_CONFIG): Engine
     }
   }
 
-  function spin(rng: Rng, strips: StripSet, ladderName: 'base' | 'free', ladderStart: number, roundUnits: number, record: boolean): FlatSpin {
+  function spin(rng: Rng, strips: StripSet, ladderName: 'base' | 'free', ladderStart: number, roundUnits: number, record: boolean, minScatters = 0): FlatSpin {
     const set = tables[strips]
     const ladder = ladders[ladderName]
     const top = ladder.length - 1
     fill(rng, set)
+    if (minScatters > 0) landScatters(rng, minScatters)
     const steps: CascadeStep[] = []
     const startGrid = record ? toGrid(grid) : null
     let ladderIndex = Math.min(ladderStart, top)

@@ -14,6 +14,8 @@ import { YOU } from '@/mock/data'
 import { createStageChannel } from '@/shared/stage'
 import {
   EXPLOSIVO_CONFIG,
+  bonusCost,
+  buyBonus as decideBonus,
   createCryptoRng,
   roundEvents,
   spin as decideRound,
@@ -73,7 +75,9 @@ export const useExplosivoStore = defineStore('slots', () => {
   })
 
   const cost = computed(() => spinCost(bet.value, ante.value, config))
+  const bonusCostChips = computed(() => bonusCost(bet.value, config))
   const canSpin = computed(() => !presenting.value && useSessionStore().balance >= cost.value)
+  const canBuyBonus = computed(() => !presenting.value && useSessionStore().balance >= bonusCostChips.value)
 
   const snapshot = computed<ExplosivoSnapshot>(() => ({
     roundId: outcome.value?.roundId ?? null,
@@ -163,14 +167,11 @@ export const useExplosivoStore = defineStore('slots', () => {
     })
   }
 
-  /** Decide, settle and present one round. Resolves when it has been presented (or skipped). */
-  async function spin(): Promise<RoundOutcome | null> {
+  /** Settle and present an already-decided round. Resolves after its presentation. */
+  async function runRound(round: RoundOutcome, label: string): Promise<RoundOutcome> {
     const session = useSessionStore()
-    if (presenting.value || !config.betLevels.includes(bet.value) || session.balance < cost.value) return null
-
-    const round = decideRound(rng, { bet: bet.value, ante: ante.value })
     const startedAt = Date.now()
-    session.applyDelta(-round.cost, `${GAME} bet${round.ante ? ' · ante' : ''}`)
+    session.applyDelta(-round.cost, label)
     if (round.win > 0) session.applyDelta(round.win, `${GAME} win`, { defer: HOLD })
 
     outcome.value = round
@@ -201,6 +202,22 @@ export const useExplosivoStore = defineStore('slots', () => {
     return round
   }
 
+  /** Decide, settle and present one paid spin. */
+  async function spin(): Promise<RoundOutcome | null> {
+    const session = useSessionStore()
+    if (presenting.value || !config.betLevels.includes(bet.value) || session.balance < cost.value) return null
+    const round = decideRound(rng, { bet: bet.value, ante: ante.value })
+    return runRound(round, `${GAME} bet${round.ante ? ' · ante' : ''}`)
+  }
+
+  /** Buy the free-spin feature: a spin that lands the scatters, then the bonus. */
+  async function buyFeature(): Promise<RoundOutcome | null> {
+    const session = useSessionStore()
+    if (presenting.value || !config.betLevels.includes(bet.value) || session.balance < bonusCostChips.value) return null
+    const round = decideBonus(rng, { bet: bet.value })
+    return runRound(round, `${GAME} · bonus buy`)
+  }
+
   /** Finish the current presentation now (skip button, route change). */
   function skip() {
     channel.skip()
@@ -228,7 +245,9 @@ export const useExplosivoStore = defineStore('slots', () => {
     bet,
     ante,
     cost,
+    bonusCost: bonusCostChips,
     canSpin,
+    canBuyBonus,
     outcome,
     grid,
     presenting,
@@ -238,6 +257,7 @@ export const useExplosivoStore = defineStore('slots', () => {
     announcement,
     shown,
     spin,
+    buyFeature,
     skip,
     setBet,
     setAnte,

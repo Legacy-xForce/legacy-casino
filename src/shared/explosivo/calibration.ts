@@ -19,6 +19,11 @@ export const CALIBRATION = {
   featureMean: 89.66,
   featureSd: 230.2,
   featureCappedRate: 0.0032,
+  /**
+   * Feature buy: mean win of its trigger spin (a base spin topped up to three
+   * scatters), in stakes. 2×10⁷ spins, se 0.0002; measured 2026-11-29.
+   */
+  buyTriggerSpin: 0.2628,
   base: {
     rtp: 0.963,
     se: 0.000414,

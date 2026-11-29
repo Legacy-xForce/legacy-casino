@@ -1,11 +1,12 @@
 import type { Component } from 'vue'
-import { Activity, Coins, Dices, Flame, Gift, LineChart, Spade, Trophy, Users } from '@lucide/vue'
+import { Activity, CircleDot, Coins, Dices, Flame, Gift, LineChart, Spade, Trophy, Users } from '@lucide/vue'
 import type { ActivityKind } from '@/types'
 
 /** Icon and token colour class per activity kind, shared by the feed and the Activity page. */
 export const ACTIVITY_META: Record<ActivityKind, { icon: Component; tone: string; label: string }> = {
   BIG_WIN: { icon: Flame, tone: 'text-gold', label: 'Big win' },
   CRAZY_WIN: { icon: Flame, tone: 'text-gold', label: 'Wheel win' },
+  ROULETTE_WIN: { icon: CircleDot, tone: 'text-gold', label: 'Roulette win' },
   SLOT_WIN: { icon: Dices, tone: 'text-win', label: 'Reels win' },
   BLACKJACK_WIN: { icon: Spade, tone: 'text-win', label: 'Blackjack win' },
   POKER_WIN: { icon: Users, tone: 'text-win', label: 'Poker win' },

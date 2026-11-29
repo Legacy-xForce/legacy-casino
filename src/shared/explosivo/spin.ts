@@ -6,7 +6,7 @@
  * before anything is drawn (outcome first).
  */
 import type { Rng } from '../rng'
-import { EXPLOSIVO_CONFIG, PAY_UNITS_PER_STAKE, spinCost, type ExplosivoConfig } from './config'
+import { bonusCost, EXPLOSIVO_CONFIG, PAY_UNITS_PER_STAKE, spinCost, type ExplosivoConfig } from './config'
 import { createEngine, type Engine } from './evaluate'
 import type { RoundOutcome, SpinOutcome, SpinParams, WinTier } from './types'
 
@@ -33,25 +33,29 @@ function nextRoundId(): string {
   return `ex-${Date.now().toString(36)}-${roundCounter.toString(36)}`
 }
 
-export function spin(rng: Rng, params: SpinParams, config: ExplosivoConfig = EXPLOSIVO_CONFIG): RoundOutcome {
-  const { bet } = params
-  const ante = params.ante ?? false
-  if (!config.betLevels.includes(bet)) throw new RangeError(`Bet ${bet} is not one of ${config.betLevels.join(', ')}`)
+/** Records the opening spin, plays every free spin it leads to and totals the round. */
+function playRound(
+  rng: Rng,
+  opening: ReturnType<Engine['spin']>,
+  openingAward: number,
+  entry: { bet: number; ante: boolean; cost: number; bonusBuy: boolean; roundId?: string; seed?: string | null },
+  config: ExplosivoConfig,
+): RoundOutcome {
   const engine = engineFor(config)
   const rules = config.freeSpins
   const spins: SpinOutcome[] = []
 
   let units = 0
-  let awarded = 0
-  let left = 0
-  let capped = false
+  let awarded = openingAward
+  let left = openingAward
+  let capped = opening.capped
   let ladder = 0
 
-  const record = (index: number, free: boolean, flat: ReturnType<Engine['spin']>, award: number) => {
+  const record = (free: boolean, flat: ReturnType<Engine['spin']>, award: number) => {
     units += flat.units
     spins.push({
       ...flat.detail!,
-      index,
+      index: spins.length,
       free,
       freeSpinsAwarded: award,
       freeSpinsLeft: left,
@@ -59,42 +63,70 @@ export function spin(rng: Rng, params: SpinParams, config: ExplosivoConfig = EXP
     })
   }
 
-  const paid = engine.spin(rng, ante ? 'ante' : 'base', 'base', 0, 0, true)
-  capped = paid.capped
-  let award = 0
-  if (!capped && paid.scatters >= rules.trigger) award = Math.min(rules.award, rules.maxTotal)
-  awarded += award
-  left += award
-  record(0, false, paid, award)
+  record(false, opening, openingAward)
 
   while (left > 0 && !capped) {
     left -= 1
     const flat = engine.spin(rng, 'free', 'free', ladder, units, true)
     ladder = flat.ladderEnd
     capped = flat.capped
-    award = !capped && flat.scatters >= rules.retrigger ? Math.min(rules.retriggerAward, rules.maxTotal - awarded) : 0
+    const award = !capped && flat.scatters >= rules.retrigger ? Math.min(rules.retriggerAward, rules.maxTotal - awarded) : 0
     awarded += award
     left += award
     if (capped) left = 0
-    record(spins.length, true, flat, award)
+    record(true, flat, award)
   }
 
-  const win = (bet * units) / PAY_UNITS_PER_STAKE
+  const { bet } = entry
   const multiplier = units / PAY_UNITS_PER_STAKE
   return {
-    roundId: params.roundId ?? nextRoundId(),
-    seed: params.seed ?? null,
+    roundId: entry.roundId ?? nextRoundId(),
+    seed: entry.seed ?? null,
     bet,
-    ante,
-    cost: spinCost(bet, ante, config),
+    ante: entry.ante,
+    cost: entry.cost,
+    bonusBuy: entry.bonusBuy,
     spins,
     units,
-    win,
+    win: (bet * units) / PAY_UNITS_PER_STAKE,
     multiplier,
     tier: winTier(multiplier, config),
     capped,
     freeSpins: awarded,
   }
+}
+
+function checkBet(bet: number, config: ExplosivoConfig) {
+  if (!config.betLevels.includes(bet)) throw new RangeError(`Bet ${bet} is not one of ${config.betLevels.join(', ')}`)
+}
+
+export function spin(rng: Rng, params: SpinParams, config: ExplosivoConfig = EXPLOSIVO_CONFIG): RoundOutcome {
+  const { bet, roundId, seed } = params
+  const ante = params.ante ?? false
+  checkBet(bet, config)
+  const rules = config.freeSpins
+  const paid = engineFor(config).spin(rng, ante ? 'ante' : 'base', 'base', 0, 0, true)
+  const award = !paid.capped && paid.scatters >= rules.trigger ? Math.min(rules.award, rules.maxTotal) : 0
+  return playRound(rng, paid, award, { bet, ante, cost: spinCost(bet, ante, config), bonusBuy: false, roundId, seed }, config)
+}
+
+/**
+ * Buy the free-spin feature. Like the source game's Feature Buy, the purchase
+ * plays one spin that lands the scatters and hands over the bonus; the free-spin
+ * round then runs with the same ladder, retriggers and cap as a natural trigger.
+ * The scatters are part of the first drop, so the trigger is what the player sees.
+ */
+export function buyBonus(
+  rng: Rng,
+  params: { bet: number; roundId?: string; seed?: string | null },
+  config: ExplosivoConfig = EXPLOSIVO_CONFIG,
+): RoundOutcome {
+  const { bet, roundId, seed } = params
+  checkBet(bet, config)
+  const rules = config.freeSpins
+  const trigger = engineFor(config).spin(rng, 'base', 'base', 0, 0, true, rules.trigger)
+  const award = trigger.capped ? 0 : Math.min(config.bonusBuy.award, rules.maxTotal)
+  return playRound(rng, trigger, award, { bet, ante: false, cost: bonusCost(bet, config), bonusBuy: true, roundId, seed }, config)
 }
 
 /**

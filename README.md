@@ -19,9 +19,9 @@ npm run typecheck
 | :--- | :--- |
 | ![Lobby desktop](mockups/lobby.png) | ![Lobby mobile](mockups/mobile.png) |
 
-| Crazy Time | Blackjack | Poker |
-| :--- | :--- | :--- |
-| ![Crazy Time](mockups/crazy.png) | ![Blackjack](mockups/blackjack.png) | ![Poker](mockups/poker.png) |
+| Crazy Time | Roulette | Blackjack | Poker |
+| :--- | :--- | :--- | :--- |
+| ![Crazy Time](mockups/crazy.png) | ![Roulette](mockups/roulette.png) | ![Blackjack](mockups/blackjack.png) | ![Poker](mockups/poker.png) |
 
 | Esqueleto Explosivo (2D board) |
 | :--- |
@@ -38,7 +38,8 @@ npm run typecheck
 | `/activity` | Filterable group activity feed + table chat |
 | `/games/blackjack` | 5-seat table, dealer state machine, chip tray, hit/stand/double/split, hand journal |
 | `/games/crazy-time` | SVG 54-segment wheel, top slot, 8 bet spots with live presence, synchronized spin |
-| `/games/slots` | Esqueleto Explosivo: 5×5 cluster pays, avalanches, multiplier ladder, Explosivo Wilds, free spins, ante bet (2D board until the 3D cabinet lands) |
+| `/games/roulette` | American 38-pocket wheel, full felt (straight, split, street, corner, six line, first five, dozens, columns, even money), live presence, exact 5.26%/7.89% edges ([PLAN-ROULETTE.md](PLAN-ROULETTE.md)) |
+| `/games/slots` | Esqueleto Explosivo: 5×5 cluster pays, avalanches, multiplier ladder, Explosivo Wilds, free spins, ante bet and a 93.4× feature buy, in an original Día de Muertos skin ([PLAN-EXPLOSIVO.md](PLAN-EXPLOSIVO.md)) |
 | `/games/poker` | 10-seat tables, auto-seating, unlimited new tables, board/dealer button, actions |
 
 The shell has a sticky top bar with wallet pill, desktop left rail, desktop right
@@ -58,6 +59,7 @@ components.
   claims, buy/sell at LMSR prices, buy-ins, bet accounting, payout caps) but
   settle locally instead of through a backend.
 - `src/lib/cards.ts` — card drawing and blackjack hand totals.
+- `src/shared/roulette/` — American roulette rules, wheel maths, resolver and exact RTP table (see `PLAN-ROULETTE.md`). Scene: `src/three/games/roulette/`, 2D wheel `src/components/fallback/Roulette2D.vue`, store `src/stores/roulette.ts`.
 
 ## Realtime (Socket.IO ready)
 
@@ -66,7 +68,8 @@ and `connected`:
 
 - With no `VITE_REALTIME_URL`, a `MockSocket` emits the same event names on
   timers: `presence:update`, `market:trade`, `crazy:round:start`,
-  `activity:new`, and `chat:message`. This is what the screenshots use.
+  `roulette:round:start`, `activity:new`, and `chat:message`. This is what the
+  screenshots use.
 - Set `VITE_REALTIME_URL` in `.env` to use `socket.io-client` against a real
   backend instead. The stores subscribe in `registerRealtime()`
   (`src/stores/realtime.ts`), so no view needs to change.

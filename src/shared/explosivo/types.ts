@@ -116,8 +116,10 @@ export interface RoundOutcome {
   /** Base stake. Pays are multiples of this. */
   bet: number
   ante: boolean
-  /** Chips charged: bet, or bet + 25% with the ante. */
+  /** Chips charged: bet, bet + 25% with the ante, or the feature-buy price. */
   cost: number
+  /** True when the round was entered through the feature buy (no paid spin). */
+  bonusBuy: boolean
   /** The paid spin first, then every free spin it led to. */
   spins: SpinOutcome[]
   /** Total win in pay units (after the cap). */

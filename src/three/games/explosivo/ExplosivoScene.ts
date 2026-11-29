@@ -18,6 +18,7 @@ import { GlowTube, ParticleBurst } from '@/three/fx'
 import { TileGrid, type Tile } from '@/three/kit/tileGrid'
 import { NeonSet } from '@/three/kit/neon'
 import { buildHall, NEON_ROOM, type Hall } from '@/three/kit/retroHall'
+import { buildBackdrop } from './backdrop'
 import { buildCabinet, buildMeter, FRONT, GRID_Y, METER_Y, PITCH, type Cabinet, type Meter } from './cabinet'
 import { Sparks, type SparkBurst } from './sparks'
 import { buildSymbolAtlas, cellOf } from './symbols'
@@ -158,8 +159,8 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
 
   async function build(atlas: Awaited<ReturnType<typeof buildSymbolAtlas>>) {
     const s = context.settings
-    scene.background = new Color(0x030008)
-    scene.fog = new Fog(0x05010d, 9, 22)
+    scene.background = new Color(0x0d031c)
+    scene.fog = new Fog(0x1a0526, 9, 24)
     const env = context.environment('slots')
     scene.environment = env
     scene.environmentIntensity = 0.6
@@ -169,7 +170,10 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     floor = bag.track(new ReflectiveFloor({ size: [30, 30], resolution: s.reflectionSize, roughness: 0.12, blur: 0.24, minReflectance: 0.06, specular: 0.08, color: 0x050309 }))
     scene.add(floor)
 
-    // The lobby's retrowave hall, the cabinet standing a few metres in front of its LED wall.
+    // Original Día de Muertos night scenery behind the cabinet.
+    scene.add(buildBackdrop(bag))
+
+    // The lobby's hall stays as structure; the painted backdrop supplies the mood.
     hall = buildHall(bag, { envMap: env })
     hall.group.position.set(0, 0, 0.6)
     scene.add(hall.group)
@@ -187,10 +191,10 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     neon = new NeonSet(bag, [
       ...room,
       { points: [[-w, 0.05, FRONT * 0.5], [-w, cabinet.frame.top, FRONT * 0.5]], radius: 0.016, color: palette.studioMagenta, intensity: 5, group: 1 },
-      { points: [[w, 0.05, FRONT * 0.5], [w, cabinet.frame.top, FRONT * 0.5]], radius: 0.016, color: palette.studioMagenta, intensity: 5, group: 1 },
-      { points: [[-w, 0.03, FRONT + 0.25], [w, 0.03, FRONT + 0.25]], radius: 0.014, color: palette.studioCyan, intensity: 4.5, group: 1 },
+      { points: [[w, 0.05, FRONT * 0.5], [w, cabinet.frame.top, FRONT * 0.5]], radius: 0.016, color: palette.gold, intensity: 4.5, group: 1 },
+      { points: [[-w, 0.03, FRONT + 0.25], [w, 0.03, FRONT + 0.25]], radius: 0.014, color: palette.studioAmber, intensity: 4.5, group: 1 },
     ])
-    neon.setGroup(NEON_ROOM, 0.35)
+    neon.setGroup(NEON_ROOM, 0.18)
     neon.setGroup(1, 0.7)
     scene.add(neon)
 
@@ -213,9 +217,9 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     scene.add(coins, confetti)
 
     // Light: a cool key from above-front, cool rims behind, magenta spill from the panels.
-    keyLamp = keyLight(s, { position: [1.3, 5.2, 4.0], target: [0, 1.5, 0], intensity: 62, angle: 0.36, penumbra: 0.85, near: 2.5, far: 12 })
+    keyLamp = keyLight(s, { position: [1.3, 5.2, 4.0], target: [0, 1.5, 0], intensity: 62, angle: 0.36, penumbra: 0.85, near: 2.5, far: 12, color: palette.keyWarm })
     scene.add(keyLamp, keyLamp.target)
-    rims = [-1, 1].map((side) => areaLight({ position: [side * 1.9, 2.4, -1.3], target: [side * 0.3, 1.5, 0.2], width: 0.35, height: 3.2, color: palette.rimCool, intensity: 7 }))
+    rims = [-1, 1].map((side) => areaLight({ position: [side * 1.9, 2.4, -1.3], target: [side * 0.3, 1.5, 0.2], width: 0.35, height: 3.2, color: side < 0 ? palette.studioMagenta : palette.studioAmber, intensity: 7 }))
     scene.add(...rims)
 
     shadows = bag.track(new ContactShadows({ size: [3.2, 2.2], resolution: s.contactShadowSize, height: 1.2, blur: 3, darkness: 1.6, opacity: 0.9 }))
@@ -366,7 +370,8 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       tl.to(tile, { flash: 1, scale: 1.2, duration: 0.07, ease: 'power2.out' }, at)
       tl.to(tile, { scale: 0, duration: 0.17, ease: 'power3.in' }, at + 0.07)
     })
-    tl.call(() => play('cluster-pop', { rate: 1 + Math.min(event.stepIndex, 6) * 0.04 }), [], E)
+    const skulls = event.clusters.some((cluster) => cluster.symbol === 'calavera')
+    tl.call(() => play(skulls ? 'skull-chorus' : 'cluster-pop', { rate: 1 + Math.min(event.stepIndex, 6) * 0.04 }), [], E)
     tl.to(post, { bloomIntensity: (BASE_POST.bloomIntensity ?? 0.75) * 1.35, duration: 0.08, ease: 'power2.out' }, E)
     tl.to(post, { bloomIntensity: BASE_POST.bloomIntensity, duration: 0.5, ease: 'power2.in' }, E + 0.08)
     tl.to(others, { dim: 0, duration: 0.3, ease: 'power2.inOut' }, E + 0.25)
@@ -432,6 +437,7 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     const hits = new Set(event.scatters.map((c) => key(c.col, c.row)))
     const scatters = [...tiles.entries()].filter(([k]) => hits.has(k)).map(([, t]) => t)
     const others = [...tiles.entries()].filter(([k]) => !hits.has(k)).map(([, t]) => t)
+    tl.call(() => play('slot-scatter', { volume: 0.85 }), [], 0.02)
     tl.call(() => {
       play('free-spins')
       context.emit({ type: 'free-spins', awarded: event.awarded, retrigger: event.retrigger, left: event.freeSpinsLeft })
@@ -508,8 +514,10 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     // Hero: the whole cabinet on its reflection.
     const bottom = hero ? -0.12 : portrait ? GRID_Y - 0.62 : METER_Y - 0.09
     // Landscape keeps the whole crown below the top bar.
-    const top = hero ? 3.3 : portrait ? GRID_Y + 0.62 : (cabinet?.frame.top ?? 3.03) + 0.04
-    const regionW = hero ? 2.4 : portrait ? 1.24 : 2.2
+    // Play framing sits close to the machine: the grid and the top of the crown,
+    // not the whole cabinet. Hero still shows the entire cabinet for lobby stills.
+    const top = hero ? 3.3 : portrait ? GRID_Y + 0.62 : GRID_Y + 0.86
+    const regionW = hero ? 2.4 : portrait ? 1.24 : 1.9
     const regionH = top - bottom
     const distH = regionH / (2 * tan * free)
     const distW = regionW / (2 * tan * aspect)

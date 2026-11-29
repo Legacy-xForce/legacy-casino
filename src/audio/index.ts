@@ -19,6 +19,8 @@ export type SfxName =
   | 'slot-reel-stop'
   | 'slot-anticipation'
   | 'slot-scatter'
+  | 'bonus-buy'
+  | 'skull-chorus'
   | 'coin'
   | 'win-small'
   | 'win-big'

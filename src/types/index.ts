@@ -17,6 +17,7 @@ export type ActivityKind =
   | 'DAILY_CLAIM'
   | 'BLACKJACK_WIN'
   | 'CRAZY_WIN'
+  | 'ROULETTE_WIN'
   | 'SLOT_WIN'
   | 'POKER_WIN'
   | 'MARKET_TRADE'

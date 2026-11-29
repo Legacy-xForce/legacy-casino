@@ -1,7 +1,7 @@
 /**
- * The interactive lobby: one hall with four stations (the Esqueleto Explosivo
- * cabinet, a blackjack table, the Crazy Time wheel and a poker table under a brass
- * lamp). The view drives it:
+ * The interactive lobby: one hall with five stations (the Esqueleto Explosivo
+ * cabinet, a blackjack table, the Crazy Time wheel, a roulette wheel and a poker
+ * table under a brass lamp). The view drives it:
  *
  *   scene.setHover(id)        light a station (pointer or keyboard focus)
  *   scene.select(id | null)   visit a station, or return to the overview
@@ -47,6 +47,7 @@ import { buildHall, radialTexture, type Hall } from '@/three/kit/retroHall'
 import { STATION_ORDER, STATIONS, type StationId } from './stations'
 import { buildMonitors, REFERENCE_VIEW, type Monitors } from './monitors'
 import { MONITOR_IDS, type MonitorId, type ScreenData } from './monitorIds'
+import { buildRouletteStation, ROULETTE_BASE, ROULETTE_RIM } from './rouletteStation'
 
 export interface LobbySnapshot {
   wheel: {
@@ -105,6 +106,7 @@ const TINT: Record<StationId, number> = {
   slots: palette.studioMagenta,
   blackjack: palette.studioCyan,
   crazy: palette.studioAmber,
+  roulette: palette.emerald,
   poker: palette.studioViolet,
 }
 const NEON_BJ: TableStyle = { id: 'neon-bj', felt: 0x16648e, ink: 0xc8f6ff, accent: palette.studioMagenta, type: 'neon', metal: 'chrome', leather: 0x3a2a5e }
@@ -232,6 +234,10 @@ export function createLobbyScene(context: StageContext): LobbyScene {
     // Poker: underglow round the racetrack.
     const pk = Array.from({ length: 72 }, (_, i) => stadiumPoint(0.72, 0.62 + 0.25, i / 72).setY(0.62))
     strokes.push({ points: at('poker', pk), closed: true, radius: 0.016, color: palette.studioMagenta, intensity: 5, group: group('poker') })
+    // Roulette: a ring under the rim and one round the foot.
+    const circle = (r: number, y: number) => Array.from({ length: 72 }, (_, i) => new Vector3(Math.sin((i / 72) * Math.PI * 2) * r, y, Math.cos((i / 72) * Math.PI * 2) * r))
+    strokes.push({ points: at('roulette', circle(ROULETTE_RIM + 0.03, 0.52)), closed: true, radius: 0.016, color: palette.studioCyan, intensity: 5, group: group('roulette') })
+    strokes.push({ points: at('roulette', circle(ROULETTE_BASE + 0.02, 0.04)), closed: true, radius: 0.012, color: palette.studioMagenta, intensity: 4.5, group: group('roulette') })
     // Slots: tubes up both sides of the cabinet and along its foot.
     const w = cabinet.frame.width / 2 + 0.1
     const top = cabinet.frame.top
@@ -269,6 +275,10 @@ export function createLobbyScene(context: StageContext): LobbyScene {
     batchStatic(wheelRoot, bag, (mesh) => isUnder(mesh, wheel.rotor))
     batchStatic(wheel.rotor, bag)
     placeStation('crazy', wheelRoot)
+
+    const rouletteRoot = new Group()
+    rouletteRoot.add(buildRouletteStation(bag))
+    placeStation('roulette', rouletteRoot)
 
     const slotRoot = new Group()
     // Jost paints the neon title; make sure it is loaded before the canvas is drawn.
@@ -342,7 +352,7 @@ export function createLobbyScene(context: StageContext): LobbyScene {
       fill.position.set(x, 4.6, -4.9)
       scene.add(fill)
     }
-    // One instanced draw for the four floor pools; instance colour carries the strength.
+    // One instanced draw for the floor pools; instance colour carries the strength.
     const pools = new InstancedMesh(
       bag.track(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)),
       bag.track(new MeshBasicMaterial({ map: radial, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false })),

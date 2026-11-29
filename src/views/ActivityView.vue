@@ -10,7 +10,7 @@ import type { ActivityKind } from '@/types'
 const store = useActivityStore()
 const filters: { id: 'ALL' | 'WINS' | 'MARKETS' | 'CLAIMS'; label: string; kinds?: ActivityKind[] }[] = [
   { id: 'ALL', label: 'Everything' },
-  { id: 'WINS', label: 'Wins', kinds: ['BIG_WIN', 'SLOT_WIN', 'CRAZY_WIN', 'BLACKJACK_WIN', 'POKER_WIN'] },
+  { id: 'WINS', label: 'Wins', kinds: ['BIG_WIN', 'SLOT_WIN', 'CRAZY_WIN', 'ROULETTE_WIN', 'BLACKJACK_WIN', 'POKER_WIN'] },
   { id: 'MARKETS', label: 'Markets', kinds: ['MARKET_CREATED', 'MARKET_RESOLVED'] },
   { id: 'CLAIMS', label: 'Claims and trades', kinds: ['DAILY_CLAIM', 'MARKET_TRADE'] },
 ]

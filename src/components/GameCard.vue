@@ -12,7 +12,7 @@ import { onMounted, ref } from 'vue'
 const props = withDefaults(
   defineProps<{
     to: string
-    still: 'crazy' | 'slots' | 'blackjack' | 'poker'
+    still: 'crazy' | 'roulette' | 'slots' | 'blackjack' | 'poker'
     /** Accessible name; the visible text is decorative-heavy. */
     label: string
     shape?: 'rect' | 'arch'

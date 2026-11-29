@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createSeededRng, type Rng } from '../rng'
 import { CALIBRATION } from './calibration'
-import { configFingerprint, EXPLOSIVO_CONFIG, PAY_UNITS_PER_STAKE, type ExplosivoConfig } from './config'
+import { bonusCost, configFingerprint, EXPLOSIVO_CONFIG, PAY_UNITS_PER_STAKE, type ExplosivoConfig } from './config'
 import { createEngine } from './evaluate'
-import { engineFor, simulateFeature, simulateRound, spin } from './spin'
+import { buyBonus, engineFor, simulateFeature, simulateRound, spin } from './spin'
 import type { Grid, HoleGrid, RoundOutcome, SymbolId } from './types'
 
 const engine = engineFor()
@@ -245,6 +245,52 @@ describe('caps and chips', () => {
       expect(Number.isInteger((level * (100 + EXPLOSIVO_CONFIG.ante.costPercent)) / 100)).toBe(true)
     }
   })
+})
+
+describe('feature buy', () => {
+  it('plays a scatter spin that grants the bonus, then the free spins', () => {
+    const round = buyBonus(createSeededRng('buy-1'), { bet: 100, seed: 'buy-1' })
+    expect(round.bonusBuy).toBe(true)
+    expect(round.ante).toBe(false)
+    expect(round.cost).toBe(9340)
+    expect(bonusCost(100)).toBe(9340)
+    const trigger = round.spins[0]!
+    expect(trigger.free).toBe(false)
+    expect(trigger.scatters.length).toBeGreaterThanOrEqual(EXPLOSIVO_CONFIG.freeSpins.trigger)
+    expect(trigger.freeSpinsAwarded).toBe(EXPLOSIVO_CONFIG.bonusBuy.award)
+    expect(round.spins.slice(1).every((s) => s.free && s.index > 0)).toBe(true)
+    expect(round.freeSpins).toBeGreaterThanOrEqual(EXPLOSIVO_CONFIG.bonusBuy.award)
+    expect(round.freeSpins).toBeLessThanOrEqual(EXPLOSIVO_CONFIG.freeSpins.maxTotal)
+    expect(round.units).toBeLessThanOrEqual(EXPLOSIVO_CONFIG.maxWin * PAY_UNITS_PER_STAKE)
+    expect(() => buyBonus(createSeededRng('buy-x'), { bet: 30 })).toThrow(RangeError)
+  })
+
+  it('shows the scatters it announces, from the first drop to the resting grid', () => {
+    const rng = createSeededRng('buy-visible')
+    const scattersIn = (grid: Grid) => grid.flat().filter((symbol) => symbol === 'scatter').length
+    for (let i = 0; i < 300; i += 1) {
+      const trigger = buyBonus(rng, { bet: 100 }).spins[0]!
+      expect(scattersIn(trigger.grid)).toBeGreaterThanOrEqual(EXPLOSIVO_CONFIG.freeSpins.trigger)
+      expect(scattersIn(trigger.final)).toBe(trigger.scatters.length)
+      for (const { col, row } of trigger.scatters) expect(trigger.final[col]![row]).toBe('scatter')
+      // Every cascade starts from the grid the previous one left behind.
+      trigger.steps.forEach((step, k) => expect(step.grid).toEqual(k === 0 ? trigger.grid : trigger.steps[k - 1]!.after))
+      expect(trigger.steps.at(-1)?.after ?? trigger.grid).toEqual(trigger.final)
+    }
+  })
+
+  it('prices the trigger spin plus feature from the recorded means so it cannot be farmed', () => {
+    const rtp = (CALIBRATION.buyTriggerSpin + CALIBRATION.featureMean) / EXPLOSIVO_CONFIG.bonusBuy.costMultiplier
+    expect(rtp).toBeGreaterThanOrEqual(0.96)
+    expect(rtp).toBeLessThanOrEqual(0.965)
+    // The buy uses the same free engine, so its sampled value matches the record.
+    const rng = createSeededRng('buy-rtp')
+    let sum = 0
+    const n = 20_000
+    for (let i = 0; i < n; i += 1) sum += buyBonus(rng, { bet: 100 }).units / PAY_UNITS_PER_STAKE
+    // High volatility: one feature has SD ~230x, so 20k samples give ~0.017 RTP se.
+    expect(Math.abs(sum / n / EXPLOSIVO_CONFIG.bonusBuy.costMultiplier - rtp)).toBeLessThan(0.07)
+  }, 30_000)
 })
 
 /**

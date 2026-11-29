@@ -9,13 +9,14 @@ import { EXPLOSIVO_CONFIG } from '@/shared/explosivo/config'
 import { useBlackjackStore } from '@/stores/blackjack'
 import { useCrazyTimeStore } from '@/stores/crazyTime'
 import { usePokerStore } from '@/stores/poker'
+import { useRouletteStore } from '@/stores/roulette'
 import type { LobbySnapshot } from '@/three/games/lobby/LobbyScene'
 import type { StationId } from '@/three/games/lobby/stations'
 import { namesOf, ROOMS, useClub } from './useClub'
 
 export type { StationId }
 /** Left to right in the hall (mirrors STATION_ORDER without importing three). */
-export const STATION_IDS: readonly StationId[] = ['slots', 'blackjack', 'crazy', 'poker']
+export const STATION_IDS: readonly StationId[] = ['slots', 'blackjack', 'crazy', 'roulette', 'poker']
 
 export interface StationFacts {
   id: StationId
@@ -46,6 +47,7 @@ export function takeEntered(): StationId | null {
 
 export function useStations() {
   const crazy = useCrazyTimeStore()
+  const roulette = useRouletteStore()
   const blackjack = useBlackjackStore()
   const poker = usePokerStore()
   const club = useClub()
@@ -75,6 +77,7 @@ export function useStations() {
 
     return {
       crazy: entry('crazy', live ? 'The wheel is turning' : `Next spin in ${seconds} s`, `Round ${crazy.roundId} · ${crazy.totalBets.toLocaleString('en-US')} chips on the felt`, who(occ.crazy, 'Nobody at the wheel yet'), true),
+      roulette: entry('roulette', roulette.spinning ? 'The ball is rolling' : `Next spin in ${Math.max(0, roulette.countdown)} s`, `Pocket ${String(roulette.history[0] ?? '—')} last · 38 pockets`, who(occ.roulette, 'Nobody at the table yet'), true),
       slots: entry('slots', 'The new machine', `5×5 clusters · up to ${maxWin}×`, who(occ.slots, 'Every machine is free')),
       blackjack: entry('blackjack', `${bjTaken} of ${BLACKJACK_RULES.seats} seats taken`, `3:2 naturals · ${BLACKJACK_RULES.dealerHitsSoft17 ? 'H17' : 'S17'}`, who(occ.blackjack, 'The dealer is waiting')),
       poker: entry('poker', `${running.length} ${running.length === 1 ? 'table' : 'tables'} · ${seated} seated`, `Hold'em · blinds ${blinds}`, who(occ.poker, 'Seats open')),

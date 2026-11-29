@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import '@fontsource-variable/jost/wght.css'
 import '@fontsource-variable/jost/wght-italic.css'
-import { Activity, ChevronLeft, Dices, Flame, LayoutGrid, LineChart, MessagesSquare, Palette, Spade, Trophy, Users } from '@lucide/vue'
+import { Activity, ChevronLeft, CircleDot, Dices, Flame, LayoutGrid, LineChart, MessagesSquare, Palette, Spade, Trophy, Users } from '@lucide/vue'
 import Avatar from '@/components/Avatar.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import LivePresence from '@/components/LivePresence.vue'
@@ -16,6 +16,7 @@ import { useBlackjackStore } from '@/stores/blackjack'
 import { useCrazyTimeStore } from '@/stores/crazyTime'
 import { usePresenceStore } from '@/stores/presence'
 import { useRealtimeStore, registerRealtime } from '@/stores/realtime'
+import { useRouletteStore } from '@/stores/roulette'
 import { useSessionStore, type Theme } from '@/stores/session'
 
 const route = useRoute()
@@ -24,6 +25,7 @@ const realtime = useRealtimeStore()
 const presence = usePresenceStore()
 const blackjack = useBlackjackStore()
 const crazy = useCrazyTimeStore()
+const roulette = useRouletteStore()
 
 const immersive = computed(() => !!route.meta.immersive)
 /** Full-bleed 3D landing (the lobby hall): icon rail, no top bar, controls float over the stage. */
@@ -38,6 +40,7 @@ const nav = [
 ]
 const games = [
   { to: '/games/crazy-time', label: 'Crazy Time', icon: Flame },
+  { to: '/games/roulette', label: 'Roulette', icon: CircleDot },
   { to: '/games/slots', label: 'Esqueleto Explosivo', icon: Dices },
   { to: '/games/blackjack', label: 'Blackjack', icon: Spade },
   { to: '/games/poker', label: 'Poker', icon: Users },
@@ -46,6 +49,7 @@ const games = [
 const rooms: Record<string, { id: string; name: string }> = {
   blackjack: { id: 'table-2', name: 'Blackjack' },
   crazy: { id: 'crazy', name: 'Crazy Time' },
+  roulette: { id: 'roulette', name: 'Roulette' },
   slots: { id: 'slots', name: 'Esqueleto Explosivo' },
   poker: { id: 'poker', name: 'Poker' },
 }
@@ -77,6 +81,7 @@ onMounted(() => {
   ticker = window.setInterval(() => {
     blackjack.tick()
     crazy.tick()
+    roulette.tick()
   }, 1000)
 })
 onUnmounted(() => window.clearInterval(ticker))
