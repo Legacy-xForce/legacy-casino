@@ -41,7 +41,8 @@ export interface RouletteScene extends GameScene<RouletteSnapshot, RouletteEvent
 }
 
 const HUB_Y = 0.94
-const BALL_R = 1.22
+/** The ball runs between the frets, not on the outer rim, so it visibly hops them. */
+const BALL_R = 1.08
 /** A three-quarter view from above (about 60 degrees), aimed just under the rotor. */
 const AIM = new Vector3(0, 0.74, 0)
 const VIEW = new Vector3(0, 0.877, 0.48).normalize()
@@ -91,7 +92,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   let lastViewport: Viewport = { width: 1440, height: 900, pixelRatio: 1, portrait: false }
 
   /** Ball runs counter to the wheel around the rim, then drops into the pocket. */
-  const ballState = { deg: 0, radius: BALL_R, y: HUB_Y + 0.085 }
+  const ballState = { deg: 0, radius: BALL_R, y: HUB_Y + 0.055 }
   /** Seeded rim position of the ball for this round, so it does not always drop at the top. */
   let landingOffset = 0
 
@@ -106,15 +107,15 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   function applyBall() {
     const rad = MathUtils.degToRad(ballState.deg)
     // The frets kick the ball inward and up each time it crosses a divider.
-    const hop = fretBounce(ballState.deg) * (ballState.radius > 1.1 ? 1 : 0.25)
-    const radius = ballState.radius - hop * 0.05
-    ball.position.set(Math.sin(rad) * radius, ballState.y + hop * 0.02, -Math.cos(rad) * radius)
+    const hop = fretBounce(ballState.deg)
+    const radius = ballState.radius - hop * 0.07
+    ball.position.set(Math.sin(rad) * radius, ballState.y + hop * 0.035, -Math.cos(rad) * radius)
   }
 
   function restBall() {
     ballState.deg = landingOffset
-    ballState.radius = 1.04
-    ballState.y = HUB_Y + 0.02
+    ballState.radius = 1.02
+    ballState.y = HUB_Y + 0.022
     applyBall()
   }
 
@@ -240,15 +241,15 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     // Four whole turns end at the seeded landing place (mod 360).
     ballState.deg = landingOffset
     ballState.radius = BALL_R
-    ballState.y = HUB_Y + 0.085
+    ballState.y = HUB_Y + 0.055
     tl.to(ballState, {
       deg: landingOffset - 1440,
       duration: duration * 0.86,
       ease: 'power2.out',
       onUpdate: applyBall,
     }, 0)
-    tl.to(ballState, { radius: 1.04, y: HUB_Y + 0.02, duration: duration * 0.14, ease: 'power2.in', onUpdate: applyBall }, duration * 0.86)
-    tl.to(ballState, { y: HUB_Y + 0.07, duration: 0.1, ease: 'power2.out', yoyo: true, repeat: 1, onUpdate: applyBall }, duration * 0.95)
+    tl.to(ballState, { radius: 1.02, y: HUB_Y + 0.022, duration: duration * 0.14, ease: 'power2.in', onUpdate: applyBall }, duration * 0.86)
+    tl.to(ballState, { y: HUB_Y + 0.062, duration: 0.1, ease: 'power2.out', yoyo: true, repeat: 1, onUpdate: applyBall }, duration * 0.95)
     // Roulette is a ball clicking round the rim, not the Crazy Time bearing: no
     // looping air bed. Quiet ticks that thin out and fade as the wheel settles.
     for (let t = 0.4; t < duration - 0.3; t += 0.52) {

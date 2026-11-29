@@ -64,7 +64,7 @@ const dividers = WHEEL_ORDER.map((_, index) => {
   const [x2, y2] = polar(a, 132)
   return { x1, y1, x2, y2 }
 })
-const ballPosition = computed(() => polar(ballDeg.value, ballRadius.value - fretBounce(ballDeg.value) * 3))
+const ballPosition = computed(() => polar(ballDeg.value, ballRadius.value - fretBounce(ballDeg.value) * 5))
 
 /** Jump to a stored state with nothing moving. */
 function sync() {
@@ -83,7 +83,7 @@ async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOpti
     landed.value = null
     landingOffset.value = pointerFor(event.roundId)
     ballDeg.value = landingOffset.value
-    ballRadius.value = 124
+    ballRadius.value = 116
     const duration = event.spin.durationMs
     const roll = (elapsed: number) => {
       angle.value = still ? event.spin.toAngle : wheelAngle(event.spin, elapsed)
@@ -92,7 +92,7 @@ async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOpti
       // Four turns against the wheel, slowing down; then drop into the pocket.
       ballDeg.value = landingOffset.value - 1440 * (1 - (1 - u) ** 2)
       const drop = Math.max(0, (u - 0.86) / 0.14)
-      ballRadius.value = 124 - 16 * drop + (drop === 0 ? Math.sin(elapsed / 90) * 1.5 * (1 - u) : 0)
+      ballRadius.value = 116 - 8 * drop + (drop === 0 ? Math.sin(elapsed / 90) * 1.5 * (1 - u) : 0)
     }
     if (still) {
       roll(duration)
@@ -124,6 +124,7 @@ onUnmounted(() => detach?.())
       <g :style="{ transform: `rotate(${angle + landingOffset}deg)`, transformOrigin: '150px 150px' }">
         <path v-for="(segment, index) in segments" :key="index" :d="segment.path" :style="{ fill: segment.color }" class="r2d__pocket" />
         <line v-for="(line, index) in dividers" :key="`fret-${index}`" :x1="line.x1" :y1="line.y1" :x2="line.x2" :y2="line.y2" class="r2d__fret" />
+        <circle v-for="(line, index) in dividers" :key="`cap-${index}`" :cx="line.x2" :cy="line.y2" r="2.6" class="r2d__fret-cap" />
         <text
           v-for="(segment, index) in segments"
           :key="`l-${index}`"
@@ -177,10 +178,14 @@ onUnmounted(() => detach?.())
 }
 .r2d__fret {
   stroke: var(--c-accent-2);
-  stroke-width: 2.4;
+  stroke-width: 3.2;
   stroke-linecap: round;
-  opacity: 0.9;
+  opacity: 0.95;
   filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.8));
+}
+.r2d__fret-cap {
+  fill: var(--c-accent-2);
+  opacity: 0.95;
 }
 .r2d__label {
   fill: var(--c-ink);
