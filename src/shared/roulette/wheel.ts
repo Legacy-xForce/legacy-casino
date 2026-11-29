@@ -76,7 +76,9 @@ export function fretBounce(degrees: number): number {
  */
 export function fretDeflection(degrees: number): number {
   const phase = fretPhase(degrees)
-  return Math.sin(phase * Math.PI * 2) * Math.exp(-phase * 2.2) * 3.2
+  // A wall-like kick: pushed back hard just after the hit, a smaller forward
+  // rebound, and zero again at the next fret (continuous, so no frame snap).
+  return Math.sin(phase * Math.PI * 2) * Math.exp(-phase * 1.2) * 7
 }
 
 /** Resting angle in [0, 360) that puts `segment` under the pointer. */

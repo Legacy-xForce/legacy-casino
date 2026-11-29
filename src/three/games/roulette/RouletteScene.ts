@@ -112,7 +112,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     const rad = MathUtils.degToRad(ballState.deg + deflect)
     const hop = fretBounce(ballState.deg) * motion.bounce
     const phase = fretPhase(ballState.deg)
-    const dip = Math.sin(phase * Math.PI * 2) * motion.bounce * 0.022
+    const dip = Math.sin(phase * Math.PI * 2) * motion.bounce * 0.035
     const radius = ballState.radius - hop * 0.075
     const y = Math.max(HUB_Y + 0.03, ballState.y + hop * 0.055 + dip)
     ball.position.set(Math.sin(rad) * radius, y, -Math.cos(rad) * radius)
@@ -250,11 +250,13 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     ballState.radius = BALL_R
     ballState.y = HUB_Y + 0.055
     motion.bounce = 1
-    tl.to(motion, { bounce: 0, duration: duration * 0.86, ease: 'power1.in' }, 0)
+    // Keep the wall kicks alive while the ball circulates; fade only at the drop.
+    tl.to(motion, { bounce: 0.4, duration: duration * 0.72, ease: 'power1.out' }, 0)
+    tl.to(motion, { bounce: 0, duration: duration * 0.14, ease: 'power2.in' }, duration * 0.72)
     tl.to(ballState, {
       deg: landingOffset - 1440,
       duration: duration * 0.86,
-      ease: 'power2.out',
+      ease: 'power3.out',
       onUpdate: applyBall,
     }, 0)
     tl.to(ballState, { radius: 1.02, y: HUB_Y + 0.022, duration: duration * 0.14, ease: 'power2.in', onUpdate: applyBall }, duration * 0.86)

@@ -98,9 +98,10 @@ async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOpti
       angle.value = still ? event.spin.toAngle : wheelAngle(event.spin, elapsed)
       if (still) return
       const u = Math.min(1, elapsed / duration)
-      bounceStrength.value = Math.max(0, 1 - u / 0.86)
+      // Wall kicks stay strong until the ball drops into the pockets.
+      bounceStrength.value = Math.min(1, (1 - u) / 0.16)
       // Four turns against the wheel, slowing down; then drop into the pocket.
-      ballDeg.value = landingOffset.value - 1440 * (1 - (1 - u) ** 2)
+      ballDeg.value = landingOffset.value - 1440 * (1 - (1 - u) ** 3)
       const drop = Math.max(0, (u - 0.86) / 0.14)
       ballRadius.value = 116 - 8 * drop + (drop === 0 ? Math.sin(elapsed / 90) * 1.5 * (1 - u) : 0)
     }
