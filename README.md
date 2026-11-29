@@ -1,5 +1,9 @@
 # Legacy Casino — frontend mockup
 
+<p align="center">
+  <img alt="Legacy Casino" src="docs/brand/legacy-casino.svg" width="96">
+</p>
+
 A Vite + Vue 3 + TypeScript prototype of the Legacy Casino UI. Everything runs on
 local mock data: no backend, no auth and no real database yet. The point is to
 see the layout, flows and realtime wiring before any backend implementation.
