@@ -116,6 +116,11 @@ export interface GameScene<Snapshot = unknown, Event = unknown> {
   /** Choose and frame the camera for this viewport. */
   layout(viewport: Viewport): void
   setQuality(tier: QualityTier): void
+  /**
+   * Set when `play` itself honours reduced motion (jumps to the result and holds briefly).
+   * The director then calls it instead of cross-fading to `sync` on every event.
+   */
+  readonly ownsReducedMotion?: boolean
   /** A pickable object was tapped; scenes set object.userData.pickId. Optional. */
   onPick?(pickId: string): void
   dispose(): void

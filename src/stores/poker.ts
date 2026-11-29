@@ -428,10 +428,27 @@ export const usePokerStore = defineStore('poker', () => {
     channel.skip()
   }
 
-  function join(tableId: string) {
+  /**
+   * Someone sat down or stood up: put that into what is shown and into the
+   * snapshots still queued (taken before it happened), without running the table
+   * ahead of the cards.
+   */
+  function reseat(table: TableRuntime) {
+    const fresh = project(table)
+    const patch = (snap: Snap): Snap => ({
+      ...snap,
+      yourSeat: fresh.yourSeat,
+      seats: snap.seats.map((seat, i) => (seat.playerId === fresh.seats[i]!.playerId ? seat : fresh.seats[i]!)),
+    })
+    queue = queue.map((item) => ({ ...item, snap: patch(item.snap) }))
+    shown.value = patch(shown.value)
+  }
+
+  /** Buy in at `tableId`, in the seat `index` if given (else the first free one). */
+  function join(tableId: string, index?: number) {
     const table = rawTable(tableId)
     if (!table || table.seats.some((seat) => seat.userId === YOU.id)) return
-    const seat = table.seats.find((item) => !item.userId)
+    const seat = table.seats.find((item) => !item.userId && (index === undefined || item.seat === index))
     if (!seat || POKER_RULES.buyIn > session.balance) return
     session.applyDelta(-POKER_RULES.buyIn, `Poker buy-in · ${table.name}`)
     seat.userId = YOU.id
@@ -450,7 +467,7 @@ export const usePokerStore = defineStore('poker', () => {
     }
     if (activeTableId.value !== tableId) selectTable(tableId)
     else {
-      shown.value = project(table)
+      reseat(table)
       if (!table.hand && !pumping.value) onIdle()
     }
   }
@@ -476,7 +493,7 @@ export const usePokerStore = defineStore('poker', () => {
     }
     if (seat.stack > 0) session.applyDelta(seat.stack, `Poker cash-out · ${table.name}`)
     clearSeat(seat)
-    shown.value = project(table)
+    reseat(table)
   }
 
   function createTable() {

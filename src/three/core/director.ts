@@ -8,7 +8,8 @@
  *   (mount, rebuild after context loss), whenever a snapshot arrives while
  *   idle (reconnect, state without an event), once the queue drains after
  *   events, and after returning to a tab that was hidden for a while.
- * - With reduced motion it does not call play(): it cross-fades to sync().
+ * - With reduced motion it does not call play(): it cross-fades to sync(), unless
+ *   the scene says it handles that itself (`ownsReducedMotion`).
  *
  * Contract for stores: update the snapshot and call channel.play(event) in the
  * same tick, so the director sees the channel busy before the new snapshot.
@@ -62,7 +63,7 @@ export function createDirector<S, E>(options: DirectorOptions<S, E>): Director {
     playing += 1
     const release = keepAwake()
     try {
-      if (reducedMotion()) {
+      if (reducedMotion() && !scene.ownsReducedMotion) {
         // Static camera, no spin or flight: a short cross-fade to the result.
         if (crossFade) await crossFade(sync)
         else sync()

@@ -88,6 +88,25 @@ describe('director', () => {
     director.dispose()
   })
 
+  it('lets a scene that owns reduced motion play its events', async () => {
+    const log: string[] = []
+    const channel = createStageChannel<string>()
+    const scene = Object.assign(fakeScene(log, 5), { ownsReducedMotion: true })
+    let faded = 0
+    const director = createDirector({
+      channel,
+      scene,
+      getSnapshot: () => ({ n: 4 }),
+      keepAwake: () => () => {},
+      reducedMotion: () => true,
+      crossFade: async () => void (faded += 1),
+    })
+    await channel.play('deal')
+    expect(log).toContain('play:deal@0')
+    expect(faded).toBe(0)
+    director.dispose()
+  })
+
   it('stops presenting after dispose', async () => {
     const log: string[] = []
     const channel = createStageChannel<string>()

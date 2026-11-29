@@ -315,6 +315,29 @@ settings are shared with the rest of M2.
   rather than sent and drawn face down.
 - **Portrait:** the table stands vertically with a near top-down camera.
 
+**Built (2026-11-29), in the neon hall:** `src/three/games/poker/` (`PokerScene.ts`,
+`heroTable.ts`, `layout.ts`, `chipColumns.ts`), view `src/views/PokerView.vue`.
+
+- *Presenter model.* As blackjack: the rest state is `layout(snapshot)` and `play(event)`
+  animates toward it. Motions run on the scene's own clock, so one card is still in
+  flight when the next leaves the deck. The scene owns reduced motion
+  (`ownsReducedMotion`): each event applies at once, with no cross-fade.
+- *Table.* Violet felt with a neon betting line, gloss racetrack with chrome cup
+  holders, stitched leather rail, twin pedestals, dealer puck, deck that shrinks. The
+  sun, board outlines and lettering are a decal that stays readable when the table turns.
+- *Moments.* Deal from the deck, blinds and bets pushed out, folds slid to the muck,
+  bets swept into main and side pots, burn and street with a push-in (landscape only),
+  pots flown to the winners, winning five raised with a halo while the rest dim, coins
+  from 40 big blinds up. Turn ring: amber for you, cyan for others.
+- *DOM.* Nameplates (stack, last action, turn timer, shown hand, amount won), bet tags,
+  pot and side pots, and "Sit" on empty seats are pinned to anchors and update on the
+  `shown` cue. HUD: your cards and hand name, Fold / Check / Call / Raise (F, C, R),
+  All in, size presets with slider and field (your chips preview the amount), aria-live
+  sentence, table picker in a slide-over, ResultBanner for pots of 40 big blinds up.
+- *Secrecy.* A hidden card has a blank face in scene data, deck and muck included.
+- *Budgets measured:* high 95–102 draw calls / 317–346k triangles, medium 94 / 317k,
+  low 40 / 131k.
+
 ---
 
 ## 8. Interface redesign

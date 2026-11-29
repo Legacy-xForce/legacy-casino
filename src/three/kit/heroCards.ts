@@ -14,10 +14,12 @@
  * - The card lies in the XZ plane, face up, its top edge toward -Z (readable from +Z).
  *   `yaw` turns it about Y, `tilt` flips it about its long axis (PI = face down),
  *   `pitch` lifts its far edge (a peek), `bend` bows the middle up (metres).
+ * - `scale` enlarges a card for a wide table; `tint` dims it (1 = normal).
  */
 import {
   BufferAttribute,
   BufferGeometry,
+  Color,
   Euler,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -385,13 +387,18 @@ export interface HeroCardPose {
   pitch?: number
   /** Crown at the centre, metres (+ bows up). */
   bend?: number
+  /** Size multiplier. */
+  scale?: number
+  /** Brightness multiplier, 1 = normal. */
+  tint?: number
 }
 
 const m = new Matrix4()
 const q = new Quaternion()
 const e = new Euler()
 const p = new Vector3()
-const one = new Vector3(1, 1, 1)
+const size = new Vector3()
+const shade = new Color()
 
 export class HeroCards extends InstancedMesh<BufferGeometry, MeshPhysicalMaterial> {
   private readonly cells: InstancedBufferAttribute
@@ -456,6 +463,8 @@ export class HeroCards extends InstancedMesh<BufferGeometry, MeshPhysicalMateria
     this.geometry.setAttribute('aCell', this.cells)
     this.geometry.setAttribute('aBend', this.bends)
     this.count = 0
+    // Allocated up front so the shader is compiled with per-card tinting.
+    this.setColorAt(0, shade.setScalar(1))
     this.castShadow = true
     this.receiveShadow = true
     this.frustumCulled = false
@@ -468,8 +477,9 @@ export class HeroCards extends InstancedMesh<BufferGeometry, MeshPhysicalMateria
       e.set(c.pitch ?? 0, c.yaw ?? 0, c.tilt ?? 0, 'YXZ')
       q.setFromEuler(e)
       p.set(c.x, c.y, c.z)
-      m.compose(p, q, one)
+      m.compose(p, q, size.setScalar(c.scale ?? 1))
       this.setMatrixAt(i, m)
+      this.setColorAt(i, shade.setScalar(c.tint ?? 1))
       this.cells.setX(i, c.face ? heroCardIndex(c.face) : BLANK)
       this.bends.setX(i, c.bend ?? 0)
     }
@@ -477,6 +487,7 @@ export class HeroCards extends InstancedMesh<BufferGeometry, MeshPhysicalMateria
     this.instanceMatrix.needsUpdate = true
     this.cells.needsUpdate = true
     this.bends.needsUpdate = true
+    if (this.instanceColor) this.instanceColor.needsUpdate = true
   }
 
   dispose(): void {
