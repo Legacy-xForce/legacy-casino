@@ -9,7 +9,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { pocketColor, pocketKey, SEGMENT_DEG, WHEEL_ORDER } from '@/shared/roulette/config'
 import type { RouletteEvent } from '@/shared/roulette/events'
-import { fretBounce, fretDeflection, pointerFor, wheelAngle } from '@/shared/roulette/wheel'
+import { fretBounce, fretDeflection, restingBallAngle, wheelAngle } from '@/shared/roulette/wheel'
 import type { PlayOptions } from '@/shared/stage'
 import { useRouletteStore } from '@/stores/roulette'
 import { animate, prefersReducedMotion, wait } from './present'
@@ -78,7 +78,7 @@ function sync() {
   const state = game.snapshot
   angle.value = state.angle
   landed.value = state.round?.winningSegment ?? null
-  landingOffset.value = pointerFor(state.roundId)
+  landingOffset.value = restingBallAngle(state.roundId)
   ballDeg.value = landingOffset.value
   ballRadius.value = 108
   bounceStrength.value = 0
@@ -89,7 +89,7 @@ async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOpti
   const still = prefersReducedMotion()
   if (event.type === 'spin') {
     landed.value = null
-    landingOffset.value = pointerFor(event.roundId)
+    landingOffset.value = restingBallAngle(event.roundId)
     ballDeg.value = landingOffset.value
     ballRadius.value = 116
     bounceStrength.value = 1

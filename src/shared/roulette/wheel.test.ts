@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SEGMENT_COUNT, SEGMENT_DEG, WHEEL_ORDER } from './config'
-import { fretBounce, fretDeflection, landingAngle, mod, pointerFor, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
+import { fretBounce, fretDeflection, jitterFor, landingAngle, mod, pointerFor, restingBallAngle, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
 
 describe('roulette wheel geometry', () => {
   it('has 38 distinct pockets, red/black alternating around the zeroes', () => {
@@ -36,9 +36,18 @@ describe('roulette wheel geometry', () => {
 
   it('knocks the ball backwards then forwards at each fret', () => {
     expect(Math.abs(fretDeflection(0))).toBeLessThan(0.01)
-    expect(fretDeflection(SEGMENT_DEG * 0.25)).toBeGreaterThan(0.5)
-    expect(fretDeflection(SEGMENT_DEG * 0.75)).toBeLessThan(-0.05)
+    expect(fretDeflection(SEGMENT_DEG * 0.25)).toBeGreaterThan(1)
+    expect(fretDeflection(SEGMENT_DEG * 0.75)).toBeLessThan(-0.2)
     expect(Math.abs(fretDeflection(SEGMENT_DEG))).toBeLessThan(0.01)
+  })
+
+  it('rests the ball at the pocket centre, not on a fret', () => {
+    for (const seed of ['round-a', 'round-b', 'round-c']) {
+      const phase = mod(restingBallAngle(seed) + jitterFor(seed) * SEGMENT_DEG, SEGMENT_DEG) / SEGMENT_DEG
+      // pointerFor's small jitter is all that remains, never near a divider.
+      expect(phase).toBeGreaterThan(0.4)
+      expect(phase).toBeLessThan(0.6)
+    }
   })
 
   it('gives every round a reproducible, varying ball landing place', () => {

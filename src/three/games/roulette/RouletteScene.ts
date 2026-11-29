@@ -24,7 +24,7 @@ import {
 import { sfx } from '@/audio'
 import { TIMING } from '@/shared/roulette/config'
 import type { RouletteEvent, RouletteSnapshot } from '@/shared/roulette/events'
-import { fretBounce, fretDeflection, fretPhase, pointerFor, wheelAngle } from '@/shared/roulette/wheel'
+import { fretBounce, fretDeflection, fretPhase, restingBallAngle, wheelAngle } from '@/shared/roulette/wheel'
 import type { PlayOptions } from '@/shared/stage'
 import { createTimeline, DisposeBag, playTimeline, wait, type Timeline } from '@/three/core'
 import type { GameScene, PostSettings, StageContext, Viewport } from '@/three/core/types'
@@ -99,7 +99,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   let landingOffset = 0
 
   function applyOffset(seed: string | null | undefined) {
-    landingOffset = pointerFor(seed)
+    landingOffset = restingBallAngle(seed)
   }
 
   function setRotor(degrees: number) {

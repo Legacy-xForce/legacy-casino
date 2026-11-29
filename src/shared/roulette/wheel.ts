@@ -47,6 +47,16 @@ export function pointerFor(seed: string | null | undefined): number {
  * Damped oscillation rather than a flat decay, so the hop reads as a real
  * collision. Pure and seekable; presenters fade it out as the ball settles.
  */
+/**
+ * Exact world angle of the winning pocket's centre for a round. The rotor lands
+ * with `jitterFor(seed)` offset from the centre, so the resting ball must be
+ * shifted by the same amount — otherwise it can come to rest on a fret.
+ */
+export function restingBallAngle(seed: string | null | undefined): number {
+  if (!seed) return 0
+  return mod(pointerFor(seed) - jitterFor(seed) * SEGMENT_DEG, 360)
+}
+
 export function fretPhase(degrees: number): number {
   return mod(degrees, SEGMENT_DEG) / SEGMENT_DEG
 }
@@ -66,7 +76,7 @@ export function fretBounce(degrees: number): number {
  */
 export function fretDeflection(degrees: number): number {
   const phase = fretPhase(degrees)
-  return Math.sin(phase * Math.PI * 2) * Math.exp(-phase * 1.6) * 1.8
+  return Math.sin(phase * Math.PI * 2) * Math.exp(-phase * 2.2) * 3.2
 }
 
 /** Resting angle in [0, 360) that puts `segment` under the pointer. */
