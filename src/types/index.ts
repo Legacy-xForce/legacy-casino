@@ -1,3 +1,5 @@
+import type { Book, BookOption } from '@/shared/markets/book'
+
 export type UserId = string
 
 export interface User {
@@ -37,13 +39,10 @@ export interface ChatMessage {
   createdAt: number
 }
 
-export type MarketStatus = 'OPEN' | 'LOCKED' | 'PENDING_SETTLEMENT' | 'DISPUTED' | 'RESOLVED'
+export type MarketStatus = 'OPEN' | 'LOCKED' | 'PENDING_SETTLEMENT' | 'DISPUTED' | 'RESOLVED' | 'CANCELLED'
 
-export interface MarketOption {
-  id: string
+export interface MarketOption extends BookOption {
   label: string
-  price: number
-  shares: number
   color: string
 }
 
@@ -54,26 +53,29 @@ export interface MarketComment {
   createdAt: number
 }
 
-export interface Position {
-  shares: number
-  avgPrice: number
-}
-
-export interface Market {
+export interface Market extends Book {
   id: string
   question: string
   category: string
   status: MarketStatus
   creatorId: UserId
   resolverId: UserId
+  /** Members who can influence the outcome and so cannot trade. */
+  excludedIds: UserId[]
   options: MarketOption[]
+  createdAt: number
   locksAt: number
+  /** While PENDING_SETTLEMENT: when the declared result pays out. */
+  settlesAt?: number
+  /** While DISPUTED: when the vote closes. */
+  voteEndsAt?: number
   resolvesAt?: number
-  volume: number
-  disputeCount: number
+  resolutionNote?: string
+  /** The declared winner while pending, the final one once resolved. */
   winningOptionId?: string
-  yourShares: Record<string, Position>
-  priceHistory: Record<string, number[]>
+  disputedBy: UserId[]
+  /** Juror → option. */
+  votes: Record<UserId, string>
   comments: MarketComment[]
 }
 

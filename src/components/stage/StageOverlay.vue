@@ -12,7 +12,7 @@ defineSlots<{ anchor(props: { anchor: Anchor }): unknown }>()
 </script>
 
 <template>
-  <div class="stage-overlay pointer-events-none absolute inset-0 overflow-hidden">
+  <div class="stage-overlay pointer-events-none absolute inset-0 z-1 overflow-hidden">
     <div
       v-for="anchor in anchors"
       :key="anchor.id"

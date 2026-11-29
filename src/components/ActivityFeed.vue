@@ -21,7 +21,7 @@ const visible = computed(() => store.events.slice(0, props.limit ?? (props.compa
 <template>
   <section class="flex min-h-0 flex-col" :class="flush ? '' : 'card overflow-hidden'" aria-label="Group activity">
     <header v-if="!flush" class="flex items-baseline justify-between px-4 pb-1 pt-4">
-      <h2 class="label-deco">Group activity</h2>
+      <h2 class="label-neon">Group activity</h2>
       <span class="flex items-center gap-1.5 text-xs text-muted">
         <span class="live-dot size-1.5 rounded-full bg-win" aria-hidden="true" /> Live
       </span>

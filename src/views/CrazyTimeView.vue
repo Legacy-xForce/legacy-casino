@@ -279,10 +279,10 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
 <style scoped>
 /* ── Retrowave dress, scoped to this page (as on the slot): shared tokens re-pointed at the neon. ── */
 .ct-neon {
-  --c-brass: var(--c-neon-pink);
-  --c-brass-hi: #ff86c4;
-  --c-brass-lo: #8a1552;
-  --c-on-brass: #1a0010;
+  --c-accent: var(--c-neon-pink);
+  --c-accent-hi: #ff86c4;
+  --c-accent-lo: #8a1552;
+  --c-on-accent: #1a0010;
   --c-gold: var(--c-neon-amber);
   --c-focus: var(--c-neon-cyan);
   --c-overlay: rgb(8 2 20 / 0.7);
@@ -291,10 +291,9 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
   --c-line-strong: rgb(25 211 255 / 0.6);
   --c-muted: #b7a8d6;
   --c-scrim: 5, 1, 13;
-  --color-brass: var(--c-neon-pink);
-  --color-brass-hi: #ff86c4;
-  --color-on-brass: #1a0010;
-  --font-display: var(--font-sans);
+  --color-accent: var(--c-neon-pink);
+  --color-accent-hi: #ff86c4;
+  --color-on-accent: #1a0010;
   background: #030008;
 }
 .ct-neon :deep(.hud-plate) {

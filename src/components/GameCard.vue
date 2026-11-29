@@ -110,7 +110,7 @@ export function findStill(name: string): Promise<string | null> {
   min-height: 100%;
   overflow: hidden;
   border-radius: var(--r);
-  background: #050404;
+  background: #08031a;
   color: var(--c-overlay-ink);
   container-type: inline-size;
   box-shadow:
@@ -202,8 +202,8 @@ export function findStill(name: string): Promise<string | null> {
   border-radius: inherit;
   pointer-events: none;
   box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--c-brass) 30%, transparent),
-    inset 0 1px 0 color-mix(in oklab, var(--c-brass-hi) 40%, transparent);
+    inset 0 0 0 1px color-mix(in oklab, var(--c-accent) 30%, transparent),
+    inset 0 1px 0 color-mix(in oklab, var(--c-accent-hi) 40%, transparent);
   transition: box-shadow 0.4s ease;
 }
 .entrance__frame::after {
@@ -211,18 +211,18 @@ export function findStill(name: string): Promise<string | null> {
   position: absolute;
   inset: 7px;
   border-radius: inherit;
-  border: 1px solid color-mix(in oklab, var(--c-brass) 0%, transparent);
+  border: 1px solid color-mix(in oklab, var(--c-accent) 0%, transparent);
   transition: border-color 0.5s ease;
 }
 .entrance:hover .entrance__frame,
 .entrance:focus-visible .entrance__frame {
   box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--c-brass) 75%, transparent),
-    inset 0 1px 0 var(--c-brass-hi);
+    inset 0 0 0 1px color-mix(in oklab, var(--c-accent) 75%, transparent),
+    inset 0 1px 0 var(--c-accent-hi);
 }
 .entrance:hover .entrance__frame::after,
 .entrance:focus-visible .entrance__frame::after {
-  border-color: color-mix(in oklab, var(--c-brass) 38%, transparent);
+  border-color: color-mix(in oklab, var(--c-accent) 38%, transparent);
 }
 .entrance:focus-visible {
   outline: 2px solid var(--c-focus);

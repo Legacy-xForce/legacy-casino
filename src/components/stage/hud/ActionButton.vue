@@ -5,7 +5,7 @@ import { tap } from './shell'
 
 /**
  * HUD action: Hit, Stand, Deal, Spin...
- * - variant: primary (brushed brass), secondary (lacquer), danger (oxblood), quiet (text)
+ * - variant: primary (sunset), secondary (neon outline), danger (magenta), quiet (text)
  * - size: md (48px) | lg (56px); `round` makes the big circular Spin button
  * - hotkey: single key such as "h", "s", "Enter" or " " (space); shown on desktop
  * - sub: small second line, e.g. "100 chips"
@@ -124,11 +124,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   border-radius: 999px;
   font-family: var(--font-display);
   font-size: 1.25rem;
-  font-weight: 600;
+  font-weight: 700;
   font-style: italic;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   box-shadow:
     0 0 0 4px var(--c-base),
-    0 0 0 5px var(--c-brass-lo),
+    0 0 0 5px var(--c-accent-lo),
     inset 0 2px 0 rgb(255 255 255 / 0.45),
     inset 0 -3px 0 rgb(0 0 0 / 0.25),
     0 14px 30px -10px rgb(0 0 0 / 0.8);

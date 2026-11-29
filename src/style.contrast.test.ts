@@ -64,7 +64,7 @@ const WHITE: Rgba = [255, 255, 255, 1]
 
 describe('style.css theme contrast (WCAG AA)', () => {
   it('finds the three themes', () => {
-    expect(Object.keys(all).sort()).toEqual(['catppuccin', 'dark', 'oled'])
+    expect(Object.keys(all).sort()).toEqual(['midnight', 'synthwave', 'vaporwave'])
   })
 
   for (const [name, t] of Object.entries(all)) {
@@ -76,7 +76,7 @@ describe('style.css theme contrast (WCAG AA)', () => {
 
     describe(name, () => {
       const surfaces = ['base', 'surface', 'surface-2', 'surface-3']
-      const text = ['ink', 'muted', 'brass', 'win', 'gold', 'lose', 'info']
+      const text = ['ink', 'muted', 'accent', 'win', 'gold', 'lose', 'info']
       for (const fg of text) {
         for (const bg of surfaces) {
           it(`${fg} on ${bg} >= 4.5`, () => {
@@ -86,14 +86,14 @@ describe('style.css theme contrast (WCAG AA)', () => {
       }
 
       const pairs: [string, string][] = [
-        ['on-brass', 'brass'],
-        ['on-brass', 'brass-hi'],
+        ['on-accent', 'accent'],
+        ['on-accent', 'accent-hi'],
         ['on-win', 'win'],
-        ['on-oxblood', 'oxblood'],
-        ['on-oxblood', 'oxblood-hi'],
+        ['on-danger', 'danger'],
+        ['on-danger', 'danger-hi'],
         ['ink', 'felt'],
         ['ink', 'felt-hi'],
-        ['ink', 'oxblood'],
+        ['ink', 'danger'],
       ]
       for (const [fg, bg] of pairs) {
         it(`${fg} on ${bg} >= 4.5`, () => {
@@ -106,7 +106,7 @@ describe('style.css theme contrast (WCAG AA)', () => {
       })
 
       // HUD plates sit over a 3D render. Measure over pure white, the worst case.
-      for (const fg of ['overlay-ink', 'muted', 'brass', 'win', 'gold']) {
+      for (const fg of ['overlay-ink', 'muted', 'accent', 'win', 'gold']) {
         it(`${fg} on HUD plate over a white stage >= 4.5`, () => {
           const plate = over(c('overlay'), WHITE)
           expect(contrast(c(fg), plate)).toBeGreaterThanOrEqual(4.5)

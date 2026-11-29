@@ -84,7 +84,7 @@ const label = computed(
             cy="40"
             r="34"
             fill="none"
-            stroke="var(--c-brass)"
+            stroke="var(--c-accent)"
             stroke-width="2.5"
             stroke-linecap="round"
             :stroke-dasharray="RING"
@@ -137,7 +137,7 @@ const label = computed(
   gap: 0.5rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #ffb0a6;
+  color: var(--c-accent-hi);
 }
 .crazy__round {
   color: color-mix(in oklab, var(--c-overlay-ink) 70%, transparent);
@@ -173,7 +173,7 @@ const label = computed(
   font-size: 2rem;
   font-weight: 500;
   line-height: 1;
-  color: var(--c-brass-hi);
+  color: var(--c-accent-hi);
 }
 .crazy__clock-text {
   font-size: 1rem;
@@ -204,12 +204,12 @@ const label = computed(
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #120d08;
+  color: #0e0622;
   background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--tone) 60%, white), var(--tone) 60%);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3), inset 0 -2px 0 rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.5);
 }
 .token:first-of-type {
-  outline: 1px solid var(--c-brass);
+  outline: 1px solid var(--c-accent);
   outline-offset: 2px;
 }
 

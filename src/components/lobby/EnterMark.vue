@@ -18,8 +18,8 @@ import { ArrowRight } from '@lucide/vue'
   height: 44px;
   flex: none;
   border-radius: 999px;
-  color: var(--c-brass-hi);
-  border: 1px solid color-mix(in oklab, var(--c-brass) 60%, transparent);
+  color: var(--c-accent-hi);
+  border: 1px solid color-mix(in oklab, var(--c-accent) 60%, transparent);
   background: rgb(var(--c-scrim) / 0.4);
   transition:
     background-color 0.3s ease,
@@ -28,8 +28,8 @@ import { ArrowRight } from '@lucide/vue'
 }
 .entrance:hover .enter,
 .entrance:focus-visible .enter {
-  color: var(--c-on-brass);
-  background: var(--c-brass);
+  color: var(--c-on-accent);
+  background: var(--c-accent);
   transform: translateX(3px);
 }
 </style>

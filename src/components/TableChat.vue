@@ -38,7 +38,7 @@ function clock(at: number) {
 <template>
   <section class="flex min-h-72 flex-col" :class="flush ? '' : 'card overflow-hidden'" :aria-label="title">
     <header v-if="!flush" class="flex items-baseline gap-2 px-4 pb-1 pt-4">
-      <h2 class="label-deco">{{ title }}</h2>
+      <h2 class="label-neon">{{ title }}</h2>
       <span class="ml-auto text-xs text-muted tabular">{{ messages.length }} messages</span>
     </header>
     <div ref="box" class="min-h-0 flex-1 space-y-3.5 overflow-y-auto py-3" :class="flush ? 'px-5' : 'px-4'" role="log" aria-live="polite">
@@ -46,7 +46,7 @@ function clock(at: number) {
         <Avatar :user="getUser(message.userId)" size="sm" />
         <div class="min-w-0">
           <p class="text-[0.8125rem] leading-tight">
-            <span class="font-semibold" :class="message.userId === YOU.id ? 'text-brass' : 'text-ink'">{{ getUser(message.userId)?.displayName }}</span>
+            <span class="font-semibold" :class="message.userId === YOU.id ? 'text-accent' : 'text-ink'">{{ getUser(message.userId)?.displayName }}</span>
             <span class="ml-1.5 text-muted tabular">{{ clock(message.createdAt) }}</span>
           </p>
           <p class="mt-0.5 break-words text-[0.9375rem] leading-snug">{{ message.body }}</p>

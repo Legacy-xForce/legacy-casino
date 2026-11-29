@@ -2,34 +2,12 @@
 import { computed } from 'vue'
 import { TrendingUp } from '@lucide/vue'
 import Avatar from '@/components/Avatar.vue'
-import DecoFan from '@/components/DecoFan.vue'
-import { USERS } from '@/mock/data'
-import type { User } from '@/types'
+import SunMark from '@/components/SunMark.vue'
 import { useSessionStore } from '@/stores/session'
+import { useStandings } from '@/stores/useStandings'
 
 const session = useSessionStore()
-const scores: Record<string, { worth: number; multiplier: number; winRate: number }> = {
-  'u-elia': { worth: 48200, multiplier: 50, winRate: 61 },
-  'u-marco': { worth: 31900, multiplier: 22, winRate: 57 },
-  'u-giulia': { worth: 15100, multiplier: 12, winRate: 52 },
-  'u-sara': { worth: 12400, multiplier: 18, winRate: 49 },
-  'u-luca': { worth: 9800, multiplier: 9, winRate: 47 },
-  'u-davide': { worth: 8200, multiplier: 14, winRate: 45 },
-  'u-anna': { worth: 7100, multiplier: 7, winRate: 43 },
-  'u-paolo': { worth: 5400, multiplier: 6, winRate: 41 },
-  'u-nora': { worth: 4300, multiplier: 11, winRate: 38 },
-  'u-tom': { worth: 2900, multiplier: 5, winRate: 35 },
-  'u-sofia': { worth: 1800, multiplier: 4, winRate: 33 },
-}
-
-const ranked = computed(() =>
-  USERS.map((user: User) => ({
-    user,
-    ...(user.isYou ? { worth: session.netWorth, multiplier: 22, winRate: 54 } : (scores[user.id] ?? { worth: 0, multiplier: 0, winRate: 0 })),
-  }))
-    .sort((a, b) => b.worth - a.worth)
-    .map((entry, index) => ({ ...entry, rank: index + 1 })),
-)
+const ranked = useStandings()
 /** Podium order on screen: second, first, third. */
 const podium = computed(() => {
   const [first, second, third] = ranked.value
@@ -44,8 +22,8 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
   <div>
     <header class="flex flex-wrap items-end justify-between gap-6">
       <div class="max-w-xl">
-        <h1 class="h-display text-[2.75rem] sm:text-[3.5rem]">Leaderboard</h1>
-        <p class="mt-2 text-muted">Net worth: chips in hand plus market shares at today’s prices.</p>
+        <h1 class="h-neon text-[2.5rem] sm:text-[3.5rem]">Leaderboard</h1>
+        <p class="mt-2 text-muted">Net worth: chips in hand plus what your market positions would sell for now.</p>
       </div>
       <div class="flex items-center gap-4">
         <Avatar :user="session.user" size="md" show-online />
@@ -62,7 +40,7 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
     <section class="podium mt-12" aria-label="Top three">
       <div v-for="entry in podium" :key="entry!.user.id" class="podium__place" :class="`podium__place--${entry!.rank}`">
         <div class="podium__who">
-          <DecoFan v-if="entry!.rank === 1" class="mb-2 w-14 text-brass" :rays="13" />
+          <SunMark v-if="entry!.rank === 1" class="mb-2 w-16" />
           <Avatar :user="entry!.user" :size="entry!.rank === 1 ? 'xl' : 'lg'" />
           <p class="mt-3 max-w-full truncate font-display text-lg font-medium sm:text-2xl">{{ entry!.user.displayName }}</p>
           <p class="mt-0.5 text-sm tabular text-muted sm:text-base">
@@ -88,7 +66,7 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
           <span class="flex min-w-0 items-center gap-3">
             <Avatar :user="entry.user" size="sm" />
             <span class="truncate font-medium">{{ entry.user.displayName }}</span>
-            <span v-if="entry.user.isYou && entry.user.displayName !== 'You'" class="text-sm text-brass">you</span>
+            <span v-if="entry.user.isYou && entry.user.displayName !== 'You'" class="text-sm text-accent">you</span>
           </span>
           <span class="text-right font-semibold tabular">{{ format(entry.worth) }}</span>
           <span class="col-wide text-right font-display text-lg font-semibold text-gold">{{ entry.multiplier }}<span class="ml-px font-sans text-[0.6em] font-medium">×</span></span>
@@ -142,11 +120,14 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
   place-items: center;
   width: 100%;
   overflow: hidden;
+  border-radius: 10px 10px 0 0;
+  /* A grid-lit block with a neon top edge. */
   background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.05), transparent 40%),
-    linear-gradient(90deg, var(--c-surface), var(--c-surface-3) 30%, var(--c-surface-2) 45%, var(--c-surface));
-  border-top: 3px solid var(--c-brass);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15);
+    linear-gradient(180deg, color-mix(in oklab, var(--c-accent) 24%, transparent), transparent 70%),
+    repeating-linear-gradient(90deg, color-mix(in oklab, var(--c-accent-2) 12%, transparent) 0 1px, transparent 1px 28px),
+    var(--c-surface);
+  border-top: 2px solid var(--c-accent);
+  box-shadow: 0 -8px 30px -14px var(--c-accent);
 }
 .podium__place--1 .podium__plinth {
   height: 10rem;
@@ -158,17 +139,20 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
   height: 5rem;
 }
 .podium__numeral {
+  padding-right: 0.1em;
   font-family: var(--font-display);
   font-style: italic;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 4rem;
   line-height: 1;
-  color: var(--c-brass);
-  opacity: 0.9;
+  background: var(--g-chrome);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px color-mix(in oklab, var(--c-accent) 55%, transparent));
 }
 .podium__place--1 .podium__numeral {
   font-size: 6rem;
-  color: var(--c-brass-hi);
 }
 @media (max-width: 639px) {
   .podium__place--1 .podium__plinth {
@@ -211,8 +195,8 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
   }
 }
 .row--you {
-  background: linear-gradient(90deg, color-mix(in oklab, var(--c-brass) 10%, transparent), transparent 70%);
-  box-shadow: inset 2px 0 0 var(--c-brass);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--c-accent) 10%, transparent), transparent 70%);
+  box-shadow: inset 2px 0 0 var(--c-accent);
 }
 
 .totals {

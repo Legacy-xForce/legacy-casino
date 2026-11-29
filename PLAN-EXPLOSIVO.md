@@ -263,8 +263,13 @@ brand art). It is the WebGL2-less path and the screenshot-diff reference for the
 - DOM overlay only: bet chips, ante toggle, spin, multiplier meter, free-spins
   badge, win counter, paytable drawer, mute and "skip animation". Canvas is
   `aria-hidden`; all controls keyboard-operable with visible focus.
-- `aria-live="polite"` announces the final win and free-spin state after the
-  director resolves, not while the cascade is playing.
+- `aria-live="polite"` announces the final win after the director resolves, not
+  while the cascade is playing. A free spins award or retrigger is the exception:
+  it is announced as its event starts.
+- Free spins have two cues (`src/components/slots/`): a large alert over the board
+  for the length of the `FREE_SPINS` event, and a counter ("N left", "Spin 3 of
+  10", "Last spin") beside the cabinet, or above the controls on tall screens,
+  from the award until the round settles.
 - Original Web Audio cues: maracas/tambor-lite clicks for drops, a short brass
   stab for a cluster, a low boom for an exploding wild, a rising figure for free
   spins. No samples from the commercial game; audio starts after a user gesture

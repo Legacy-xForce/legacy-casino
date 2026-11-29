@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import DecoFan from '@/components/DecoFan.vue'
 import { tap } from './shell'
 import type { ResultTier } from './types'
 
@@ -92,7 +91,7 @@ function dismiss() {
       <span class="sr-only">{{ announcement }}</span>
 
       <div v-if="tier === 'big' || tier === 'huge'" class="result__burst" aria-hidden="true">
-        <DecoFan full :rays="tier === 'huge' ? 28 : 20" :framed="false" :stroke-width="1.6" />
+        <span class="result__rays" />
       </div>
 
       <div class="result__body" aria-hidden="true">
@@ -161,21 +160,21 @@ function dismiss() {
 .result--small {
   padding: 0.9rem 2rem 1rem;
   background: var(--c-overlay);
-  border-block: 1px solid var(--c-brass);
+  border-block: 1px solid var(--c-accent);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   box-shadow: 0 20px 40px -18px rgb(0 0 0 / 0.8);
 }
 .result--small .result__title {
   font-size: 1.25rem;
-  color: var(--c-brass);
+  color: var(--c-accent);
 }
 .result--small .result__amount {
   font-size: 2.75rem;
   color: var(--c-win);
 }
 
-/* big: sunburst behind a lacquer medallion */
+/* big: sunburst behind a smoked medallion */
 .result--big {
   width: min(88vw, 420px);
   aspect-ratio: 1.6;
@@ -186,7 +185,7 @@ function dismiss() {
 }
 .result--big .result__title {
   font-size: 1.875rem;
-  color: var(--c-brass-hi);
+  color: var(--c-accent-hi);
 }
 .result--big .result__amount {
   font-size: clamp(3rem, 14vw, 4.5rem);
@@ -194,13 +193,13 @@ function dismiss() {
   text-shadow: 0 0 30px color-mix(in oklab, var(--c-gold) 35%, transparent), 0 2px 0 rgb(0 0 0 / 0.6);
 }
 
-/* huge: a full-width band with double brass rules */
+/* huge: a full-width band with double neon rules */
 .result--huge {
   width: 100%;
   padding: 1.5rem 1rem 1.75rem;
   background:
     linear-gradient(90deg, transparent, rgb(0 0 0 / 0.55) 18%, rgb(0 0 0 / 0.55) 82%, transparent),
-    linear-gradient(90deg, transparent, color-mix(in oklab, var(--c-oxblood) 85%, transparent) 25%, color-mix(in oklab, var(--c-oxblood) 85%, transparent) 75%, transparent);
+    linear-gradient(90deg, transparent, color-mix(in oklab, var(--c-danger) 85%, transparent) 25%, color-mix(in oklab, var(--c-danger) 85%, transparent) 75%, transparent);
   overflow: hidden;
 }
 .result--huge::before,
@@ -209,7 +208,7 @@ function dismiss() {
   position: absolute;
   inset-inline: 0;
   height: 5px;
-  border-block: 1px solid var(--c-brass);
+  border-block: 1px solid var(--c-accent);
   mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
 }
 .result--huge::before {
@@ -220,11 +219,11 @@ function dismiss() {
 }
 .result--huge .result__title {
   font-size: clamp(1.75rem, 6vw, 2.5rem);
-  color: var(--c-brass-hi);
+  color: var(--c-accent-hi);
 }
 .result--huge .result__amount {
   font-size: clamp(3.5rem, 17vw, 6.5rem);
-  background: linear-gradient(180deg, #fff6d8 0%, var(--c-gold) 45%, var(--c-brass) 70%, var(--c-brass-hi) 100%);
+  background: linear-gradient(180deg, #fff6d8 0%, var(--c-gold) 45%, var(--c-accent) 70%, var(--c-accent-hi) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -240,7 +239,7 @@ function dismiss() {
   width: 150%;
   aspect-ratio: 1;
   translate: -50% -50%;
-  color: var(--c-brass);
+  color: var(--c-accent);
   opacity: 0.45;
   mask-image: radial-gradient(closest-side, #000 30%, transparent);
   animation: burst-spin 40s linear infinite;
@@ -249,6 +248,12 @@ function dismiss() {
 .result--huge .result__burst {
   width: min(140vw, 900px);
   opacity: 0.35;
+}
+.result__rays {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: repeating-conic-gradient(currentColor 0 3deg, transparent 3deg 14deg);
 }
 @keyframes burst-spin {
   to {

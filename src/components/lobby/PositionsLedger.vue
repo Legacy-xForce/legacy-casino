@@ -2,30 +2,32 @@
 import { computed } from 'vue'
 import { ArrowRight } from '@lucide/vue'
 import Sparkline from '@/components/Sparkline.vue'
+import { YOU } from '@/mock/data'
+import { position, quoteSell } from '@/shared/markets/book'
+import { holdings } from '@/shared/markets/rules'
 import { useMarketsStore } from '@/stores/markets'
 
-/** Open market positions, marked to the current price, with the held option's line. */
+/** Open market positions at what they would sell for now, with the held option's line. */
 const markets = useMarketsStore()
 const format = (value: number) => Math.round(value).toLocaleString('en-US')
 
 const rows = computed(() =>
   markets.markets
-    .filter((market) => market.status !== 'RESOLVED')
+    .filter((market) => market.status !== 'RESOLVED' && market.status !== 'CANCELLED')
     .flatMap((market) =>
-      Object.entries(market.yourShares).map(([optionId, position]) => {
+      Object.keys(holdings(market.trades, YOU.id)).map((optionId) => {
         const option = market.options.find((item) => item.id === optionId)
-        const price = option?.price ?? 0
-        const value = position.shares * price
-        const pnl = position.shares * (price - position.avgPrice)
+        const { shares, cost } = position(market.trades, YOU.id, optionId)
+        const value = quoteSell(market, YOU.id, optionId)?.chips ?? 0
         return {
           key: `${market.id}-${optionId}`,
           id: market.id,
           question: market.question,
           option: option?.label ?? '',
-          shares: position.shares,
-          price,
+          pays: Math.floor(shares),
+          price: option?.price ?? 0,
           value,
-          pnl,
+          pnl: value - Math.round(cost),
           history: market.priceHistory[optionId] ?? [],
         }
       }),
@@ -46,7 +48,7 @@ const rows = computed(() =>
         <RouterLink :to="`/markets/${row.id}`" class="pos">
           <span class="pos__text">
             <span class="pos__q">{{ row.question }}</span>
-            <span class="text-sm text-muted tabular">{{ format(row.shares) }} on “{{ row.option }}” at {{ Math.round(row.price * 100) }}%</span>
+            <span class="text-sm text-muted tabular">Pays {{ format(row.pays) }} if “{{ row.option }}” · now {{ Math.round(row.price * 100) }}%</span>
           </span>
           <span class="pos__spark" aria-hidden="true">
             <Sparkline :values="row.history" :color="row.pnl >= 0 ? 'var(--c-win)' : 'var(--c-lose)'" dot />
@@ -74,7 +76,7 @@ const rows = computed(() =>
   transition: background-color 0.2s ease;
 }
 .pos:hover .pos__q {
-  color: var(--c-brass-hi);
+  color: var(--c-accent-hi);
 }
 .pos__text {
   display: flex;

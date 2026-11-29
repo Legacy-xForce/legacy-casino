@@ -4,15 +4,25 @@ import { YOU } from '@/mock/data'
 import type { WalletEntry } from '@/types'
 import { useActivityStore } from './activity'
 
-export type Theme = 'dark' | 'oled' | 'catppuccin'
+export type Theme = 'synthwave' | 'midnight' | 'vaporwave'
+
+/** Saved choices from before the retrowave restyle. */
+const FORMER: Record<string, Theme> = { dark: 'synthwave', oled: 'midnight', catppuccin: 'vaporwave' }
+
+function savedTheme(): Theme {
+  const saved = localStorage.getItem('lc-theme') ?? ''
+  if (saved === 'synthwave' || saved === 'midnight' || saved === 'vaporwave') return saved
+  return FORMER[saved] ?? 'synthwave'
+}
 
 export const useSessionStore = defineStore('session', () => {
   const user = YOU
   const balance = ref(12480)
-  const marketValue = ref(3240)
+  /** Sell-now value of open positions, kept by the markets store. */
+  const marketValue = ref(0)
   const dailyClaimed = ref(true)
   const loginStreak = ref(6)
-  const theme = ref<Theme>((localStorage.getItem('lc-theme') as Theme) || 'dark')
+  const theme = ref<Theme>(savedTheme())
   const history = ref<WalletEntry[]>([
     { id: 'w1', label: 'Crazy Time win', amount: 11000, at: Date.now() - 190 * 60_000 },
     { id: 'w2', label: 'Market position', amount: -280, at: Date.now() - 320 * 60_000 },

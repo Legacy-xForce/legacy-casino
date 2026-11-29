@@ -78,7 +78,7 @@ const faceTransform = computed(() => `rotate(${props.angle.toFixed(3)})`)
         <stop offset="0.32" stop-color="#fff" stop-opacity="0.07" />
         <stop offset="0.5" stop-color="#fff" stop-opacity="0" />
       </linearGradient>
-      <linearGradient :id="id('brass')" x1="0" y1="0" x2="0.4" y2="1">
+      <linearGradient :id="id('accent')" x1="0" y1="0" x2="0.4" y2="1">
         <stop offset="0" stop-color="#f6dfa6" />
         <stop offset="0.28" stop-color="#d7a85a" />
         <stop offset="0.62" stop-color="#8a6430" />
@@ -102,10 +102,10 @@ const faceTransform = computed(() => `rotate(${props.angle.toFixed(3)})`)
     <path d="M -70 120 L -118 236 L -104 236 L -60 120 Z" fill="#d7a85a" opacity="0.16" />
 
     <!-- Rim -->
-    <circle r="218" :fill="`url(#${id('brass')})`" />
+    <circle r="218" :fill="`url(#${id('accent')})`" />
     <circle r="218" fill="none" stroke="#000" stroke-opacity="0.5" stroke-width="1.5" />
     <circle r="211" fill="#140d07" />
-    <circle r="198" :fill="`url(#${id('brass')})`" />
+    <circle r="198" :fill="`url(#${id('accent')})`" />
 
     <!-- Face (rotates) -->
     <g :transform="faceTransform" class="wheel__face">
@@ -156,7 +156,7 @@ const faceTransform = computed(() => `rotate(${props.angle.toFixed(3)})`)
     <circle r="192.5" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="2" />
 
     <!-- Hub -->
-    <circle r="66" :fill="`url(#${id('brass')})`" />
+    <circle r="66" :fill="`url(#${id('accent')})`" />
     <circle r="61" :fill="`url(#${id('hub')})`" />
     <g stroke="#d7a85a" stroke-linecap="round">
       <line v-for="(r, i) in hubRays" :key="i" :x1="r.x0" :y1="r.y0 + 10" :x2="r.x1" :y2="r.y1 + 10" :stroke-width="r.long ? 2.2 : 1.4" :opacity="r.long ? 1 : 0.6" />
@@ -176,7 +176,7 @@ const faceTransform = computed(() => `rotate(${props.angle.toFixed(3)})`)
     <!-- Flapper -->
     <g transform="translate(0 -214)">
       <path d="M -15 -14 L 15 -14 L 15 -4 L 0 30 L -15 -4 Z" fill="#000" opacity="0.45" transform="translate(3 5)" />
-      <path d="M -15 -14 L 15 -14 L 15 -4 L 0 30 L -15 -4 Z" :fill="`url(#${id('brass')})`" stroke="#5c4120" stroke-width="1" />
+      <path d="M -15 -14 L 15 -14 L 15 -4 L 0 30 L -15 -4 Z" :fill="`url(#${id('accent')})`" stroke="#5c4120" stroke-width="1" />
       <path d="M -11 -10 L 0 -10 L 0 22 L -11 -3 Z" fill="#fff" opacity="0.22" />
       <circle cy="-6" r="3.4" fill="#3a2a14" />
     </g>

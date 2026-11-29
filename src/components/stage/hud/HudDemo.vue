@@ -30,7 +30,7 @@ const insets = ref({ top: 0, bottom: 0 })
     </template>
 
     <template #status>
-      <span class="text-brass">Your turn</span> <span class="tabular text-muted">· 0:12</span>
+      <span class="text-accent">Your turn</span> <span class="tabular text-muted">· 0:12</span>
     </template>
 
     <template #banner>

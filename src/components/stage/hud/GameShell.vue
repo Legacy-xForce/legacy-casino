@@ -12,7 +12,7 @@ import { installAudioUnlock, shell, tap } from './shell'
  *
  *  ┌ back · title · #info ············· #status · rules · sound · balance · chat ┐
  *  │                                                                           │
- *  │                         #banner (aria-live)                               │
+ *  │  #overlay               #banner (aria-live)                               │
  *  │                                                                           │
  *  └──────────────────────── #actions (chips + buttons) ──────────────────────┘
  *
@@ -124,7 +124,7 @@ defineExpose({ openDrawer, insets })
         >
           <MessagesSquare :size="19" />
           <span
-            class="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brass px-1 text-[0.6875rem] font-semibold text-on-brass tabular"
+            class="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[0.6875rem] font-semibold text-on-accent tabular"
             aria-hidden="true"
           >
             {{ presence.onlineUsers.length }}
@@ -132,6 +132,11 @@ defineExpose({ openDrawer, insets })
         </button>
       </div>
     </header>
+
+    <!-- Persistent readouts beside the subject, in the free band between the bars. -->
+    <div v-if="slots.overlay" class="game-shell__overlay">
+      <slot name="overlay" />
+    </div>
 
     <div class="game-shell__banner" aria-live="polite" aria-atomic="true">
       <slot name="banner" />
@@ -158,7 +163,7 @@ defineExpose({ openDrawer, insets })
   width: 100%;
   overflow: hidden;
   isolation: isolate;
-  background: #050403;
+  background: #030008;
   color: var(--c-overlay-ink);
 }
 .game-shell__stage {
@@ -315,6 +320,15 @@ defineExpose({ openDrawer, insets })
   }
 }
 
+/* ── overlay: sized so its content can use cqw / cqh and aspect queries ── */
+.game-shell__overlay {
+  position: absolute;
+  inset: var(--hud-top) 0 var(--hud-bottom) 0;
+  z-index: 2;
+  container-type: size;
+  pointer-events: none;
+}
+
 /* ── banner ── */
 .game-shell__banner {
   position: absolute;
@@ -360,7 +374,7 @@ defineExpose({ openDrawer, insets })
   font-style: italic;
   font-weight: 500;
   font-size: 1.2rem;
-  color: var(--c-brass);
+  color: var(--c-accent);
 }
 .game-shell__drawer :deep(h3:first-child) {
   margin-top: 0;

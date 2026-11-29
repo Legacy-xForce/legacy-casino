@@ -451,6 +451,8 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     tl.fromTo(sparks, { time: 0 }, { time: 2, duration: 2, ease: 'none', immediateRender: false }, 0)
     tl.to(scatters, { glow: 0, z: 0, scale: 1, duration: 0.4, ease: 'power2.inOut' }, 1.7)
     tl.to(others, { dim: 0, duration: 0.4 }, 1.7)
+    // Hold long enough for the award to be read.
+    tl.to({}, { duration: 0.01 }, 2.5)
   }
 
   function result(tl: Timeline, event: Extract<SpinEvent, { type: 'RESULT' }>) {
@@ -619,6 +621,8 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
         rig.target.copy(basePose.target)
       }
       rig.update(dt, elapsed)
+      // The lens follows the camera, so a push-in keeps the grid sharp.
+      post.focusDistance = camera.position.distanceTo(rig.target)
 
       // Mood: magenta base game → cyan free spins; the room surges on big wins.
       const m = mood.value

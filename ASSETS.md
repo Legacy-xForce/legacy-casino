@@ -20,7 +20,6 @@ logos, music or character designs — in particular nothing from Thunderkick's
 
 | Asset | File(s) | Source | Licence |
 | :--- | :--- | :--- | :--- |
-| Display font Bodoni Moda | `@fontsource-variable/bodoni-moda` | Fontsource package | SIL OFL 1.1 |
 | Sans font Jost | `@fontsource-variable/jost` | Fontsource package | SIL OFL 1.1 |
 | UI icons | `@lucide/vue` | Lucide | ISC |
-| Casino chips, Art Deco fan | `src/components/stage/hud/CasinoChip.vue`, `src/components/DecoFan.vue` | SVG drawn for this project | Ours |
+| Casino chips, sunset mark | `src/components/stage/hud/CasinoChip.vue`, `src/components/SunMark.vue`, `public/favicon.svg` | SVG drawn for this project | Ours |

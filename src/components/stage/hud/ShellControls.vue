@@ -29,7 +29,7 @@ function toggleSocial() {
     >
       <MessagesSquare :size="19" />
       <span
-        class="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brass px-1 text-[0.6875rem] font-semibold text-on-brass tabular"
+        class="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[0.6875rem] font-semibold text-on-accent tabular"
         aria-hidden="true"
       >
         {{ presence.onlineUsers.length }}

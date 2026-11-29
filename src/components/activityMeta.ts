@@ -11,7 +11,7 @@ export const ACTIVITY_META: Record<ActivityKind, { icon: Component; tone: string
   POKER_WIN: { icon: Users, tone: 'text-win', label: 'Poker win' },
   MARKET_CREATED: { icon: LineChart, tone: 'text-info', label: 'New market' },
   MARKET_RESOLVED: { icon: Trophy, tone: 'text-info', label: 'Market resolved' },
-  DAILY_CLAIM: { icon: Gift, tone: 'text-brass', label: 'Daily drop' },
+  DAILY_CLAIM: { icon: Gift, tone: 'text-accent', label: 'Daily drop' },
   MARKET_TRADE: { icon: Coins, tone: 'text-muted', label: 'Trade' },
 }
 

@@ -47,10 +47,13 @@ export function registerRealtime() {
     activity.add(event)
     track('activity:new')
   })
-  socket.on('market:price', (payload: { marketId: string; optionId: string; price: number }) => {
-    markets.tick(payload)
-    track('market:price')
+  socket.on('market:trade', (payload: Parameters<typeof markets.applyRemoteTrade>[0]) => {
+    markets.applyRemoteTrade(payload)
+    track('market:trade')
   })
+  // Closing times and dispute windows pass without any event.
+  markets.advance()
+  window.setInterval(() => markets.advance(), 30_000)
   socket.on('crazy:round:start', (payload: Parameters<typeof crazy.startRound>[0]) => {
     void crazy.startRound(payload)
     track('crazy:round:start')

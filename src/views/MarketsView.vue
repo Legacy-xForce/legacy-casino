@@ -4,7 +4,9 @@ import { Plus, Search, X } from '@lucide/vue'
 import Avatar from '@/components/Avatar.vue'
 import Sparkline from '@/components/Sparkline.vue'
 import SlideOver from '@/components/stage/hud/SlideOver.vue'
-import { USERS, getUser } from '@/mock/data'
+import { USERS, YOU, getUser } from '@/mock/data'
+import { displayPercent } from '@/shared/markets/lmsr'
+import { MARKET_RULES, holdings } from '@/shared/markets/rules'
 import { STATUS_LABELS, useMarketsStore, type MarketFilter } from '@/stores/markets'
 import type { Market, MarketStatus } from '@/types'
 
@@ -14,6 +16,10 @@ const question = ref('')
 const options = ref(['', ''])
 const lockDays = ref(3)
 const resolver = ref(USERS[1]!.id)
+const excluded = ref<string[]>([])
+const error = ref('')
+const others = USERS.filter((user) => !user.isYou)
+const atLimit = computed(() => store.myOpenMarkets >= MARKET_RULES.maxOpenPerCreator)
 
 const filters: { id: MarketFilter; label: string }[] = [
   { id: 'ALL', label: 'All' },
@@ -23,22 +29,37 @@ const filters: { id: MarketFilter; label: string }[] = [
 ]
 
 const tone = (status: MarketStatus) =>
-  ({ OPEN: 'bg-win', LOCKED: 'bg-gold', PENDING_SETTLEMENT: 'bg-info', DISPUTED: 'bg-lose', RESOLVED: 'bg-muted' })[status]
+  ({ OPEN: 'bg-win', LOCKED: 'bg-gold', PENDING_SETTLEMENT: 'bg-info', DISPUTED: 'bg-lose', RESOLVED: 'bg-muted', CANCELLED: 'bg-muted' })[status]
 
 function timeLeft(at: number) {
   const days = Math.ceil((at - Date.now()) / 86_400_000)
-  return days > 1 ? `${days} days left` : days === 1 ? '1 day left' : 'Locking soon'
+  return days > 1 ? `${days} days left` : days === 1 ? '1 day left' : 'Closing soon'
 }
 function leader(market: Market) {
   return [...market.options].sort((a, b) => b.price - a.price)[0]!
 }
 function create() {
-  store.createMarket({ question: question.value, options: options.value, lockDays: lockDays.value, resolverId: resolver.value })
+  error.value =
+    store.createMarket({
+      question: question.value,
+      options: options.value,
+      lockDays: lockDays.value,
+      resolverId: resolver.value,
+      excludedIds: excluded.value,
+    }) ?? ''
+  if (error.value) return
   question.value = ''
   options.value = ['', '']
+  excluded.value = []
   showCreate.value = false
 }
-const canCreate = computed(() => question.value.trim().length > 4 && options.value.filter((option) => option.trim()).length >= 2)
+const canCreate = computed(
+  () =>
+    !atLimit.value &&
+    !excluded.value.includes(resolver.value) &&
+    question.value.trim().length > 4 &&
+    options.value.filter((option) => option.trim()).length >= MARKET_RULES.minOutcomes,
+)
 const format = (value: number) => Math.round(value).toLocaleString('en-US')
 </script>
 
@@ -46,8 +67,8 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
   <div>
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div class="max-w-xl">
-        <h1 class="h-display text-[2.75rem] sm:text-[3.5rem]">Markets</h1>
-        <p class="mt-2 text-muted">Back what the group will do. Winning shares settle at one chip each.</p>
+        <h1 class="h-neon text-[2.5rem] sm:text-[3.5rem]">Markets</h1>
+        <p class="mt-2 text-muted">Back what the group will do. Bet chips on an outcome, and sell any time before betting closes.</p>
       </div>
       <button type="button" class="btn btn-primary" @click="showCreate = true"><Plus :size="17" /> New market</button>
     </header>
@@ -81,9 +102,9 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
               <span class="flex items-center gap-1.5"><span class="size-1.5 rounded-full" :class="tone(market.status)" aria-hidden="true" />{{ STATUS_LABELS[market.status] }}</span>
               <span v-if="market.status === 'OPEN'">{{ timeLeft(market.locksAt) }}</span>
               <span class="tabular sm:hidden">{{ format(market.volume) }} traded</span>
-              <span v-if="Object.keys(market.yourShares).length" class="text-brass">You hold a position</span>
+              <span v-if="market.status !== 'RESOLVED' && market.status !== 'CANCELLED' && Object.keys(holdings(market.trades, YOU.id)).length" class="text-accent">You hold a position</span>
             </p>
-            <h2 class="mt-1.5 text-[1.0625rem] leading-snug font-medium text-ink group-hover:text-brass-hi">{{ market.question }}</h2>
+            <h2 class="mt-1.5 text-[1.0625rem] leading-snug font-medium text-ink group-hover:text-accent-hi">{{ market.question }}</h2>
 
             <div class="mt-3 flex h-1.5 overflow-hidden rounded-full bg-surface3" aria-hidden="true">
               <span v-for="option in market.options" :key="option.id" class="h-full" :style="{ width: `${option.price * 100}%`, background: option.color }" />
@@ -92,7 +113,7 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
               <li v-for="option in market.options" :key="option.id" class="flex items-center gap-1.5">
                 <span class="size-2 rounded-full" :style="{ background: option.color }" aria-hidden="true" />
                 <span class="text-muted">{{ option.label }}</span>
-                <span class="tabular text-ink">{{ Math.round(option.price * 100) }}%</span>
+                <span class="tabular text-ink">{{ displayPercent(option.price) }}%</span>
               </li>
             </ul>
           </div>
@@ -103,7 +124,7 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
 
           <div class="market__lead">
             <p class="font-display text-[2.1rem] leading-none font-semibold" :style="{ color: leader(market).color }">
-              {{ Math.round(leader(market).price * 100) }}<span class="text-xl">%</span>
+              {{ displayPercent(leader(market).price) }}<span class="text-xl">%</span>
             </p>
             <p class="mt-1 hidden max-w-[9rem] truncate text-sm text-muted sm:block">{{ leader(market).label }}</p>
             <p class="mt-2 hidden items-center justify-end gap-1.5 text-xs text-muted sm:flex">
@@ -142,7 +163,7 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
         </fieldset>
         <div class="grid grid-cols-2 gap-3">
           <label class="block">
-            <span class="label">Locks in</span>
+            <span class="label">Betting closes in</span>
             <select v-model.number="lockDays" class="field mt-1.5">
               <option :value="1">1 day</option>
               <option :value="3">3 days</option>
@@ -153,13 +174,25 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
           <label class="block">
             <span class="label">Resolver</span>
             <select v-model="resolver" class="field mt-1.5">
-              <option v-for="user in USERS.filter((item) => !item.isYou)" :key="user.id" :value="user.id">{{ user.displayName }}</option>
+              <option v-for="user in others" :key="user.id" :value="user.id" :disabled="excluded.includes(user.id)">{{ user.displayName }}</option>
             </select>
           </label>
         </div>
-        <p class="flex items-center gap-2 text-sm text-muted">
-          <Avatar :user="getUser(resolver)" size="xs" /> {{ getUser(resolver)?.displayName }} settles it. Prices start equal; liquidity b = 100.
+        <fieldset>
+          <legend class="label">Can’t bet, because they can influence it</legend>
+          <div class="mt-1.5 flex flex-wrap gap-x-4">
+            <label v-for="user in others" :key="user.id" class="flex min-h-11 items-center gap-2 text-sm">
+              <input v-model="excluded" type="checkbox" :value="user.id" :disabled="user.id === resolver" class="size-4 accent-accent" />
+              {{ user.displayName }}
+            </label>
+          </div>
+        </fieldset>
+        <p class="flex items-start gap-2 text-sm text-muted">
+          <Avatar :user="getUser(resolver)" size="xs" />
+          <span>{{ getUser(resolver)?.displayName }} settles it and cannot bet. Close betting before the event starts. All outcomes start at equal odds, and it needs {{ MARKET_RULES.minBettors }} bettors to count.</span>
         </p>
+        <p v-if="atLimit" class="text-sm text-gold">You already have {{ MARKET_RULES.maxOpenPerCreator }} open markets. Wait for one to close.</p>
+        <p v-if="error" class="text-sm text-lose" role="alert">{{ error }}</p>
         <div class="rule" />
         <button type="submit" class="btn btn-primary w-full" :disabled="!canCreate">Create market</button>
       </form>
@@ -185,7 +218,7 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
   }
 }
 .search:focus-within {
-  border-color: var(--c-brass);
+  border-color: var(--c-accent);
 }
 .market {
   display: grid;

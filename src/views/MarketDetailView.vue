@@ -1,41 +1,121 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, Flag, Gavel, Send } from '@lucide/vue'
+import { ArrowLeft, Flag, Gavel, Send } from '@lucide/vue'
 import Avatar from '@/components/Avatar.vue'
 import Sparkline from '@/components/Sparkline.vue'
-import { getUser } from '@/mock/data'
-import { STATUS_LABELS, useMarketsStore } from '@/stores/markets'
+import { YOU, getUser } from '@/mock/data'
+import { position, quoteBuy, quoteSell } from '@/shared/markets/book'
+import { LIQUIDITY, displayPercent } from '@/shared/markets/lmsr'
+import { MARKET_RULES, buyBlocker, canDispute, positionLimit, remainingLimit, tradingBlocker } from '@/shared/markets/rules'
+import { createSeededRng } from '@/shared/rng'
+import { STATUS_LABELS, trading, useMarketsStore } from '@/stores/markets'
+import { useSessionStore } from '@/stores/session'
 
 const route = useRoute()
 const store = useMarketsStore()
+const session = useSessionStore()
 const market = computed(() => store.byId(route.params.id as string))
 const selected = ref('')
 const amount = ref(100)
 const comment = ref('')
+const feedback = ref('')
+const declared = ref('')
+const note = ref('')
+const demoError = ref('')
 
 watch(
   market,
   (value) => {
-    if (value && !value.options.some((option) => option.id === selected.value)) selected.value = value.options[0]?.id ?? ''
+    if (!value) return
+    if (!value.options.some((option) => option.id === selected.value)) selected.value = value.options[0]!.id
+    if (!value.options.some((option) => option.id === declared.value)) declared.value = value.options[0]!.id
   },
   { immediate: true },
 )
+watch([selected, amount, () => route.params.id], () => (feedback.value = ''))
 
-const selectedOption = computed(() => market.value?.options.find((option) => option.id === selected.value))
-const position = computed(() => market.value?.yourShares[selected.value])
-const positionValue = computed(() =>
-  market.value
-    ? Object.entries(market.value.yourShares).reduce(
-        (sum, [id, pos]) => sum + pos.shares * (market.value!.options.find((o) => o.id === id)?.price ?? 0),
-        0,
-      )
-    : 0,
+const optionOf = (id?: string) => market.value?.options.find((option) => option.id === id)
+const selectedOption = computed(() => optionOf(selected.value))
+
+/** Why you cannot trade at all in this market. */
+const barred = computed(() => (market.value ? tradingBlocker(trading(market.value), YOU.id, Date.now()) : null))
+const refused = computed(() =>
+  market.value ? buyBlocker(trading(market.value), YOU.id, amount.value, session.balance, Date.now()) : null,
 )
+const quote = computed(() => (market.value ? quoteBuy(market.value, selected.value, amount.value) : null))
+const limit = computed(() => {
+  if (!market.value) return { room: 0, early: false }
+  const { createdAt, trades } = market.value
+  return {
+    room: remainingLimit(createdAt, trades, YOU.id, Date.now()),
+    early: positionLimit(createdAt, Date.now()) === MARKET_RULES.earlyCap,
+  }
+})
+
+const settled = computed(() => market.value?.status === 'RESOLVED' || market.value?.status === 'CANCELLED')
+const holding = (optionId: string) => {
+  if (!market.value || settled.value) return null
+  const { shares, cost } = position(market.value.trades, YOU.id, optionId)
+  if (!shares) return null
+  return { pays: Math.floor(shares), cost: Math.round(cost), sellsFor: quoteSell(market.value, YOU.id, optionId)?.chips ?? 0 }
+}
+const held = computed(() => holding(selected.value))
+const sellHalf = computed(() =>
+  market.value ? (quoteSell(market.value, YOU.id, selected.value, 0.5)?.chips ?? 0) : 0,
+)
+
+function placeBet() {
+  if (!market.value) return
+  const chips = amount.value
+  const pays = quote.value?.pays ?? 0
+  const label = selectedOption.value?.label
+  const error = store.bet(market.value.id, selected.value, chips)
+  feedback.value = error ?? `Bet placed: ${format(chips)} chips on ${label}, paying ${format(pays)} if it wins.`
+}
+function sellHeld(fraction: number) {
+  if (!market.value) return
+  const chips = fraction < 1 ? sellHalf.value : (held.value?.sellsFor ?? 0)
+  feedback.value = store.sellPosition(market.value.id, selected.value, fraction) ?? `Sold for ${format(chips)} chips.`
+}
+
+const jurors = computed(() => (market.value ? store.jury(market.value) : []))
+const flagged = computed(() => market.value?.disputedBy.includes(YOU.id) ?? false)
+const mayFlag = computed(() => !!market.value && canDispute(market.value.trades, market.value.resolverId, YOU.id))
+
+/* Demo controls stand in for the other members. */
+function declare() {
+  if (!market.value) return
+  demoError.value = store.declare(market.value.id, declared.value, note.value) ?? ''
+  if (!demoError.value) note.value = ''
+}
+function otherFlag() {
+  if (!market.value) return
+  const next = market.value.trades.find(
+    (trade) =>
+      trade.userId !== YOU.id &&
+      trade.userId !== market.value!.resolverId &&
+      !market.value!.disputedBy.includes(trade.userId),
+  )
+  if (next) store.flag(market.value.id, next.userId)
+}
+function otherVotes() {
+  const current = market.value
+  if (!current) return
+  const rng = createSeededRng(current.id)
+  for (const id of jurors.value) {
+    if (id === YOU.id || current.votes[id]) continue
+    store.vote(current.id, current.options[rng.int(current.options.length)]!.id, id)
+  }
+  store.closeVote(current.id)
+}
+
 const format = (value: number) => Math.round(value).toLocaleString('en-US')
-function timeLeft(at: number) {
-  const days = Math.ceil((at - Date.now()) / 86_400_000)
-  return days > 0 ? `Locks in ${days} day${days > 1 ? 's' : ''}` : 'Locked'
+const percent = (price: number) => displayPercent(price)
+function timeUntil(at: number) {
+  const hours = Math.ceil((at - Date.now()) / 3_600_000)
+  if (hours <= 0) return 'moments'
+  return hours < 48 ? `${hours} hour${hours > 1 ? 's' : ''}` : `${Math.ceil(hours / 24)} days`
 }
 function ago(at: number) {
   const minutes = Math.max(0, Math.round((Date.now() - at) / 60_000))
@@ -55,16 +135,22 @@ function postComment() {
     <header class="mt-3">
       <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
         <span>{{ market.category }}</span>
-        <span class="text-brass">{{ STATUS_LABELS[market.status] }}</span>
-        <span v-if="market.disputeCount" class="text-lose">{{ market.disputeCount }} dispute{{ market.disputeCount > 1 ? 's' : '' }}</span>
+        <span class="text-accent">{{ STATUS_LABELS[market.status] }}</span>
+        <span v-if="market.disputedBy.length" class="text-lose">{{ market.disputedBy.length }} dispute{{ market.disputedBy.length > 1 ? 's' : '' }}</span>
       </p>
-      <h1 class="h-display mt-2 max-w-4xl text-[2.1rem] leading-[1.08] sm:text-[2.75rem]">{{ market.question }}</h1>
+      <h1 class="h-display h-sentence mt-2 max-w-4xl text-[2.1rem] leading-[1.08] sm:text-[2.75rem]">{{ market.question }}</h1>
       <dl class="meta mt-5">
-        <div><dt class="sr-only">Lock</dt><dd>{{ timeLeft(market.locksAt) }}</dd></div>
+        <div><dt class="sr-only">Betting</dt><dd>{{ market.status === 'OPEN' ? `Closes in ${timeUntil(market.locksAt)}` : 'Betting closed' }}</dd></div>
         <div><dt class="label">Resolver</dt><dd class="flex items-center gap-1.5"><Avatar :user="getUser(market.resolverId)" size="xs" />{{ getUser(market.resolverId)?.displayName }}</dd></div>
         <div><dt class="label">Created by</dt><dd class="flex items-center gap-1.5"><Avatar :user="getUser(market.creatorId)" size="xs" />{{ getUser(market.creatorId)?.displayName }}</dd></div>
         <div><dt class="label">Traded</dt><dd class="tabular">{{ format(market.volume) }} chips</dd></div>
+        <div v-if="market.excludedIds.length"><dt class="label">Can’t bet</dt><dd>{{ store.names(market.excludedIds) }}</dd></div>
       </dl>
+      <p v-if="market.resolutionNote" class="mt-4 max-w-2xl border-l-2 border-accent pl-3">
+        <span class="font-semibold">{{ optionOf(market.winningOptionId)?.label }}.</span>
+        {{ market.resolutionNote }}
+      </p>
+      <p v-if="market.status === 'CANCELLED'" class="mt-4 text-muted">Cancelled. Everyone’s net spend was returned.</p>
     </header>
 
     <div class="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
@@ -75,9 +161,9 @@ function postComment() {
           <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p class="font-display text-[3.5rem] leading-none font-semibold" :style="{ color: selectedOption?.color }">
-                {{ Math.round((selectedOption?.price ?? 0) * 100) }}<span class="text-3xl">%</span>
+                {{ percent(selectedOption?.price ?? 0) }}<span class="text-3xl">%</span>
               </p>
-              <p class="mt-1 text-muted">{{ selectedOption?.label }} · last 24 hours</p>
+              <p class="mt-1 text-muted">{{ selectedOption?.label }} · price after each trade</p>
             </div>
           </div>
           <div class="tabs mt-5" role="tablist" aria-label="Outcome">
@@ -95,7 +181,7 @@ function postComment() {
             </button>
           </div>
           <div class="mt-6 h-48"><Sparkline :values="market.priceHistory[selected] ?? []" :color="selectedOption?.color" dot /></div>
-          <p class="mt-3 text-xs text-muted">LMSR, b = 100 chips. Prices clamped to 1–99%.</p>
+          <p class="mt-3 text-xs text-muted">Odds come from an automated market maker (LMSR, b = {{ LIQUIDITY }}), so you can always bet or sell.</p>
         </section>
 
         <!-- Outcomes -->
@@ -109,15 +195,14 @@ function postComment() {
                   <span class="size-2.5 shrink-0 rounded-full" :style="{ background: option.color }" aria-hidden="true" />
                   <span class="min-w-0 flex-1 truncate text-left font-medium">{{ option.label }}</span>
                   <span v-if="market.winningOptionId === option.id" class="text-sm font-semibold text-win">Winner</span>
-                  <span class="font-display text-2xl font-semibold">{{ Math.round(option.price * 100) }}%</span>
+                  <span class="font-display text-2xl font-semibold">{{ percent(option.price) }}%</span>
                 </span>
                 <span class="mt-2.5 block h-1 overflow-hidden rounded-full bg-surface3" aria-hidden="true">
                   <span class="block h-full rounded-full" :style="{ width: `${option.price * 100}%`, background: option.color }" />
                 </span>
-                <span v-if="market.yourShares[option.id]" class="mt-2 block text-left text-sm text-muted">
-                  You hold <span class="tabular text-ink">{{ market.yourShares[option.id]!.shares.toFixed(1) }}</span> shares at
-                  {{ (market.yourShares[option.id]!.avgPrice * 100).toFixed(0) }}%, worth
-                  <span class="tabular text-brass">{{ (market.yourShares[option.id]!.shares * option.price).toFixed(0) }} chips</span>
+                <span v-if="holding(option.id)" class="mt-2 block text-left text-sm text-muted">
+                  Pays you <span class="tabular text-ink">{{ format(holding(option.id)!.pays) }}</span> if it wins · sells now for
+                  <span class="tabular text-accent">{{ format(holding(option.id)!.sellsFor) }} chips</span>
                 </span>
               </button>
             </li>
@@ -148,67 +233,106 @@ function postComment() {
 
       <!-- Trade ticket -->
       <aside class="order-2 space-y-6 lg:order-none lg:sticky lg:top-24 lg:self-start">
-        <section class="ticket" aria-labelledby="trade-h">
-          <p class="label">Trade</p>
+        <section v-if="!settled" class="ticket" aria-labelledby="trade-h">
+          <p class="label">{{ barred ? 'Betting' : 'Bet on' }}</p>
           <h2 id="trade-h" class="mt-0.5 font-display text-2xl font-medium">{{ selectedOption?.label }}</h2>
-          <div class="mt-4 grid grid-cols-3 gap-1.5" role="group" aria-label="Quick amount">
-            <button
-              v-for="value in [50, 100, 500]"
-              :key="value"
-              type="button"
-              class="btn !min-h-10 !py-1 text-sm"
-              :class="amount === value ? 'btn-primary' : 'btn-ghost'"
-              :aria-pressed="amount === value"
-              @click="amount = value"
-            >
-              {{ value }}
-            </button>
+
+          <p v-if="barred" class="mt-3 text-sm text-gold">{{ barred }}</p>
+          <form v-else @submit.prevent="placeBet">
+            <div class="mt-4 grid grid-cols-3 gap-1.5" role="group" aria-label="Quick amount">
+              <button
+                v-for="value in [50, 100, 250]"
+                :key="value"
+                type="button"
+                class="btn !min-h-10 !py-1 text-sm"
+                :class="amount === value ? 'btn-primary' : 'btn-ghost'"
+                :aria-pressed="amount === value"
+                @click="amount = value"
+              >
+                {{ value }}
+              </button>
+            </div>
+            <label class="mt-4 block">
+              <span class="label">Chips</span>
+              <input v-model.number="amount" type="number" :min="MARKET_RULES.minTrade" step="1" class="field mt-1.5 tabular" />
+            </label>
+            <dl class="mt-4 space-y-2 text-sm" aria-live="polite">
+              <div class="flex justify-between"><dt class="text-muted">Pays if it wins</dt><dd class="font-semibold tabular text-accent">{{ format(quote?.pays ?? 0) }} chips</dd></div>
+              <div class="flex justify-between"><dt class="text-muted">Odds move</dt><dd class="tabular">{{ percent(quote?.priceBefore ?? 0) }}% → {{ percent(quote?.priceAfter ?? 0) }}%</dd></div>
+              <div class="flex justify-between"><dt class="text-muted">Your limit left{{ limit.early ? ' (first 12 hours)' : '' }}</dt><dd class="tabular">{{ format(limit.room) }}</dd></div>
+            </dl>
+            <button type="submit" class="btn btn-primary mt-4 w-full" :disabled="!!refused">Bet {{ format(amount || 0) }} chips</button>
+            <p v-if="refused" class="mt-2 text-sm text-gold">{{ refused }}</p>
+          </form>
+
+          <div v-if="held" class="mt-5 border-t border-line pt-4">
+            <p class="text-sm text-muted">
+              You put in <span class="tabular text-ink">{{ format(held.cost) }}</span>; it pays
+              <span class="tabular text-ink">{{ format(held.pays) }}</span> if it wins.
+            </p>
+            <div v-if="!barred" class="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" class="btn btn-ghost !px-2 text-sm" @click="sellHeld(0.5)">Sell half · {{ format(sellHalf) }}</button>
+              <button type="button" class="btn btn-ghost !px-2 text-sm" @click="sellHeld(1)">Sell all · {{ format(held.sellsFor) }}</button>
+            </div>
           </div>
-          <label class="mt-4 block">
-            <span class="label">Chips</span>
-            <input v-model.number="amount" type="number" min="1" class="field mt-1.5 tabular" />
-          </label>
-          <div class="mt-4 grid grid-cols-2 gap-2">
-            <button type="button" class="btn btn-primary" :disabled="market.status !== 'OPEN'" @click="store.trade(market.id, selected, 'BUY', amount)">
-              <ArrowUpRight :size="17" /> Buy
-            </button>
-            <button type="button" class="btn btn-ghost" :disabled="market.status !== 'OPEN' || !position" @click="store.trade(market.id, selected, 'SELL', amount)">
-              <ArrowDownRight :size="17" /> Sell
-            </button>
-          </div>
-          <p v-if="market.status !== 'OPEN'" class="mt-3 text-sm text-gold">Trading is closed for this market.</p>
-          <dl class="mt-5 space-y-2 border-t border-line pt-4 text-sm">
-            <div class="flex justify-between"><dt class="text-muted">Your position</dt><dd class="font-semibold tabular text-brass">{{ positionValue.toFixed(0) }} chips</dd></div>
-            <div class="flex justify-between"><dt class="text-muted">A winning share pays</dt><dd class="tabular">1.00 chip</dd></div>
-          </dl>
+          <p class="mt-3 text-sm" role="status">{{ feedback }}</p>
         </section>
 
         <section v-if="market.status === 'PENDING_SETTLEMENT'" class="side-note">
-          <h2 class="flex items-center gap-2 font-semibold text-gold"><Gavel :size="17" /> Settlement window open</h2>
-          <p class="mt-1 text-sm text-muted">Three flags from people other than the resolver pause settlement for a group vote.</p>
-          <button type="button" class="btn btn-danger mt-3 w-full" @click="store.dispute(market.id)"><Flag :size="16" /> Flag a dispute ({{ market.disputeCount }}/3)</button>
+          <h2 class="flex items-center gap-2 font-semibold text-gold"><Gavel :size="17" /> Pays out in {{ timeUntil(market.settlesAt ?? 0) }}</h2>
+          <p class="mt-1 text-sm text-muted">{{ MARKET_RULES.disputesNeeded }} flags from people who bet here pause it for a vote.</p>
+          <button type="button" class="btn btn-danger mt-3 w-full" :disabled="!mayFlag || flagged" @click="store.flag(market.id)">
+            <Flag :size="16" /> {{ flagged ? 'Flagged' : 'Flag a dispute' }} ({{ market.disputedBy.length }}/{{ MARKET_RULES.disputesNeeded }})
+          </button>
+          <p v-if="!mayFlag" class="mt-2 text-sm text-muted">Only people who bet on this market can flag it.</p>
         </section>
 
         <section v-if="market.status === 'DISPUTED'" class="side-note">
-          <h2 class="flex items-center gap-2 font-semibold text-lose"><Gavel :size="17" /> Group vote</h2>
-          <p class="mt-1 text-sm text-muted">Pick the outcome the group agrees on.</p>
-          <div class="mt-3 space-y-2">
-            <button v-for="option in market.options" :key="option.id" type="button" class="btn btn-ghost w-full !justify-start" @click="store.vote(market.id, option.id)">
+          <h2 class="flex items-center gap-2 font-semibold text-lose"><Gavel :size="17" /> Vote closes in {{ timeUntil(market.voteEndsAt ?? 0) }}</h2>
+          <p class="mt-1 text-sm text-muted">
+            {{ Object.keys(market.votes).length }} of {{ jurors.length }} jurors have voted. A tie, or fewer than {{ MARKET_RULES.minJury }} votes, cancels the market.
+          </p>
+          <div v-if="jurors.includes(YOU.id)" class="mt-3 space-y-2">
+            <button
+              v-for="option in market.options"
+              :key="option.id"
+              type="button"
+              class="btn w-full !justify-start"
+              :class="market.votes[YOU.id] === option.id ? 'btn-primary' : 'btn-ghost'"
+              :aria-pressed="market.votes[YOU.id] === option.id"
+              @click="store.vote(market.id, option.id)"
+            >
               <span class="size-2 rounded-full" :style="{ background: option.color }" aria-hidden="true" /> {{ option.label }}
             </button>
           </div>
+          <p v-else class="mt-2 text-sm text-muted">You are not on this jury.</p>
         </section>
 
-        <section v-if="market.status === 'OPEN' || market.status === 'LOCKED'" class="side-note">
-          <h2 class="label-deco">Demo controls</h2>
-          <p class="mt-1 text-sm text-muted">Simulate the resolver settling an outcome.</p>
-          <label class="mt-3 block">
-            <span class="sr-only">Outcome to resolve</span>
-            <select v-model="selected" class="field">
-              <option v-for="option in market.options" :key="option.id" :value="option.id">{{ option.label }}</option>
-            </select>
-          </label>
-          <button type="button" class="btn btn-ghost mt-2 w-full" @click="store.resolve(market.id, selected)">Resolve as {{ selectedOption?.label }}</button>
+        <section v-if="!settled" class="side-note">
+          <h2 class="label-neon">Demo controls</h2>
+          <template v-if="market.status === 'OPEN' || market.status === 'LOCKED'">
+            <p class="mt-1 text-sm text-muted">Act as the resolver. With fewer than {{ MARKET_RULES.minBettors }} bettors the market is cancelled.</p>
+            <button v-if="market.status === 'OPEN'" type="button" class="btn btn-ghost mt-3 w-full" @click="store.closeTrading(market.id)">Close betting now</button>
+            <form class="mt-3 space-y-2" @submit.prevent="declare">
+              <label class="block">
+                <span class="sr-only">Winning outcome</span>
+                <select v-model="declared" class="field">
+                  <option v-for="option in market.options" :key="option.id" :value="option.id">{{ option.label }}</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="sr-only">Note explaining the result</span>
+                <input v-model="note" class="field" placeholder="What happened?" />
+              </label>
+              <button type="submit" class="btn btn-ghost w-full" :disabled="!note.trim()">Declare result</button>
+              <p v-if="demoError" class="text-sm text-lose" role="alert">{{ demoError }}</p>
+            </form>
+          </template>
+          <template v-else-if="market.status === 'PENDING_SETTLEMENT'">
+            <button type="button" class="btn btn-ghost mt-3 w-full" @click="otherFlag">Another bettor flags it</button>
+            <button type="button" class="btn btn-ghost mt-2 w-full" @click="store.finalise(market.id)">Skip the wait and pay out</button>
+          </template>
+          <button v-else type="button" class="btn btn-ghost mt-3 w-full" @click="otherVotes">Collect the other votes</button>
         </section>
       </aside>
     </div>
@@ -244,7 +368,7 @@ function postComment() {
   background: color-mix(in oklab, var(--c-surface-2) 60%, transparent);
 }
 .outcome--on {
-  background: linear-gradient(90deg, color-mix(in oklab, var(--c-brass) 8%, transparent), transparent);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--c-accent) 8%, transparent), transparent);
 }
 .ticket {
   padding: 1.25rem;
@@ -252,7 +376,7 @@ function postComment() {
     linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 120px),
     var(--c-surface);
   border: 1px solid var(--c-line);
-  border-top: 2px solid var(--c-brass);
+  border-top: 2px solid var(--c-accent);
   border-radius: 4px;
 }
 .side-note {

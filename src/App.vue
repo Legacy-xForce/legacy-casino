@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
-import '@fontsource-variable/bodoni-moda/opsz.css'
-import '@fontsource-variable/bodoni-moda/opsz-italic.css'
 import '@fontsource-variable/jost/wght.css'
+import '@fontsource-variable/jost/wght-italic.css'
 import { Activity, ChevronLeft, Dices, Flame, LayoutGrid, LineChart, MessagesSquare, Palette, Spade, Trophy, Users } from '@lucide/vue'
 import Avatar from '@/components/Avatar.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import LivePresence from '@/components/LivePresence.vue'
 import SocialDrawer from '@/components/SocialDrawer.vue'
+import SynthBackdrop from '@/components/SynthBackdrop.vue'
 import WalletPill from '@/components/WalletPill.vue'
 import ShellControls from '@/components/stage/hud/ShellControls.vue'
 import { installAudioUnlock, shell } from '@/components/stage/hud/shell'
@@ -52,9 +52,9 @@ const rooms: Record<string, { id: string; name: string }> = {
 const room = computed(() => rooms[String(route.name)] ?? { id: 'lobby', name: 'Lobby' })
 
 const THEMES: { id: Theme; name: string }[] = [
-  { id: 'dark', name: 'Lacquer' },
-  { id: 'oled', name: 'OLED black' },
-  { id: 'catppuccin', name: 'Catppuccin' },
+  { id: 'synthwave', name: 'Synthwave' },
+  { id: 'midnight', name: 'Midnight' },
+  { id: 'vaporwave', name: 'Vaporwave' },
 ]
 const themeIndex = computed(() => Math.max(0, THEMES.findIndex((theme) => theme.id === session.theme)))
 const nextTheme = computed(() => THEMES[(themeIndex.value + 1) % THEMES.length]!)
@@ -83,9 +83,11 @@ onUnmounted(() => window.clearInterval(ticker))
 </script>
 
 <template>
-  <a href="#main" class="sr-only-focusable fixed left-3 top-3 z-[80] rounded-md bg-brass px-4 py-2 font-semibold text-on-brass">Skip to content</a>
+  <a href="#main" class="sr-only-focusable fixed left-3 top-3 z-[80] rounded-md bg-accent px-4 py-2 font-semibold text-on-accent">Skip to content</a>
 
-  <div class="app min-h-dvh lg:grid" :class="compact ? 'lg:grid-cols-[76px_minmax(0,1fr)]' : 'lg:grid-cols-[256px_minmax(0,1fr)]'">
+  <div class="app min-h-dvh lg:grid" :class="compact ? 'lg:grid-cols-[76px_minmax(0,1fr)]' : 'app--page lg:grid-cols-[256px_minmax(0,1fr)]'">
+    <SynthBackdrop v-if="!compact" />
+
     <!-- Desktop rail: full in pages, an icon strip in games -->
     <aside class="rail sticky top-0 hidden h-dvh flex-col lg:flex" :class="{ 'rail--icons': compact }" aria-label="Main">
       <RouterLink to="/" class="rail__brand" aria-label="Legacy, lobby">
@@ -106,7 +108,7 @@ onUnmounted(() => window.clearInterval(ticker))
         </RouterLink>
       </nav>
 
-      <p v-if="!compact" class="label-deco mb-1 mt-8 px-6">Rooms</p>
+      <p v-if="!compact" class="label-neon mb-1 mt-8 px-6">Rooms</p>
       <div v-else class="rail__sep" aria-hidden="true" />
       <nav class="rail__nav" aria-label="Rooms">
         <RouterLink
@@ -166,7 +168,7 @@ onUnmounted(() => window.clearInterval(ticker))
             @click="shell.socialOpen = !shell.socialOpen"
           >
             <MessagesSquare :size="20" :stroke-width="1.75" />
-            <span class="absolute right-1 top-1.5 size-2 rounded-full bg-brass" aria-hidden="true" />
+            <span class="absolute right-1 top-1.5 size-2 rounded-full bg-accent" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -206,12 +208,26 @@ onUnmounted(() => window.clearInterval(ticker))
 </template>
 
 <style scoped>
+/* Keeps the backdrop (z-index -1) inside the page, above the document background. */
+.app--page {
+  isolation: isolate;
+}
 .rail {
   background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 30%),
-    var(--c-surface);
+    linear-gradient(180deg, color-mix(in oklab, var(--c-accent) 10%, transparent), transparent 34%),
+    color-mix(in oklab, var(--c-surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   border-right: 1px solid var(--c-line);
-  box-shadow: inset -1px 0 0 rgb(0 0 0 / 0.5);
+}
+/* A neon tube down the rail's edge. */
+.rail::after {
+  content: '';
+  position: absolute;
+  inset: 0 -1px 0 auto;
+  width: 1px;
+  background: linear-gradient(180deg, var(--c-accent), #a77bff 45%, var(--c-accent-2) 80%, transparent);
+  opacity: 0.75;
 }
 .rail__brand {
   display: block;
@@ -236,21 +252,23 @@ onUnmounted(() => window.clearInterval(ticker))
   gap: 0.85rem;
   min-height: 44px;
   padding: 0 0.75rem;
-  border-radius: 4px;
+  border-radius: 10px;
   font-size: 0.9375rem;
-  font-weight: 450;
+  font-weight: 500;
+  letter-spacing: 0.03em;
   color: var(--c-muted);
   cursor: pointer;
   transition: color 0.15s ease, background-color 0.15s ease;
 }
 .rail__link:hover {
   color: var(--c-ink);
-  background: color-mix(in oklab, var(--c-surface-3) 55%, transparent);
+  background: color-mix(in oklab, var(--c-surface-3) 70%, transparent);
 }
 .rail__link.router-link-exact-active,
 .rail__link.router-link-active:not([href='/']) {
   color: var(--c-ink);
-  background: linear-gradient(90deg, color-mix(in oklab, var(--c-brass) 14%, transparent), transparent 85%);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--c-accent) 26%, transparent), color-mix(in oklab, var(--c-accent) 4%, transparent) 90%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c-accent) 28%, transparent);
 }
 .rail__link.router-link-exact-active::before,
 .rail__link.router-link-active:not([href='/'])::before {
@@ -259,12 +277,15 @@ onUnmounted(() => window.clearInterval(ticker))
   left: -0.75rem;
   top: 10px;
   bottom: 10px;
-  width: 2px;
-  background: var(--c-brass);
+  width: 3px;
+  border-radius: 999px;
+  background: var(--c-accent);
+  box-shadow: 0 0 10px var(--c-accent);
 }
 .rail__link.router-link-exact-active :deep(svg),
 .rail__link.router-link-active:not([href='/']) :deep(svg) {
-  color: var(--c-brass);
+  color: var(--c-accent);
+  filter: drop-shadow(0 0 6px var(--c-accent));
 }
 .rail--icons .rail__nav {
   align-items: center;
@@ -284,7 +305,7 @@ onUnmounted(() => window.clearInterval(ticker))
 }
 
 .topbar {
-  background: color-mix(in oklab, var(--c-base) 88%, transparent);
+  background: color-mix(in oklab, var(--c-base) 72%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--c-line);
@@ -308,6 +329,7 @@ onUnmounted(() => window.clearInterval(ticker))
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--c-line-strong);
+  box-shadow: 0 -8px 26px -18px var(--c-accent);
 }
 .bottombar__link {
   position: relative;
@@ -323,7 +345,7 @@ onUnmounted(() => window.clearInterval(ticker))
 }
 .bottombar__link.router-link-exact-active,
 .bottombar__link.router-link-active:not([href='/']) {
-  color: var(--c-brass);
+  color: var(--c-accent);
 }
 .bottombar__link.router-link-exact-active::before,
 .bottombar__link.router-link-active:not([href='/'])::before {
@@ -333,6 +355,7 @@ onUnmounted(() => window.clearInterval(ticker))
   left: 30%;
   right: 30%;
   height: 2px;
-  background: var(--c-brass);
+  background: var(--g-neon);
+  box-shadow: 0 0 10px var(--c-accent);
 }
 </style>

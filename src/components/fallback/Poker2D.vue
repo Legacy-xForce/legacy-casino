@@ -67,7 +67,7 @@ const showdownDim = computed(() => winning.value.size > 0)
 <template>
   <section
     class="relative overflow-hidden rounded-3xl border border-white/10 p-4"
-    style="background: radial-gradient(ellipse at 50% 0%, var(--c-felt), #06352b 75%)"
+    style="background: radial-gradient(ellipse at 50% 0%, var(--c-felt), color-mix(in oklab, var(--c-felt) 55%, black) 75%)"
     aria-label="Poker table"
   >
     <div class="space-y-3">

@@ -1,5 +1,5 @@
 /**
- * Lobby read model: who is in which room, and the house line for the greeting.
+ * Lobby read model: who is in which room.
  * Everything here is derived from stores; nothing is invented for display.
  */
 import { computed } from 'vue'
@@ -77,15 +77,7 @@ export function useClub() {
     return rows.sort((a, b) => rank(a) - rank(b))
   })
 
-  /** "Elia is at the wheel, Marco at the poker tables." — two named friends at most. */
-  const houseLine = computed(() => {
-    const placed = roster.value.filter((row) => row.room).slice(0, 2)
-    if (!placed.length) return ''
-    const parts = placed.map((row, index) => `${row.user.displayName} ${index === 0 ? 'is ' : ''}${ROOMS[row.room!].place}`)
-    return parts.join(', ')
-  })
-
-  return { occupancy, roster, houseLine }
+  return { occupancy, roster }
 }
 
 /** "Marco, Giulia and 3 more" for a list of ids. */
@@ -94,13 +86,4 @@ export function namesOf(ids: UserId[], shown = 2): string {
   if (!names.length) return ''
   if (names.length <= shown) return names.join(' and ')
   return `${names.slice(0, shown).join(', ')} and ${names.length - shown} more`
-}
-
-/** Greeting by local hour. The club is open late. */
-export function greeting(date = new Date()): string {
-  const hour = date.getHours()
-  if (hour < 5) return 'Still up'
-  if (hour < 12) return 'Good morning'
-  if (hour < 18) return 'Good afternoon'
-  return 'Good evening'
 }

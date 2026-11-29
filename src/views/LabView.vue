@@ -164,7 +164,7 @@ onBeforeUnmount(() => {
   margin-top: 0.25rem;
   font-size: 0.95rem;
   font-style: italic;
-  color: color-mix(in srgb, var(--c-brass, #d0aa64) 70%, #ffffff 0%);
+  color: color-mix(in srgb, var(--c-accent, #ff6ab5) 70%, #ffffff 0%);
   opacity: 0.72;
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.9);
 }

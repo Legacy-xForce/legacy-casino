@@ -33,7 +33,7 @@ npm run typecheck
 | :--- | :--- |
 | `/` | Lobby: wallet/streak hero, live-game strip, game cards, open positions |
 | `/markets` | Market list, filters, search, and a create-market dialog |
-| `/markets/:id` | Market detail: probability chart, outcomes, quick trade, comments, dispute/vote, demo resolution |
+| `/markets/:id` | Market detail: probability chart, outcomes, bet and sell with quotes, comments, dispute/vote, demo resolution |
 | `/leaderboard` | Podium, net-worth ranking, stats |
 | `/activity` | Filterable group activity feed + table chat |
 | `/games/blackjack` | 5-seat table, dealer state machine, chip tray, hit/stand/double/split, hand journal |
@@ -42,14 +42,16 @@ npm run typecheck
 | `/games/poker` | 10-seat tables, auto-seating, unlimited new tables, board/dealer button, actions |
 
 The shell has a sticky top bar with wallet pill, desktop left rail, desktop right
-sidebar (activity + chat), and a fixed mobile bottom nav. Three themes are
-available: dark (default), OLED (header toggle) and Catppuccin (set
-`data-theme="catppuccin"` on `<html>`). All colours come from CSS token blocks in
-`src/style.css`; no hard-coded hex values in components.
+sidebar (activity + chat), and a fixed mobile bottom nav. The look is retrowave
+(Jost, neon on indigo) with three themes, cycled by the palette button:
+Synthwave (default), Midnight (true black) and Vaporwave (pastel). All colours
+come from CSS token blocks in `src/style.css`; no hard-coded hex values in
+components.
 
 ## Mock data & state
 
-- `src/mock/data.ts` — friends, markets, activity, chat, tables, wheel spots.
+- `src/mock/data.ts` — friends, activity, chat, tables, wheel spots; `src/mock/markets.ts` — markets, built by replaying bets.
+- `src/shared/markets/` — LMSR market maker and market rules (`PLAN.md` §7.5).
 - `src/shared/explosivo/` — Esqueleto Explosivo rules, config and calibration record (see `PLAN-EXPLOSIVO.md`).
 - `src/stores/` — Pinia stores own the session/wallet, presence, chat, activity,
   markets, and each game. Actions already follow the plan's rules (idempotent
@@ -63,7 +65,7 @@ available: dark (default), OLED (header toggle) and Catppuccin (set
 and `connected`:
 
 - With no `VITE_REALTIME_URL`, a `MockSocket` emits the same event names on
-  timers: `presence:update`, `market:price`, `crazy:round:start`,
+  timers: `presence:update`, `market:trade`, `crazy:round:start`,
   `activity:new`, and `chat:message`. This is what the screenshots use.
 - Set `VITE_REALTIME_URL` in `.env` to use `socket.io-client` against a real
   backend instead. The stores subscribe in `registerRealtime()`

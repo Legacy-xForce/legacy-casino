@@ -137,7 +137,7 @@ const pinataCones = ['#e2337a', '#1fb5a6', '#f6c234', '#f0781e', '#7b52c7']
       <polygon :points="star(12, 47, 33)" fill="#ff7a1a" opacity="0.9" />
       <polygon :points="star(12, 42, 30, 50, 50, -Math.PI / 2 + Math.PI / 12)" :fill="`url(#${uid}-brass)`" stroke="#6b4310" stroke-width="1.5" />
       <circle cx="50" cy="50" r="24" fill="#1d120c" stroke="#f9dc8c" stroke-width="2" />
-      <text x="50" y="57" text-anchor="middle" font-family="'Bodoni Moda Variable', Georgia, serif" font-weight="700" font-size="19" fill="#f9dc8c">WILD</text>
+      <text x="50" y="57" text-anchor="middle" font-family="'Jost Variable', sans-serif" font-weight="700" font-size="19" fill="#f9dc8c">WILD</text>
     </g>
 
     <!-- Piñata scatter: five-cone star piñata with tassels -->

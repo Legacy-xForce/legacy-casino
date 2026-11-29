@@ -70,7 +70,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="border-l border-line pl-4">
             <p class="label">Net worth</p>
-            <p class="mt-0.5 font-semibold tabular text-brass">{{ format(session.netWorth) }}</p>
+            <p class="mt-0.5 font-semibold tabular text-accent">{{ format(session.netWorth) }}</p>
           </div>
         </div>
 
@@ -85,7 +85,7 @@ onBeforeUnmount(() => {
           {{ session.dailyClaimed ? `Daily drop collected · ${session.loginStreak}-day streak` : 'Collect daily drop' }}
         </button>
 
-        <p class="label-deco mt-5">Recent moves</p>
+        <p class="label-neon mt-5">Recent moves</p>
         <ul class="ledger mt-2 text-sm">
           <li v-for="entry in session.history.slice(0, 5)" :key="entry.id" class="flex items-center gap-3 py-2">
             <span class="min-w-0 flex-1 truncate text-muted">{{ entry.label }}</span>
@@ -118,14 +118,14 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg, var(--c-surface-2), var(--c-surface));
 }
 .wallet-btn:hover {
-  border-color: var(--c-brass);
+  border-color: var(--c-accent);
 }
 .wallet-panel {
   background:
     linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 120px),
     var(--c-surface);
   border: 1px solid var(--c-line-strong);
-  border-top: 2px solid var(--c-brass);
+  border-top: 2px solid var(--c-accent);
   border-radius: 6px;
   box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.85);
 }

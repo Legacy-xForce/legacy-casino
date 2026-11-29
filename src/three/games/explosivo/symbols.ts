@@ -440,7 +440,7 @@ function wild(g: Ctx) {
   fillPath(g, star(14, 42, 31, 50, 50, -Math.PI / 2 + Math.PI / 14), lin(g, 0, 8, 0, 92, BRASS), '#5a3a0c', 1.4)
   circle(g, 50, 50, 25.5, rad(g, 50, 50, 25.5, [[0, '#3a1a0a'], [0.8, '#140804'], [1, '#2a1006']], 44, 42, 1), '#ffe39a', 2.6)
   circle(g, 50, 50, 22, 'transparent', 'rgba(255,200,110,0.45)', 0.8)
-  g.font = '700 17.5px "Bodoni Moda Variable", "Bodoni Moda", Didot, Georgia, serif'
+  g.font = '700 17.5px "Jost Variable", Jost, sans-serif'
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.lineWidth = 2.4
@@ -592,7 +592,7 @@ async function loadFonts() {
   if (typeof document === 'undefined' || !document.fonts) return
   try {
     await Promise.race([
-      Promise.all([document.fonts.load('700 40px "Bodoni Moda Variable"'), document.fonts.load('700 40px "Jost Variable"')]),
+      Promise.all([document.fonts.load('700 40px "Jost Variable"'), document.fonts.load('italic 700 40px "Jost Variable"')]),
       new Promise((resolve) => setTimeout(resolve, 800)),
     ])
   } catch {

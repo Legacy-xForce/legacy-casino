@@ -250,6 +250,42 @@ settings are shared with the rest of M2.
   sliding apart, chips raked in or paid out, a spotlight marking whose turn it is.
 - **Portrait:** steeper angle framing dealer and your seat; others compressed.
 
+**Built (2026-11-29), in the neon hall:** `src/three/games/blackjack/` (scene,
+`heroTable.ts`, `layout.ts`) and `src/three/kit/heroCards.ts` (reusable for poker).
+
+- *Presenter model.* The rest state is always `layout(snapshot)`. `play(event)` reads
+  the store's snapshot as of that event (`scene.setSource`, set by the view) and
+  animates from what is on the table to that layout in the event's style, so its end
+  state equals `sync()` by construction. Late join, abort and reduced motion all land
+  on `sync()`. A hidden card arrives as `{ id, hidden }` and is drawn with a blank
+  face; identity reaches the scene only when the snapshot reveals it.
+- *Table.* Teal felt with a woven nap and a printed layout (3:2 arc, S17 line,
+  insurance band, neon-inked circles) plus an emissive print for the glow; padded
+  violet leather rail with stitched seams; chrome bead; lacquer apron and pedestal;
+  chip rack with eight rolls; shoe whose card block shrinks with the shoe;
+  smoked-glass discard tray whose pile grows; lit limits plaque; neon under the rail.
+- *Cards.* 63 × 88 × 0.45 mm instanced stock with rounded corners and a vertex bend;
+  Jost faces with jumbo indices, geometric courts (framed monogram, no figures), an
+  original retrowave back. Atlas 8 × 7 cells, 2944 × 3584 px on high.
+- *Motion.* Deal from the shoe on an arc with a turn-over and slide-to-rest; hole
+  card peek (far edge lifts) and flip; split hands slide apart; doubled card laid
+  sideways; chips pushed from the seat (bets, doubles, splits, insurance), paid from
+  the rack, raked to the rack (busts, losses, lost insurance), returned to the seat
+  at `table-cleared` while the cards sweep face-down to the tray. Sounds per event.
+- *Camera.* Wide betting shot (whole table, rail labels); a round shot on all
+  hands; a lean to your hand on your turn (lighter for bots) and to the dealer for
+  the reveal. Portrait frames your seat and the dealer. Static under reduced motion.
+- *DOM.* Seat plates, hand totals and the dealer total are pinned to anchors and
+  update when the scene reports an event has finished (`shown` cue), so a total
+  never runs ahead of its card. HUD: chips add to the bet, Clear, Deal (Space),
+  H / S / D / P, I / N for insurance, timer, aria-live sentence, ResultBanner on
+  the near rail.
+- *Budgets measured:* high 116 draw calls / 145k triangles, medium 106 / 157k,
+  low 46 / 67k.
+- *Open:* courts are typographic, not illustrated; no chip-by-chip stacking
+  animation (stacks move as one); the felt print is one bitmap (no vector
+  re-render on zoom).
+
 ### 7.3 Crazy Time
 
 - **Set:** large vertical wheel with 54 enamel segments, brass pegs, sprung
@@ -294,6 +330,11 @@ settings are shared with the rest of M2.
   materials-inspired surfaces and spacing, without 3D.
 - **Themes:** theme tokens style the HUD. Scene lighting has its own single source
   in `look/palette.ts`; themes do not relight the rooms.
+- **Interface style (replaces the brass-and-lacquer look in §3):** retrowave
+  across shell and pages, after the lobby hall. Jost only; wide capitals and
+  chrome-sunset page titles; sunset primary buttons; smoked panels with a neon top
+  edge; a still night-sky glow backdrop (`SynthBackdrop.vue`); the sunset mark
+  (`SunMark.vue`) in place of the Deco fan. Themes: Synthwave, Midnight, Vaporwave.
 
 ### 8.1 Lobby hall
 
@@ -313,6 +354,18 @@ A full-screen retrowave hall, "the Legacy club after dark", is the landing page.
 
 Hover lifts a station's light, pool and neon group.
 
+- **Monitors:** two realistic screens hang at the back on ceiling poles. High
+  behind the slot cabinet and turned toward the room: the two busiest open markets with
+  their leading odds. On the wall right of the wheel: the top three by net worth
+  plus your rank.
+  - Thin black bezel, metal lip, power light and glossy glass; they show in the
+    floor mirror (high tier). Three draw calls; the lamp cables share the
+    hardware's call and stop where they would cross a screen.
+  - `monitorScreen.ts` paints the pictures from the snapshot (`useLobbyScreens`).
+    `LobbyMonitors.vue` lays one link over each screen (`lib/quad.ts`), with the
+    same facts as screen-reader text.
+  - Hover or focus brightens a screen. Click flies up to it, then opens
+    `/markets` or `/leaderboard`. On narrow or portrait screens they are scenery.
 - **Code:**
   - Scene in `src/three/games/lobby/`: stations in `stations.ts`, everything else
     in `LobbyScene.ts`.
@@ -326,7 +379,8 @@ Hover lifts a station's light, pool and neon group.
   - The route has `meta.stage`, so the app shell uses the icon rail, drops the top
     bar and floats the balance, sound and chat controls over the canvas.
   - The hall fills `100dvh`. The member plaque, roster and positions follow below,
-    reached by scrolling or the "The club tonight" link.
+    reached by scrolling. The hall carries no headline or greeting (its heading is
+    for screen readers only).
 - **Type:** Jost, in wide-tracked capitals with a neon `text-shadow`. Neon tokens
   are `--c-neon-*` in `style.css`.
 - **Live data:** the wheel follows the live round with the same `wheelAngle` maths
@@ -337,7 +391,9 @@ Hover lifts a station's light, pool and neon group.
   - Each station's neon name plate is the link itself (DOM, projected from an
     anchor). Hover or focus raises it and shows its live line.
   - Click flies the camera in (about 1 s), then routes.
-  - Drag, or the arrow keys (from a plate or the page), walk between stations.
+  - Drag, or the arrow keys, walk between stations. The keys work wherever the
+    focus is, except in controls that use them (fields, dialogs, menus).
+    Focus follows the camera, and Enter opens the room in view.
     Escape returns to the overview.
 - **Narrow or portrait:** one station at a time, with a swipeable neon card over
   the bottom of the stage. The picture is lifted with a view offset.

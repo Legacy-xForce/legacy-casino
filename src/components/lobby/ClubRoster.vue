@@ -41,12 +41,12 @@ defineProps<{ rows: RosterRow[] }>()
   font-family: var(--font-display);
   font-style: italic;
   font-size: 1rem;
-  color: var(--c-brass);
+  color: var(--c-accent);
   white-space: nowrap;
   text-align: right;
 }
 .roster-row__room:hover {
-  color: var(--c-brass-hi);
+  color: var(--c-accent-hi);
   text-decoration: underline;
   text-underline-offset: 4px;
   text-decoration-thickness: 1px;

@@ -45,6 +45,8 @@ import { BLACKJACK_RULES } from '@/shared/blackjack/rules'
 import type { SymbolId } from '@/shared/explosivo'
 import { buildHall, radialTexture, type Hall } from '@/three/kit/retroHall'
 import { STATION_ORDER, STATIONS, type StationId } from './stations'
+import { buildMonitors, REFERENCE_VIEW, type Monitors } from './monitors'
+import { MONITOR_IDS, type MonitorId, type ScreenData } from './monitorIds'
 
 export interface LobbySnapshot {
   wheel: {
@@ -56,6 +58,8 @@ export interface LobbySnapshot {
   /** Occupied seats, by seat index. */
   blackjack: boolean[]
   poker: boolean[]
+  /** What the monitors at the back show. */
+  screens: ScreenData
 }
 
 export interface LobbyScene extends GameScene<LobbySnapshot, never> {
@@ -63,6 +67,10 @@ export interface LobbyScene extends GameScene<LobbySnapshot, never> {
   select(id: StationId | null): void
   enter(id: StationId): Promise<void>
   arrive(id: StationId): void
+  /** Light a monitor. */
+  setScreenHover(id: MonitorId | null): void
+  /** Fly up to a monitor before the route changes. */
+  enterScreen(id: MonitorId): Promise<void>
   readonly selected: StationId | null
 }
 
@@ -164,6 +172,9 @@ export function createLobbyScene(context: StageContext): LobbyScene {
   let cards!: CardSet
   let poolMesh: InstancedMesh | null = null
   let neon: NeonSet | null = null
+  let monitors!: Monitors
+  let screenHover: MonitorId | null = null
+  const screenHeat: Record<MonitorId, number> = { markets: 0, club: 0 }
   const stations = new Map<StationId, Station>()
   /** Secondary props: left out of the mirror and shadow passes below the high tier. */
   const detail: Object3D[] = []
@@ -278,7 +289,7 @@ export function createLobbyScene(context: StageContext): LobbyScene {
 
     const bjRoot = new Group()
     blackjack = buildBlackjackTable(bag, { envMap: tableEnv, seats: BLACKJACK_RULES.seats, style: NEON_BJ })
-    bjLamp = buildPendantLamp(bag, { length: 0.9, shades: 2, drop: 3.4, envMap: env, tint: LAMP_TINT, metal: 'chrome' })
+    bjLamp = buildPendantLamp(bag, { length: 0.9, shades: 2, envMap: env, tint: LAMP_TINT, metal: 'chrome', rods: false })
     bjLamp.group.position.set(0, 1.95, 0.05)
     bjLamp.light.intensity = LAMP
     bjLamp.light.distance = 4.5
@@ -291,7 +302,7 @@ export function createLobbyScene(context: StageContext): LobbyScene {
 
     const pkRoot = new Group()
     poker = buildPokerTable(bag, { envMap: tableEnv, style: NEON_PK })
-    lamp = buildPendantLamp(bag, { length: 1.5, shades: 3, drop: 3.4, envMap: env, tint: LAMP_TINT, metal: 'chrome' })
+    lamp = buildPendantLamp(bag, { length: 1.5, shades: 3, envMap: env, tint: LAMP_TINT, metal: 'chrome', rods: false })
     lamp.group.position.set(0, 1.95, 0)
     lamp.light.intensity = LAMP
     lamp.light.distance = 4.5
@@ -309,6 +320,16 @@ export function createLobbyScene(context: StageContext): LobbyScene {
     // (contact shadows ground them).
     mainOnly(chips)
     mainOnly(cards)
+
+    // --- The monitors at the back, drawn with the lamps' cables.
+    scene.updateMatrixWorld(true)
+    const cables = ([[bjLamp, 0.9], [lamp, 1.5]] as const).flatMap(([pendant, length]) =>
+      [-0.35, 0.35].map((k) => [pendant.group.localToWorld(new Vector3(k * length, 0.19, 0)), pendant.group.localToWorld(new Vector3(k * length, 3.6, 0))] as const),
+    )
+    monitors = buildMonitors(bag, { envMap: env, reference: overviewPose(REFERENCE_VIEW.width / REFERENCE_VIEW.height), cables })
+    // The jointed hardware counts as detail; the lit screens always show in the floor.
+    detail.push(...monitors.group.children.filter((child) => (child as Mesh).material && ((child as Mesh).material as Material).name === 'monitor-hardware'))
+    scene.add(monitors.group)
 
     // --- Light: a shadowed key over the hall, a pool over each station.
     key = keyLight(s, { position: [1.2, 9.5, 6.5], target: [0, 0.6, -1.2], intensity: 95, angle: 0.62, penumbra: 0.9, near: 4, far: 22 })
@@ -462,11 +483,11 @@ export function createLobbyScene(context: StageContext): LobbyScene {
 
   const tmpDir = new Vector3()
 
-  function overviewPose(): CameraPose {
-    const aspect = viewport.width / Math.max(1, viewport.height)
+  function overviewPose(aspect = viewport.width / Math.max(1, viewport.height)) {
     const fov = 24
     const target = new Vector3(-0.15, 1.42, -1.4)
-    const distance = fitDistance(11.6, 4.3, fov, aspect, 0.02)
+    // The height keeps the high monitor in frame when the window is wide and short.
+    const distance = fitDistance(11.6, 6.6, fov, aspect, 0.02)
     const elevation = (12 * Math.PI) / 180
     tmpDir.set(0.04, Math.sin(elevation), Math.cos(elevation)).normalize()
     return { position: target.clone().addScaledVector(tmpDir, distance), target, fov }
@@ -491,6 +512,14 @@ export function createLobbyScene(context: StageContext): LobbyScene {
 
   function currentPose(): CameraPose {
     return selected ? stationPose(selected) : overviewPose()
+  }
+
+  /** Square on to a monitor, close enough that it nearly fills the picture. */
+  function screenPose(id: MonitorId): CameraPose {
+    const view = monitors.views[id]
+    const fov = 30
+    const distance = fitDistance(view.width, view.height, fov, viewport.width / Math.max(1, viewport.height), 0.12)
+    return { position: view.centre.clone().addScaledVector(view.normal, distance), target: view.centre.clone(), fov }
   }
 
   function frame(animate: boolean) {
@@ -560,6 +589,13 @@ export function createLobbyScene(context: StageContext): LobbyScene {
     bjLamp.diffuser.emissiveIntensity = 2.2 + 1.2 * bj
     bjLamp.light.intensity = LAMP * (1 + 0.2 * bj)
     blackjack.felt.emissiveIntensity = 0
+    for (const id of MONITOR_IDS) {
+      const target = id === screenHover ? 1 : 0
+      const next = screenHeat[id] + (target - screenHeat[id]) * k
+      if (Math.abs(next - target) > 0.002) moving = true
+      screenHeat[id] = Math.abs(next - target) < 0.002 ? target : next
+      monitors.setHeat(id, screenHeat[id])
+    }
     return moving
   }
 
@@ -582,9 +618,11 @@ export function createLobbyScene(context: StageContext): LobbyScene {
       for (const material of cabinet.panelMaterials) material.emissive.copy(color(palette.studioMagenta).lerp(color(palette.studioViolet), 0.2))
       cabinet.bulbs.chaseHz = context.reducedMotion ? 0 : 0.5
       loaded = true
-      if (snapshot) layTables(snapshot)
-      const anchors = STATION_ORDER.map((id) => ({ id, position: stations.get(id)!.plateWorld }))
-      context.setAnchors(anchors)
+      if (snapshot) {
+        layTables(snapshot)
+        monitors.show(snapshot.screens)
+      }
+      context.setAnchors([...STATION_ORDER.map((id) => ({ id, position: stations.get(id)!.plateWorld })), ...monitors.anchors])
       onProgress(1)
     },
 
@@ -592,6 +630,7 @@ export function createLobbyScene(context: StageContext): LobbyScene {
       snapshot = next
       if (!loaded) return
       layTables(next)
+      monitors.show(next.screens)
       wheel.setAngle(wheelNow())
       context.invalidate()
     },
@@ -624,8 +663,8 @@ export function createLobbyScene(context: StageContext): LobbyScene {
       const wasPortrait = portrait
       portrait = next.portrait || next.width / Math.max(1, next.height) < 0.9
       if (portrait && !selected) selected = 'crazy'
-      // Portrait: the greeting covers the top and the station card the bottom, so
-      // lift the picture into the band between them.
+      // Portrait: the floating controls sit at the top and the station card covers
+      // the bottom, so lift the picture into the band between them.
       if (portrait) camera.setViewOffset(next.width, next.height, 0, next.height * 0.07, next.width, next.height)
       else camera.clearViewOffset()
       if (!portrait && wasPortrait) selected = null
@@ -670,6 +709,20 @@ export function createLobbyScene(context: StageContext): LobbyScene {
       frame(true)
     },
 
+    setScreenHover(id) {
+      if (screenHover === id) return
+      screenHover = id
+      context.invalidate()
+    },
+
+    async enterScreen(id) {
+      if (!loaded || context.reducedMotion) return
+      screenHover = id
+      flying = true
+      await rig.moveTo(screenPose(id), { duration: 0.95, ease: 'power2.inOut' })
+      flying = false
+    },
+
     onPick() {
       // The view routes picks (GameStage @pick).
     },
@@ -694,6 +747,7 @@ export function createLobbyScene(context: StageContext): LobbyScene {
     detail.length = 0
     poolMesh = null
     neon = null
+    screenHover = null
     scene.clear()
     seatsKey = ''
     loaded = false

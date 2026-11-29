@@ -11,6 +11,8 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { FastForward, Minus, Plus } from '@lucide/vue'
 import Explosivo2D from '@/components/fallback/Explosivo2D.vue'
+import FreeSpinsAward from '@/components/slots/FreeSpinsAward.vue'
+import FreeSpinsCounter from '@/components/slots/FreeSpinsCounter.vue'
 import ExplosivoSymbol from '@/components/fallback/explosivo/ExplosivoSymbol.vue'
 import GameStage from '@/components/stage/GameStage.vue'
 import ActionButton from '@/components/stage/hud/ActionButton.vue'
@@ -98,6 +100,8 @@ watch(
 )
 
 const short = computed(() => game.cost > session.balance)
+/** From the award until the round settles. */
+const freeSpins = computed(() => game.shown.free || game.shown.freeSpinsLeft > 0)
 
 function spin() {
   if (game.presenting) return
@@ -147,9 +151,6 @@ function toggleAnte() {
     <template #status>
       <!-- The full ladder is lit on the cabinet; the HUD carries only the current step. -->
       <span class="ex-status">
-        <span v-if="game.shown.free || game.shown.freeSpinsLeft" class="ex-status__free">
-          Free <strong class="tabular">{{ game.shown.freeSpinsLeft }}</strong>
-        </span>
         <span class="ex-status__mult" :class="{ 'is-up': meterIndex > 0 }">
           <span class="sr-only">Multiplier </span><strong class="tabular">×{{ ladder[meterIndex] }}</strong>
         </span>
@@ -157,9 +158,14 @@ function toggleAnte() {
       </span>
     </template>
 
+    <template #overlay>
+      <FreeSpinsCounter v-if="freeSpins" :left="game.shown.freeSpinsLeft" :spin="game.shown.spinIndex" />
+    </template>
+
     <template #banner>
+      <FreeSpinsAward v-if="game.shown.award" v-bind="game.shown.award" />
       <ResultBanner
-        v-if="bannerTier && result"
+        v-else-if="bannerTier && result"
         :tier="bannerTier"
         :amount="result.win"
         :detail="`${result.multiplier}× stake${result.freeSpins ? ` · ${result.freeSpins} free spins` : ''}${result.capped ? ' · maximum win' : ''}`"
@@ -269,10 +275,10 @@ function toggleAnte() {
 <style scoped>
 /* ── Retrowave dress, scoped to this page: the shared tokens re-pointed at the neon. ── */
 .ex-neon {
-  --c-brass: var(--c-neon-pink);
-  --c-brass-hi: #ff86c4;
-  --c-brass-lo: #8a1552;
-  --c-on-brass: #1a0010;
+  --c-accent: var(--c-neon-pink);
+  --c-accent-hi: #ff86c4;
+  --c-accent-lo: #8a1552;
+  --c-on-accent: #1a0010;
   --c-gold: var(--c-neon-amber);
   --c-focus: var(--c-neon-cyan);
   --c-overlay: rgb(8 2 20 / 0.7);
@@ -281,10 +287,9 @@ function toggleAnte() {
   --c-line-strong: rgb(25 211 255 / 0.6);
   --c-muted: #b7a8d6;
   --c-scrim: 5, 1, 13;
-  --color-brass: var(--c-neon-pink);
-  --color-brass-hi: #ff86c4;
-  --color-on-brass: #1a0010;
-  --font-display: var(--font-sans);
+  --color-accent: var(--c-neon-pink);
+  --color-accent-hi: #ff86c4;
+  --color-on-accent: #1a0010;
   background: #030008;
 }
 .ex-neon :deep(.hud-plate) {
@@ -423,9 +428,6 @@ function toggleAnte() {
   gap: 0.9rem;
   white-space: nowrap;
 }
-.ex-status__free strong {
-  color: var(--c-neon-amber);
-}
 .ex-status__mult strong {
   color: var(--c-neon-ink);
 }
@@ -503,11 +505,11 @@ function toggleAnte() {
     background-color 160ms;
 }
 .ex-ante[aria-pressed='true'] .ex-ante__switch {
-  background: var(--c-brass-lo);
+  background: var(--c-accent-lo);
 }
 .ex-ante[aria-pressed='true'] .ex-ante__switch span {
   transform: translateX(16px);
-  background: var(--c-brass-hi);
+  background: var(--c-accent-hi);
 }
 .ex-short {
   width: 100%;

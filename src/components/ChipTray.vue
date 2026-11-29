@@ -198,7 +198,7 @@ const format = (value: number) => value.toLocaleString('en-US')
   padding-inline: 0.5rem;
   font-weight: 600;
   font-size: 0.9375rem;
-  color: var(--c-brass);
+  color: var(--c-accent);
 }
 .tool:hover:not(:disabled) {
   color: var(--c-ink);

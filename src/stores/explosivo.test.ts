@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { createSeededRng, engineFor } from '@/shared/explosivo'
+import { createSeededRng, engineFor, spin as decideRound } from '@/shared/explosivo'
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
 vi.stubGlobal('document', { documentElement: { dataset: {} } })
@@ -76,6 +76,27 @@ describe('explosivo store', () => {
     expect(game.presenting).toBe(false)
     expect(session.visibleBalance).toBe(session.balance)
     expect(game.shown.roundWin).toBe(round.win)
+  })
+
+  it('holds a free spins award only while that event is on screen', async () => {
+    const game = useExplosivoStore()
+    // A seed whose round reaches the feature.
+    let seed = 0
+    while (!decideRound(createSeededRng(`award-${seed}`), { bet: 100 }).freeSpins) seed += 1
+    game.setRng(createSeededRng(`award-${seed}`))
+    const during: [string, number | null][] = []
+    const detach = game.channel.attach(async (event) => {
+      // Look once the event is under way: the store catches up within the same tick.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      during.push([event.type, game.shown.award?.awarded ?? null])
+    })
+    const round = (await game.spin())!
+    detach()
+    const awards = during.filter(([type]) => type === 'FREE_SPINS')
+    expect(awards.length).toBeGreaterThan(0)
+    expect(awards.reduce((sum, [, awarded]) => sum + awarded!, 0)).toBe(round.freeSpins)
+    expect(during.filter(([type]) => type !== 'FREE_SPINS').every(([, awarded]) => awarded === null)).toBe(true)
+    expect(game.shown.award).toBeNull()
   })
 
   it('refuses a spin it cannot pay for and never goes negative', async () => {

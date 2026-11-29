@@ -533,10 +533,10 @@ export interface PendantLamp {
 
 export function buildPendantLamp(
   bag: DisposeBag,
-  options: { length?: number; shades?: number; drop?: number; envMap?: Texture | null; tint?: number; metal?: 'brass' | 'chrome' } = {},
+  options: { length?: number; shades?: number; drop?: number; envMap?: Texture | null; tint?: number; metal?: 'brass' | 'chrome'; rods?: boolean } = {},
 ): PendantLamp {
   const track: Track = (x) => bag.track(x)
-  const { length = 1.4, shades = 3, drop = 1.6, envMap, tint = palette.keyWarm, metal = 'brass' } = options
+  const { length = 1.4, shades = 3, drop = 1.6, envMap, tint = palette.keyWarm, metal = 'brass', rods = true } = options
   const group = new Group()
   group.name = 'pendant-lamp'
   const profile = [
@@ -564,7 +564,7 @@ export function buildPendantLamp(
   bar.rotateZ(Math.PI / 2)
   bar.translate(0, 0.19, 0)
   parts.push(bar)
-  for (const x of [-length * 0.35, length * 0.35]) {
+  for (const x of rods ? [-length * 0.35, length * 0.35] : []) {
     const rod = new CylinderGeometry(0.005, 0.005, drop, 6)
     rod.translate(x, 0.19 + drop / 2, 0)
     parts.push(rod)

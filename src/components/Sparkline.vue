@@ -3,7 +3,7 @@ import { computed, useId } from 'vue'
 
 /** Price line. `color` accepts any CSS colour including var(--c-*). */
 const props = withDefaults(defineProps<{ values: number[]; color?: string; fill?: boolean; dot?: boolean }>(), {
-  color: 'var(--c-brass)',
+  color: 'var(--c-accent)',
   fill: true,
   dot: false,
 })

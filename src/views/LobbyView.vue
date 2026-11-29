@@ -2,20 +2,21 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ClubRoster from '@/components/lobby/ClubRoster.vue'
+import LobbyMonitors from '@/components/lobby/LobbyMonitors.vue'
 import MemberLedger from '@/components/lobby/MemberLedger.vue'
 import PositionsLedger from '@/components/lobby/PositionsLedger.vue'
 import RoomCrazy from '@/components/lobby/RoomCrazy.vue'
 import RoomExplosivo from '@/components/lobby/RoomExplosivo.vue'
 import RoomTable from '@/components/lobby/RoomTable.vue'
 import StationNav from '@/components/lobby/StationNav.vue'
-import { greeting, useClub } from '@/components/lobby/useClub'
+import { useClub } from '@/components/lobby/useClub'
+import { useLobbyScreens } from '@/components/lobby/useLobbyScreens'
 import { rememberEntered, STATION_IDS, takeEntered, useStations, type StationId } from '@/components/lobby/useStations'
 import GameStage from '@/components/stage/GameStage.vue'
-import { usePresenceStore } from '@/stores/presence'
-import { useSessionStore } from '@/stores/session'
 import { prefersReducedMotion, supportsWebGL2 } from '@/three/core/support'
 import type { GameScene } from '@/three/core/types'
 import type { LobbyScene } from '@/three/games/lobby'
+import type { MonitorId } from '@/three/games/lobby/monitorIds'
 
 /**
  * The lobby: the Legacy club after dark, retrowave. With WebGL2, a full-screen 3D
@@ -24,17 +25,16 @@ import type { LobbyScene } from '@/three/games/lobby'
  * hall fails to load), the 2D rooms. The member's plaque, who is in tonight and
  * open positions sit below in both.
  *
+ * The hall carries no headline: its heading is for screen readers only.
+ *
  * Query: ?t=<seconds> freezes the hall clock (screenshots).
  */
-const session = useSessionStore()
-const presence = usePresenceStore()
 const route = useRoute()
 const router = useRouter()
-const { occupancy, roster, houseLine } = useClub()
+const { occupancy, roster } = useClub()
 const { stations, snapshot } = useStations()
-
-const hello = greeting()
-const inTonight = computed(() => presence.onlineUsers.filter((user) => user.id !== session.user.id).length)
+const screens = useLobbyScreens()
+const hallSnapshot = computed(() => ({ ...snapshot.value, screens: screens.value }))
 
 // ---- 3D or 2D
 const failed = ref(false)
@@ -52,7 +52,7 @@ const stageRef = ref<InstanceType<typeof GameStage> | null>(null)
 const scene = shallowRef<LobbyScene | null>(null)
 const hot = ref<StationId | null>(null)
 const active = ref<StationId | null>(null)
-const entering = ref<StationId | null>(null)
+const entering = ref<StationId | MonitorId | null>(null)
 const list = computed(() => STATION_IDS.map((id) => stations.value[id]))
 
 function onReady(next: GameScene) {
@@ -95,16 +95,31 @@ async function enter(id: StationId) {
   await router.push(stations.value[id].to)
 }
 
+/** A monitor: fly up to it, then open its page. */
+async function openScreen(id: MonitorId) {
+  if (entering.value) return
+  entering.value = id
+  const lobby = scene.value
+  if (lobby && !prefersReducedMotion()) {
+    await Promise.race([lobby.enterScreen(id), new Promise((resolve) => setTimeout(resolve, 1400))])
+  }
+  if (!alive) return
+  await router.push(id === 'markets' ? '/markets' : '/leaderboard')
+}
+
 function onPick(id: string) {
   if ((STATION_IDS as readonly string[]).includes(id)) void enter(id as StationId)
 }
 
 // ---- Pointer over the canvas: hover via the stage's hit test; horizontal drag = next/previous.
 let raf = 0
+let focusFrame = 0
 let drag: { x: number; y: number; id: number } | null = null
 function onPointerMove(event: PointerEvent) {
   if (event.pointerType !== 'mouse' || entering.value) return
   cancelAnimationFrame(raf)
+  // The monitors are not part of whatever station is near them.
+  if ((event.target as Element).closest('.monitor')) return setHot(null)
   const { clientX, clientY } = event
   raf = requestAnimationFrame(() => {
     const id = (stageRef.value?.stage?.hitTest(clientX, clientY) ?? null) as StationId | null
@@ -130,16 +145,36 @@ function onPointerUp(event: PointerEvent) {
   select(STATION_IDS[(from + (dx < 0 ? 1 : -1) + n) % n]!)
 }
 
+/** Controls that need the arrow keys for themselves. */
+const OWNS_ARROWS = 'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="slider"], [role="tablist"]'
+
 function onKey(event: KeyboardEvent) {
-  const target = event.target as HTMLElement | null
-  // Arrow keys walk the hall when nothing else wants them.
-  if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !narrow.value && hall3d.value && (!target || target === document.body || target.id === 'main')) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (narrow.value || entering.value) return
+  const target = event.target instanceof Element ? event.target : null
+  // Arrow keys walk the hall wherever the focus is (a click leaves it on the canvas),
+  // unless the focused control uses them itself.
+  if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && hall3d.value) {
+    if (target?.closest(OWNS_ARROWS)) return
+    event.preventDefault()
+    const step = event.key === 'ArrowRight' ? 1 : -1
     const n = STATION_IDS.length
-    const from = active.value ? STATION_IDS.indexOf(active.value) : event.key === 'ArrowRight' ? -1 : n
-    select(STATION_IDS[(from + (event.key === 'ArrowRight' ? 1 : -1) + n) % n]!)
+    // Step from the focused name plate if there is one, else from where the camera is.
+    const plate = target?.closest('[data-plate]')?.getAttribute('data-plate') as StationId | undefined
+    const here = plate ?? active.value
+    const from = here ? STATION_IDS.indexOf(here) : step > 0 ? -1 : n
+    walkTo(STATION_IDS[(from + step + n) % n]!)
     return
   }
-  if (event.key !== 'Escape' || narrow.value || !active.value) return
+  // Enter opens the room in view. A focused link or button keeps its own Enter.
+  if (event.key === 'Enter') {
+    if (!active.value || event.repeat || !hall3d.value) return
+    if (target && !target.matches('body, canvas, #main')) return
+    event.preventDefault()
+    void enter(active.value)
+    return
+  }
+  if (event.key !== 'Escape' || !active.value) return
   if (target?.closest('input, textarea, [role="dialog"]')) return
   select(null)
 }
@@ -155,6 +190,7 @@ onBeforeUnmount(() => {
   narrowQuery?.removeEventListener('change', onNarrow)
   window.removeEventListener('keydown', onKey)
   cancelAnimationFrame(raf)
+  cancelAnimationFrame(focusFrame)
 })
 
 const plateFor = (id: string) => stations.value[id as StationId]
@@ -166,21 +202,28 @@ function onPlateClick(event: MouseEvent, id: StationId) {
   void enter(id)
 }
 
-/** Left/Right walk the plates (and the camera with them), Escape steps back. */
-function onPlateKey(event: KeyboardEvent, id: StationId) {
-  const n = STATION_IDS.length
-  const index = STATION_IDS.indexOf(id)
-  let next = -1
-  if (event.key === 'ArrowRight') next = (index + 1) % n
-  else if (event.key === 'ArrowLeft') next = (index - 1 + n) % n
-  else if (event.key === 'Home') next = 0
-  else if (event.key === 'End') next = n - 1
-  if (next < 0) return
+/** Home and End jump to the first and last station; the arrows are handled by `onKey`. */
+function onPlateKey(event: KeyboardEvent) {
+  if (event.key !== 'Home' && event.key !== 'End') return
   event.preventDefault()
-  const target = STATION_IDS[next]!
-  select(target)
-  const plates = [...document.querySelectorAll<HTMLElement>('[data-plate]')]
-  plates.find((el) => el.getAttribute('href') === hrefOf(target))?.focus()
+  walkTo(STATION_IDS[event.key === 'Home' ? 0 : STATION_IDS.length - 1]!)
+}
+
+/** Move the camera to a station and take keyboard focus there, so Enter opens it. */
+function walkTo(id: StationId) {
+  select(id)
+  cancelAnimationFrame(focusFrame)
+  const before = document.activeElement
+  const until = performance.now() + 2000
+  // The name plate cannot take focus until the camera has brought it into view.
+  const follow = () => {
+    const plate = document.querySelector<HTMLElement>(`[data-plate="${id}"]`)
+    plate?.focus({ preventScroll: true })
+    const held = document.activeElement
+    const free = held === before || held === document.body || !!held?.matches('[data-plate]')
+    if (held !== plate && free && active.value === id && performance.now() < until) focusFrame = requestAnimationFrame(follow)
+  }
+  follow()
 }
 </script>
 
@@ -188,6 +231,7 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
   <div class="lobby" :class="{ 'lobby--hall': hall3d }">
     <!-- The hall (3D), full screen. The station name plates over it are the links. -->
     <section v-if="hall3d" class="hall" aria-labelledby="hall-title">
+      <h1 id="hall-title" class="sr-only">Lobby</h1>
       <div
         class="hall__stage"
         :class="{ 'is-entering': entering }"
@@ -199,13 +243,23 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
         <GameStage
           ref="stageRef"
           :factory="factory"
-          :snapshot="snapshot"
+          :snapshot="hallSnapshot"
           :frozen-time="frozenTime"
           label="Opening the club"
           @ready="onReady"
           @pick="onPick"
           @error="failed = true"
         >
+          <template #overlay="{ anchors }">
+            <LobbyMonitors
+              v-if="!narrow"
+              :anchors="anchors"
+              :data="screens"
+              :away="!!active || !!entering"
+              @open="openScreen"
+              @hover="scene?.setScreenHover($event)"
+            />
+          </template>
           <template #anchor="{ anchor }">
             <a
               v-if="!narrow && plateFor(anchor.id)"
@@ -213,9 +267,9 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
               class="plate pointer-events-auto"
               :class="[`plate--${anchor.id}`, { 'is-hot': hot === anchor.id || active === anchor.id }]"
               :aria-label="plateFor(anchor.id)!.label"
-              data-plate
+              :data-plate="anchor.id"
               @click="onPlateClick($event, anchor.id as StationId)"
-              @keydown="onPlateKey($event, anchor.id as StationId)"
+              @keydown="onPlateKey"
               @focus="setHot(anchor.id as StationId)"
               @blur="setHot(null)"
               @pointerenter="setHot(anchor.id as StationId)"
@@ -231,46 +285,25 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
           </template>
         </GameStage>
 
-        <div class="hall__hello" :class="{ 'is-away': active && !narrow }">
-          <p class="hall__eyebrow">Legacy <span aria-hidden="true">·</span> after dark</p>
-          <h1 id="hall-title" class="hall__title">{{ hello }}, <em>{{ session.user.displayName }}</em></h1>
-          <p class="hall__line">
-            <span class="tabular">{{ inTonight }}</span> {{ inTonight === 1 ? 'friend is' : 'friends are' }} in tonight<template v-if="houseLine">. {{ houseLine }}.</template><template v-else>.</template>
-          </p>
-        </div>
-
         <p v-if="!narrow" class="hall__hint" aria-hidden="true">
-          <template v-if="active">Esc for the whole room · ← → to walk</template>
+          <template v-if="active">Enter to play · Esc for the whole room · ← → to walk</template>
           <template v-else>Pick a room · drag or ← → to walk</template>
         </p>
-        <a v-if="!narrow" href="#club" class="hall__more">The club tonight</a>
 
         <StationNav v-if="narrow" class="hall__nav" :stations="list" :hot="hot" :active="active" carousel @hover="setHot" @select="select" @enter="enter" />
       </div>
     </section>
 
-    <div id="club" class="lobby__page">
+    <div class="lobby__page">
       <!-- The 2D lobby (no WebGL2, or the hall failed to load) -->
       <template v-if="!hall3d">
-        <header class="door">
-          <div class="door__hello">
-            <h1 class="h-display door__title">
-              {{ hello }},<br />
-              <em>{{ session.user.displayName }}.</em>
-            </h1>
-            <p class="door__line">
-              <span class="tabular text-ink">{{ inTonight }}</span> {{ inTonight === 1 ? 'friend is' : 'friends are' }} in tonight<template v-if="houseLine">. {{ houseLine }}.</template>
-              <template v-else>.</template>
-            </p>
-          </div>
-          <MemberLedger class="door__plaque" />
-        </header>
+        <h1 class="sr-only">Lobby</h1>
 
         <section class="rooms" aria-label="Rooms">
           <RoomCrazy class="rooms__crazy" :players="occupancy.crazy" />
           <RoomExplosivo class="rooms__slots" :players="occupancy.slots" />
           <div class="rooms__cards">
-            <p class="label-deco rooms__cardlabel">The card room</p>
+            <p class="label-neon rooms__cardlabel">The card room</p>
             <RoomTable game="blackjack" :players="occupancy.blackjack" class="rooms__table" />
             <RoomTable game="poker" :players="occupancy.poker" class="rooms__table" />
           </div>
@@ -278,8 +311,8 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
       </template>
 
       <!-- Below the rooms -->
-      <div class="after" :class="{ 'after--hall': hall3d }">
-        <MemberLedger v-if="hall3d" class="after__plaque" />
+      <div class="after">
+        <MemberLedger class="after__plaque" />
         <ClubRoster :rows="roster" class="after__roster" />
         <PositionsLedger class="after__positions" />
       </div>
@@ -321,60 +354,6 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
   opacity: 1;
 }
 
-.hall__hello {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  padding: calc(env(safe-area-inset-top) + 4rem) 1.25rem 3rem;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgb(3 0 8 / 0.82), rgb(3 0 8 / 0.4) 65%, transparent);
-  color: var(--c-neon-ink);
-}
-.hall__hello {
-  transition: opacity 0.4s ease;
-}
-.hall__hello.is-away {
-  opacity: 0;
-}
-.hall__eyebrow {
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  color: var(--c-neon-cyan);
-  text-shadow: 0 0 12px color-mix(in oklab, var(--c-neon-cyan) 70%, transparent);
-}
-.hall__title {
-  margin-top: 0.4rem;
-  font-family: var(--font-sans);
-  font-size: clamp(1.9rem, 7.5cqw, 4.25rem);
-  font-weight: 300;
-  line-height: 1;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
-  text-shadow: 0 2px 24px rgb(0 0 0 / 0.7);
-}
-.hall__title em {
-  display: inline-block;
-  padding-right: 0.08em;
-  font-style: italic;
-  font-weight: 700;
-  /* Chrome-sunset lettering. */
-  background: linear-gradient(180deg, #fff9d6 0%, var(--c-neon-amber) 42%, var(--c-neon-pink) 78%, #b0127a 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 14px color-mix(in oklab, var(--c-neon-pink) 55%, transparent));
-}
-.hall__line {
-  margin-top: 0.7rem;
-  max-width: 34rem;
-  font-size: 0.9375rem;
-  color: color-mix(in oklab, var(--c-neon-ink) 78%, transparent);
-  text-shadow: 0 1px 12px rgb(0 0 0 / 0.9);
-}
 .hall__hint {
   position: absolute;
   right: 1.5rem;
@@ -385,30 +364,6 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: color-mix(in oklab, var(--c-neon-ink) 60%, transparent);
-}
-.hall__more {
-  position: absolute;
-  left: 50%;
-  bottom: 1.1rem;
-  transform: translateX(-50%);
-  padding: 0.45rem 1rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  text-decoration: none;
-  color: var(--c-neon-ink);
-  border: 1px solid color-mix(in oklab, var(--c-neon-cyan) 55%, transparent);
-  background: rgb(3 0 8 / 0.55);
-  box-shadow: 0 0 16px color-mix(in oklab, var(--c-neon-cyan) 25%, transparent);
-}
-.hall__more::after {
-  content: ' ↓';
-}
-.hall__more:focus-visible {
-  outline: 2px solid var(--c-neon-cyan);
-  outline-offset: 3px;
 }
 .hall__nav {
   position: absolute;
@@ -500,6 +455,12 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
   outline: 2px solid var(--c-neon-ink);
   outline-offset: 3px;
 }
+/* The slot plate keeps its top edge and opens downward, clear of the monitor above. */
+.plate--slots:hover,
+.plate--slots.is-hot,
+.plate--slots:focus-visible {
+  transform: translateY(calc(50% - 15px));
+}
 .plate:hover .plate__name,
 .plate.is-hot .plate__name,
 .plate:focus-visible .plate__name {
@@ -522,31 +483,9 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
   display: flex;
   flex-direction: column;
   gap: 2.5rem;
-  scroll-margin-top: 1rem;
 }
 .lobby:not(.lobby--hall) .lobby__page {
   padding-top: 4.5rem;
-}
-
-/* ── door (2D) ── */
-.door {
-  display: grid;
-  gap: 1.75rem;
-  align-items: end;
-}
-.door__title {
-  font-size: clamp(2.75rem, 9cqw, 4.5rem);
-  font-weight: 500;
-}
-.door__title em {
-  font-style: italic;
-  color: var(--c-brass);
-}
-.door__line {
-  margin-top: 1rem;
-  max-width: 34rem;
-  font-size: 1.0625rem;
-  color: var(--c-muted);
 }
 
 /* ── rooms (2D) ── */
@@ -581,19 +520,6 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
   }
 }
 @container (min-width: 720px) {
-  .hall__hello {
-    left: 2.75rem;
-    right: auto;
-    top: auto;
-    bottom: 3.25rem;
-    max-width: 44rem;
-    padding: 0;
-    background: none;
-  }
-  .door {
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
-    gap: 2.5rem;
-  }
   .rooms {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: 1.25rem;
@@ -616,10 +542,6 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
 }
 @container (min-width: 860px) {
   .after {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    gap: 3rem;
-  }
-  .after--hall {
     grid-template-columns: minmax(300px, 4fr) minmax(0, 4fr) minmax(0, 5fr);
     gap: 2.5rem;
   }
@@ -628,7 +550,6 @@ function onPlateKey(event: KeyboardEvent, id: StationId) {
   .plate,
   .plate__line,
   .plate__who,
-  .hall__hello,
   .hall__stage::after {
     transition: none;
   }

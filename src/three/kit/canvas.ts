@@ -49,8 +49,9 @@ export function paintRng(seed: number): () => number {
 export const css = (hex: number, alpha = 1) =>
   alpha >= 1 ? `#${hex.toString(16).padStart(6, '0')}` : `rgba(${(hex >> 16) & 255},${(hex >> 8) & 255},${hex & 255},${alpha})`
 
-export const DISPLAY_FONT = '"Bodoni Moda Variable", "Bodoni Moda", Didot, "Times New Roman", serif'
 export const SANS_FONT = '"Jost Variable", Jost, "Helvetica Neue", Arial, sans-serif'
+/** Headline lettering: the same family as the interface. */
+export const DISPLAY_FONT = SANS_FONT
 
 /** Fine speckle so painted felt is not a flat colour (the felt normal map does the fibres). */
 export function speckle(g: Ctx, width: number, height: number, strength: number, seed = 7): void {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Check } from '@lucide/vue'
-import DecoFan from '@/components/DecoFan.vue'
+import SunMark from '@/components/SunMark.vue'
 import CasinoChip from '@/components/stage/hud/CasinoChip.vue'
 import { useSessionStore } from '@/stores/session'
 
@@ -25,7 +25,7 @@ const dropAmount = computed(() => 1000 + Math.min(session.loginStreak, 5) * 100)
 
 <template>
   <section class="plaque" aria-label="Your account">
-    <DecoFan class="plaque__crest" :rays="13" :stroke-width="2.4" />
+    <SunMark class="plaque__crest" />
 
     <p class="label">Balance</p>
     <p class="plaque__balance tabular">
@@ -56,7 +56,7 @@ const dropAmount = computed(() => 1000 + Math.min(session.loginStreak, 5) * 100)
         <span class="tabular opacity-80">+{{ format(dropAmount) }}</span>
       </button>
       <p v-else class="flex items-center gap-2 text-sm text-muted">
-        <Check :size="16" class="text-brass" aria-hidden="true" />
+        <Check :size="16" class="text-accent" aria-hidden="true" />
         Daily drop collected. The next one opens tomorrow.
       </p>
     </div>
@@ -67,24 +67,23 @@ const dropAmount = computed(() => 1000 + Math.min(session.loginStreak, 5) * 100)
 .plaque {
   position: relative;
   padding: 1.5rem 1.5rem 1.25rem;
-  border-radius: 10px;
+  border-radius: 14px;
   background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.045), transparent 38%),
+    var(--g-neon) top / 100% 1px no-repeat,
+    linear-gradient(180deg, color-mix(in oklab, var(--c-accent) 12%, transparent), transparent 45%),
     var(--c-surface);
   border: 1px solid var(--c-line);
-  border-top: 1px solid var(--c-line-strong);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.04),
-    0 24px 50px -30px rgb(0 0 0 / 0.9);
+    0 24px 50px -30px rgb(0 0 0 / 0.9),
+    0 0 34px -20px var(--c-accent);
 }
 .plaque__crest {
   position: absolute;
-  top: -27px;
+  top: -26px;
   left: 50%;
-  width: 52px;
-  padding: 0 6px;
+  width: 58px;
   translate: -50% 0;
-  color: var(--c-brass);
+  filter: drop-shadow(0 0 8px color-mix(in oklab, var(--c-accent) 70%, transparent));
 }
 .plaque__balance {
   display: flex;
@@ -92,9 +91,8 @@ const dropAmount = computed(() => 1000 + Math.min(session.loginStreak, 5) * 100)
   gap: 0.75rem;
   margin-top: 0.25rem;
   font-family: var(--font-display);
-  font-optical-sizing: auto;
   font-size: clamp(2.5rem, 5vw, 3.25rem);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.02em;
   color: var(--c-ink);
@@ -135,8 +133,8 @@ const dropAmount = computed(() => 1000 + Math.min(session.loginStreak, 5) * 100)
   border: 1px solid var(--c-line-strong);
 }
 .pip--on {
-  border-color: var(--c-brass);
-  background: var(--c-brass);
+  border-color: var(--c-accent);
+  background: var(--c-accent);
 }
 .plaque__drop {
   margin-top: 1.125rem;

@@ -81,7 +81,7 @@ All randomness, game state, turn order, bet acceptance, timers, hand evaluation 
 
 ### 4.1 Theme tokens (single source)
 
-Keep a checked-in token source (`src/shared/tokens.json`) that generates the CSS custom properties, the Tailwind theme and any JS constants. **Do not hard-code hex values in components** — the sibling audit showed hard-coded colours break alternate themes. Ship the same dark default plus an OLED and a Catppuccin variant, selectable by `data-theme`, and make every surface use tokens (`bg-surface`, `border-outline`, `text-on-surface`).
+Keep a checked-in token source (`src/shared/tokens.json`) that generates the CSS custom properties, the Tailwind theme and any JS constants. **Do not hard-code hex values in components** — the sibling audit showed hard-coded colours break alternate themes. Ship the retrowave default (Synthwave) plus a true-black (Midnight) and a pastel (Vaporwave) variant, selectable by `data-theme`, and make every surface use tokens (`bg-surface`, `border-outline`, `text-on-surface`).
 
 - Background `#0B0E14` (Obsidian), elevated surfaces `#131822`, borders `rgba(255,255,255,0.08)`.
 - Primary accent `#10B981` (wins / CTAs), secondary `#F59E0B` (VIP / leaderboard / daily bonus), danger `#EF4444`.
@@ -111,15 +111,15 @@ Keep a checked-in token source (`src/shared/tokens.json`) that generates the CSS
 - Every mutating request carries an idempotency key (`roundId + userId + action`, or `claimDate + type` for faucets); `LedgerTransaction.idempotencyKey` is unique, so retries are no-ops.
 - Lock user rows in **sorted id order** with `SELECT … FOR UPDATE` before any multi-user settlement (marker payouts, market settlement) to avoid deadlocks.
 - `User.balance` has `CHECK (balance >= 0)` in a migration. A reconciliation job can rebuild balances from the ledger and assert equality.
-- `LedgerType`: `DAILY_CLAIM`, `BAILOUT_CLAIM`, `BET_PLACED`, `GAME_PAYOUT`, `BET_REFUND`, `MARKET_BUY`, `MARKET_SELL`, `MARKET_SETTLEMENT`, `MARKET_CANCEL_REFUND`, `MARKET_FEE` (unused in v1), `HOUSE_SUBSIDY`. `referenceType` + `referenceId` identify the source and are indexed.
+- `LedgerType`: `DAILY_CLAIM`, `BAILOUT_CLAIM`, `BET_PLACED`, `GAME_PAYOUT`, `BET_REFUND`, `MARKET_BUY`, `MARKET_SELL`, `MARKET_SETTLEMENT`, `MARKET_CANCEL_REFUND` (signed: a refund, or a clawback of profit when negative), `MARKET_FEE` (unused in v1), `HOUSE_SUBSIDY`. `referenceType` + `referenceId` identify the source and are indexed.
 
 ### 5.2 Faucet & ranking
 
 - **Daily claim:** 1,000 chips once per *Europe/Rome* calendar day. Uniqueness is enforced by `DailyClaim(userId, claimDate, type)` — never by a mutable timestamp check alone.
 - **Consecutive-day streak:** +100 per day up to +500, stored as `User.loginStreak`; a missed Rome day resets it.
 - **Bailout:** 100 chips once per Rome day when liquid balance is exactly 0, with its own `DailyClaim` row.
-- **Leaderboard:** ranked by **Total Net Worth** = `liquid_balance + Σ(shares × current_option_price)`, with prices marked to market at 6-decimal precision. Also show biggest single multiplier hit and win rate. Define this formula once in `lib/net-worth.ts` and use it for bailout checks too.
-- **Chip supply policy:** the stipend is the only source of new chips; the house edge and the bounded LMSR subsidy are the sinks. A dashboard metric tracks daily chips in vs. out so the group economy can be rebalanced deliberately.
+- **Leaderboard:** ranked by **Total Net Worth** = `liquid_balance + Σ per market(chips received by selling every share held now)` (§7.5). Never mark shares at the latest price: a user's own purchase would raise their net worth. Also show biggest single multiplier hit and win rate. Define this formula once in `lib/net-worth.ts` and use it for bailout checks too.
+- **Chip supply policy:** new chips come from the stipend and from the market maker's subsidy (bounded by `b·ln n` per market, §7.5); the house edge of the casino games is the sink. A dashboard metric tracks daily chips in vs. out, with the market subsidy shown separately, so the group economy can be rebalanced deliberately.
 
 ---
 
@@ -177,14 +177,42 @@ Replaces the earlier 5×3 / 20-payline "Legacy Reels" spec. Full rules: [PLAN-EX
 
 ### 7.5 Friend-group prediction markets (LMSR)
 
-- **Creation:** any member creates a binary (`YES`/`NO`) or multi-choice (up to 6) market with a question, lock timestamp and a designated Resolver. `b = 100` (configurable per market, max 500).
-- **AMM:** LMSR cost function $C(q) = b \cdot \ln\left(\sum_i e^{q_i / b}\right)$, where $q_i$ is outstanding shares of outcome $i$ and price $p_i = e^{q_i/b} / \sum_j e^{q_j/b}$. Buying $n$ shares of $i$ costs $C(q + n e_i) - C(q)$; selling refunds $C(q) - C(q - n e_i)$.
-- **Precision contract:** compute cost deltas with a log-sum-exp helper (never a naive `ln(sum)` that overflows); store shares as `Decimal(14,6)`, prices as `Decimal(8,6)`, costs as `Decimal(16,6)`. Round **only once**, at the ledger entry, with half-up rounding. The 0.01–0.99 bound is a **display clamp**; trading always uses full precision, because clamping the LMSR price breaks its invariants.
-- **Liquidity funding:** with $q = 0$, the maker's worst-case loss is $b \ln n$ (≈69 chips at $b=100$, binary), so the deficit is covered by a `HOUSE_SUBSIDY` ledger entry from a system account — the same kind of cost as a house edge. No trading fees in v1.
-- **Positions:** `avgPrice` is the cost basis; net worth marks shares at the current marginal price. Unique per `(userId, optionId)`.
-- **Resolution & disputes:** Resolver picks the winner after lock, opening a 15-minute `PENDING_SETTLEMENT` window. Three or more distinct non-resolver members flagging a dispute move the market to `DISPUTED`; resolution is then by majority vote of non-resolver members (one vote each), with a 24h extension on a tie and admin fallback after 48h. If the Resolver has not acted 48h after lock, the creator, then an admin, may resolve. Cancelled markets refund each position at **cost basis** via `MARKET_CANCEL_REFUND`.
-- **UI:** 24h probability sparkline backed by persisted `MarketPricePoint` rows, live position pill, quick-trade bottom drawer, and a persisted comment thread.
-- **Verification:** invariant tests for buy→sell round trips, price bounds and monotonicity, no free-chip arbitrage across many random trade sequences, log-sum-exp stability at large $q$, and exact settlement sums.
+Designed for **about 10 active traders**. With so few people there is rarely a counterparty, so an automated market maker always quotes a price. Pool (pari-mutuel) betting was rejected because the payout keeps moving after the bet and rewards waiting; an order book was rejected because it would sit empty. Shared code: `src/shared/markets/` (pure functions, used by the mockup today and the server later).
+
+**Pricing**
+
+- **AMM:** LMSR cost function $C(q) = b \cdot \ln\left(\sum_i e^{q_i / b}\right)$, where $q_i$ is outstanding shares of outcome $i$ and price $p_i = e^{q_i/b} / \sum_j e^{q_j/b}$. Buying $n$ shares of $i$ costs $C(q + n e_i) - C(q)$; selling refunds $C(q) - C(q - n e_i)$. A winning share pays **1 chip**.
+- **Bet in chips:** spending $c$ chips on outcome $i$ buys $n = b \ln\frac{e^{c/b} - 1 + p_i}{p_i}$ shares. The UI shows chips, the payout if right and the price move, not abstract shares.
+- **Liquidity `b = 700`**, the same for every market in v1. On a yes/no market from 50%, a 50-chip bet moves the price to 53%, 200 chips to 62% (paying 355), and 1,000 chips to 88% (paying 1,395). The earlier `b = 100` let a single 200-chip bet move it to 93%.
+- **Precision contract:** compute cost deltas with a log-sum-exp helper (never a naive `ln(sum)` that overflows); store shares as `Decimal(14,6)`, prices as `Decimal(8,6)`. Trade in whole chips. **Round against the trader:** shares bought round down to 6 decimals, sale proceeds and settlement payouts round down to whole chips. (Half-up rounding would let many tiny trades extract chips.) The 1–99% bound is a **display clamp**; trading always uses full precision.
+- **Funding:** the maker's worst-case loss per market is $b \ln n$: 485 chips for 2 outcomes, 769 for 3, 970 for 4, 1,254 for 6. It is covered by a `HOUSE_SUBSIDY` ledger entry from a system account. This **creates chips** and is the price of an always-available quote. At eight markets a week it is at most about 10,000 chips, against at least 70,000 from daily claims. No trading fees in v1.
+
+**Core mechanics**
+
+| Rule | Value |
+| :--- | :--- |
+| Outcomes | 2–6, mutually exclusive, exactly one winner; offer "Other" where needed. All start at equal prices. |
+| Lock | Must be **before** the event starts. The resolver may close early. |
+| Open markets per creator | 2 |
+| Minimum trade | 10 chips |
+| Position limit | At most **1,000 net chips** (bought minus sold) per user per market, and **250** during the first 12 hours, so seeing a market first does not capture the easy value. |
+| Selling | Allowed until lock, at the maker's current price. |
+| Quorum | Fewer than **3 distinct bettors** at resolution cancels the market (limits farming the subsidy with obvious questions). |
+| Who may not trade | The resolver, and anyone the creator marks as able to control the outcome ("Will Marco be on time?" excludes Marco). An excluded person cannot be the resolver. |
+
+**Resolution & disputes**
+
+- After lock the resolver picks the winner and **must add a short note** (photo optional). This opens a **12-hour** `PENDING_SETTLEMENT` window, long enough for friends to see it.
+- Two distinct bettors (anyone who has traded in the market) flagging a dispute move it to `DISPUTED`.
+- **Jury:** members who never traded in the market, excluding the resolver. If fewer than 3 qualify, every member except the resolver. Voting lasts 24 hours or until every juror has voted. The outcome with most votes wins; a tie or fewer than 3 votes **cancels** the market.
+- If the resolver has not acted 48 hours after lock, the creator (only if they never traded), otherwise an admin, may resolve.
+- **Cancellation reverses cash flows, not cost basis:** each user is refunded their net spend. Someone who sold at a profit has it taken back, up to their current balance; the system absorbs any remainder. Refunding cost basis instead would let profits already taken stay while others are made whole, creating chips.
+
+**UI:** price sparkline backed by persisted `MarketPricePoint` rows, a quote before every trade (payout if right, price before → after, remaining limit), "sell half / sell all" with the proceeds shown, live position value, and a persisted comment thread.
+
+**Verification:** invariant tests for buy→sell round trips, price bounds and monotonicity, no profit from any trade sequence by a single trader, maker loss ≤ $b \ln n$ across random trade sequences, log-sum-exp stability at large $q$, cancellation sums and exact settlement sums.
+
+**Review:** after two weeks of use, revisit `b`, the position limits and the subsidy against the chips-in/out metric.
 
 ---
 
@@ -225,6 +253,7 @@ enum GameKind { BLACKJACK CRAZY_TIME SLOTS POKER }
 enum RoundStatus { PENDING ACTIVE SETTLED VOID }
 enum SeatStatus { ACTIVE SIT_OUT AWAY }
 enum MarketStatus { OPEN LOCKED PENDING_SETTLEMENT DISPUTED RESOLVED CANCELLED }
+enum TradeSide { BUY SELL }
 enum DisputeStatus { OPEN VOTING RESOLVED }
 
 model User {
@@ -248,6 +277,7 @@ model User {
   positions       MarketPosition[]
   marketsCreated  PredictionMarket[] @relation("MarketCreator")
   marketsResolved PredictionMarket[] @relation("MarketResolver")
+  marketTrades    MarketTrade[]
   disputes        MarketDispute[]
   votes           MarketVote[]
   comments        MarketComment[]
@@ -378,7 +408,9 @@ model PredictionMarket {
   resolver        User           @relation("MarketResolver", fields: [resolverId], references: [id])
   question        String
   status          MarketStatus   @default(OPEN)
-  liquidityParam  Decimal        @default(100) @db.Decimal(10, 2)
+  liquidityParam  Decimal        @default(700) @db.Decimal(10, 2)
+  excludedUserIds String[]       // may control the outcome, so may not trade
+  resolutionNote  String?
   locksAt         DateTime
   resolvesAt      DateTime?
   settledAt       DateTime?
@@ -387,6 +419,7 @@ model PredictionMarket {
   createdAt       DateTime       @default(now())
   options         MarketOption[]
   positions       MarketPosition[]
+  trades          MarketTrade[]
   disputes        MarketDispute[]
   comments        MarketComment[]
   pricePoints     MarketPricePoint[]
@@ -417,6 +450,23 @@ model MarketPosition {
 
   @@unique([userId, optionId])
   @@index([marketId])
+}
+
+// Append-only. Position limits, the bettor quorum, dispute and jury eligibility
+// and cancellation reversals are all derived from these rows.
+model MarketTrade {
+  id        String           @id @default(uuid())
+  marketId  String
+  market    PredictionMarket @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+  optionId  String
+  side      TradeSide
+  chips     Int              // paid on BUY, received on SELL
+  shares    Decimal          @db.Decimal(14, 6)
+  createdAt DateTime         @default(now())
+
+  @@index([marketId, userId])
 }
 
 model MarketDispute {
@@ -514,7 +564,7 @@ model PushToken {
 | RNG | Seeded deterministic RNG; commit/reveal hash verification; no modulo bias. |
 | Casino math | Exhaustive/Monte Carlo RTP for every game and market bet; blackjack rule-edge simulation; poker evaluator + side-pot matrix; Crazy Time bonus and top-slot enumeration; slot paytable enumeration. |
 | Ledger | Double claim, double spend, concurrent `FOR UPDATE` settlements, idempotent retries, refund paths, balance rebuild from ledger, payout caps. |
-| LMSR | Buy/sell round trips, price bounds/monotonicity, log-sum-exp stability, no arbitrage, settlement sums. |
+| LMSR | Buy/sell round trips, price bounds/monotonicity, log-sum-exp stability, no single-trader profit, maker loss ≤ b·ln n, position limits, quorum, jury and vote tallies, cancellation and settlement sums (`src/shared/markets/*.test.ts`). |
 | State machines | Blackjack and poker turns, 15s timeouts, disconnects, reconnects, round restarts/voids. |
 | Realtime | Two clients see identical round animation and result; late join gets a snapshot; stale/duplicate intents rejected. |
 | Auth | `aud`/scope rejection, ticket single-use, back-channel logout deletes the right session. |
@@ -562,7 +612,7 @@ Phase 0 is a hard gate: no game code lands before the ledger, auth and CI are in
 **Decided from the design review:**
 
 1. **Poker:** Texas Hold'em, 10 seats per hand, unlimited concurrent players via auto-seating and on-demand table creation. S&Gs / 9-max deferred.
-2. **Economy:** ship 1,000 chips/day and `b = 100`, then measure chips-in/out for two weeks and tune only from that data (scheduled after Phase 3).
+2. **Economy:** ship 1,000 chips/day and `b = 700` with the limits in §7.5, then measure chips-in/out for two weeks and tune only from that data (scheduled after Phase 3).
 3. **Push:** only daily-claim-available and market-resolved/disputed are on by default; chat tags and big wins are out of scope for v1.
 4. **Redis:** add the Socket.IO adapter and pub/sub when running a second server process, not on a load guess.
 5. **Big wins:** at most one activity event per user per 10 minutes (deduped by `roundId`), threshold >100× unchanged.
@@ -579,7 +629,8 @@ Phase 0 is a hard gate: no game code lands before the ledger, auth and CI are in
 
 | Risk | Mitigation |
 | :--- | :--- |
-| Rounding arbitrage in LMSR drains the house subsidy | Single rounding point, invariant tests, rate limit, bounded `b`. |
+| Rounding arbitrage in LMSR drains the house subsidy | Round against the trader, minimum trade, invariant tests, rate limit. |
+| Friends farm the market subsidy with obvious questions or inside knowledge | Three-bettor quorum, position and early limits, two open markets per creator, excluded participants, admin void. |
 | Double settlement on retry/reconnect | Idempotency keys, unique constraints, transaction-order locks. |
 | A multiplier hit exceeds the chip supply | Ledger-level payout caps and round voiding. |
 | Math documentation drifts from code | Config lives in one file and is consumed by both the engine and the RTP test; changing it without the test fails CI. |

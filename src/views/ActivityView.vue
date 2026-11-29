@@ -28,7 +28,7 @@ const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '
 <template>
   <div>
     <header class="max-w-xl">
-      <h1 class="h-display text-[2.75rem] sm:text-[3.5rem]">Activity</h1>
+      <h1 class="h-neon text-[2.5rem] sm:text-[3.5rem]">Activity</h1>
       <p class="mt-2 text-muted">What the group has been up to, as it happens.</p>
     </header>
 

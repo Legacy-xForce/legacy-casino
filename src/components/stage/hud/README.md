@@ -62,7 +62,7 @@ button, so views do not add their own. Do not render another `<h1>`.
 
 | Prop | Type | Default | |
 | :--- | :--- | :--- | :--- |
-| `variant` | `'primary' \| 'secondary' \| 'danger' \| 'quiet'` | `'secondary'` | Brushed brass, lacquer, oxblood, text |
+| `variant` | `'primary' \| 'secondary' \| 'danger' \| 'quiet'` | `'secondary'` | Sunset, neon outline, magenta, text |
 | `size` | `'md' \| 'lg'` | `'md'` | 48px / 56px tall |
 | `round` | `boolean` | `false` | 84px circular button (slots Spin) |
 | `disabled` | `boolean` | `false` | |

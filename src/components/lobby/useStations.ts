@@ -82,7 +82,8 @@ export function useStations() {
   })
 
   /** What the hall renders: the live wheel and who is seated. */
-  const snapshot = computed<LobbySnapshot>(() => {
+  /** The hall's snapshot, less the monitors (see useLobbyScreens). */
+  const snapshot = computed<Omit<LobbySnapshot, 'screens'>>(() => {
     const round = crazy.round
     return {
       wheel: {
@@ -95,5 +96,5 @@ export function useStations() {
     }
   })
 
-  return { stations, snapshot, roster: club.roster, houseLine: club.houseLine }
+  return { stations, snapshot, roster: club.roster }
 }

@@ -30,7 +30,6 @@ const game = useExplosivoStore()
 const tiles = ref<Tile[]>([])
 const fading = ref(false)
 const callout = ref<{ x: number; y: number; win: number; multiplier: number; key: number } | null>(null)
-const banner = ref<{ title: string; detail: string } | null>(null)
 let nextId = 1
 
 const format = (value: number) => value.toLocaleString('en-US')
@@ -46,7 +45,6 @@ function fromGrid(grid: Grid, rowOffset = 0, instant = true): Tile[] {
 function sync() {
   tiles.value = fromGrid(game.snapshot.grid)
   callout.value = null
-  banner.value = null
   fading.value = false
 }
 
@@ -62,7 +60,6 @@ async function present(event: SpinEvent, { signal }: PlayOptions) {
   try {
     switch (event.type) {
       case 'SPIN_START': {
-        banner.value = null
         callout.value = null
         if (still) {
           fading.value = true
@@ -174,13 +171,9 @@ async function present(event: SpinEvent, { signal }: PlayOptions) {
           const tile = at(cell)
           if (tile) tile.phase = 'scatter'
         }
-        banner.value = {
-          title: event.retrigger ? `+${event.awarded} free spins` : `${event.awarded} free spins`,
-          detail: event.retrigger ? `${event.freeSpinsLeft} to play` : 'The multiplier keeps climbing between spins',
-        }
+        // The view announces the award over either board.
         sound('free-spins')
-        await pause(1500, 900)
-        banner.value = null
+        await pause(2200, 1600)
         for (const tile of tiles.value) if (tile.phase === 'scatter') tile.phase = 'rest'
         break
       }
@@ -250,10 +243,6 @@ watch(
         </div>
       </div>
 
-      <div v-if="banner" class="ex-banner">
-        <p class="ex-banner__title">{{ banner.title }}</p>
-        <p class="ex-banner__detail">{{ banner.detail }}</p>
-      </div>
     </div>
   </div>
 </template>
@@ -268,11 +257,11 @@ watch(
   border-radius: 22px;
   background:
     radial-gradient(120% 80% at 50% 0%, rgb(240 138 23 / 0.22), transparent 60%),
-    linear-gradient(180deg, #17110c, #0b0806);
+    linear-gradient(180deg, #100726, #070216);
   box-shadow:
-    inset 0 0 0 2px #8c6d38,
-    inset 0 0 0 5px #120d09,
-    inset 0 0 0 6px #d0aa64,
+    inset 0 0 0 2px var(--c-accent-lo),
+    inset 0 0 0 5px #0a0518,
+    inset 0 0 0 6px var(--c-accent),
     0 30px 80px -30px rgb(240 138 23 / 0.35),
     0 12px 40px rgb(0 0 0 / 0.6);
   transition: box-shadow 400ms ease, opacity 120ms linear;
@@ -280,11 +269,11 @@ watch(
 .ex-board--free {
   background:
     radial-gradient(120% 80% at 50% 0%, rgb(226 51 122 / 0.28), transparent 60%),
-    linear-gradient(180deg, #1c0d16, #0b0608);
+    linear-gradient(180deg, #1c0830, #08021a);
   box-shadow:
-    inset 0 0 0 2px #8c6d38,
-    inset 0 0 0 5px #120d09,
-    inset 0 0 0 6px #ecd08f,
+    inset 0 0 0 2px var(--c-accent-lo),
+    inset 0 0 0 5px #0a0518,
+    inset 0 0 0 6px var(--c-accent-hi),
     0 30px 90px -30px rgb(226 51 122 / 0.5),
     0 12px 40px rgb(0 0 0 / 0.6);
 }
@@ -303,9 +292,9 @@ watch(
   overflow: hidden;
   border-radius: 12px;
   background:
-    repeating-linear-gradient(90deg, transparent 0 calc(20% - 1px), rgb(208 170 100 / 0.12) calc(20% - 1px) 20%),
-    repeating-linear-gradient(180deg, transparent 0 calc(20% - 1px), rgb(208 170 100 / 0.12) calc(20% - 1px) 20%),
-    #0d0a07;
+    repeating-linear-gradient(90deg, transparent 0 calc(20% - 1px), rgb(167 123 255 / 0.16) calc(20% - 1px) 20%),
+    repeating-linear-gradient(180deg, transparent 0 calc(20% - 1px), rgb(167 123 255 / 0.16) calc(20% - 1px) 20%),
+    #08031a;
   transition: opacity 120ms linear;
 }
 
@@ -328,7 +317,7 @@ watch(
   height: 100%;
   padding: 7%;
   border-radius: 14%;
-  background: radial-gradient(90% 90% at 50% 30%, #2a211a, #15100c);
+  background: radial-gradient(90% 90% at 50% 30%, #1d103c, #0e0622);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), inset 0 -2px 0 rgb(0 0 0 / 0.5);
   transition:
     transform 220ms ease-out,
@@ -339,16 +328,16 @@ watch(
 .ex-sym--calavera .ex-tile__face,
 .ex-sym--guitar .ex-tile__face,
 .ex-sym--trumpet .ex-tile__face {
-  background: radial-gradient(90% 90% at 50% 30%, #34251a, #18100b);
+  background: radial-gradient(90% 90% at 50% 30%, #241048, #12082a);
 }
 .ex-sym--wild .ex-tile__face {
-  background: radial-gradient(90% 90% at 50% 40%, #4a2a10, #1c0f06);
-  box-shadow: inset 0 0 0 1.5px #d0aa64;
+  background: radial-gradient(90% 90% at 50% 40%, #3a1470, #12062a);
+  box-shadow: inset 0 0 0 1.5px var(--c-accent);
 }
 .ex-tile.is-win .ex-tile__face {
   transform: scale(1.06);
   box-shadow:
-    inset 0 0 0 2px #ecd08f,
+    inset 0 0 0 2px var(--c-accent-hi),
     0 0 22px rgb(240 191 76 / 0.55);
 }
 .ex-tile.is-scatter .ex-tile__face {
@@ -364,7 +353,7 @@ watch(
 .ex-tile.is-spawn .ex-tile__face {
   animation: ex-spawn 420ms ease-out;
   box-shadow:
-    inset 0 0 0 2px #ffe3a0,
+    inset 0 0 0 2px var(--c-gold),
     0 0 30px rgb(255 180 58 / 0.7);
 }
 @keyframes ex-spawn {
@@ -391,8 +380,8 @@ watch(
   gap: 0.35em;
   padding: 0.25em 0.6em;
   border-radius: 999px;
-  background: rgb(11 8 6 / 0.85);
-  box-shadow: inset 0 0 0 1px #d0aa64;
+  background: rgb(10 5 24 / 0.85);
+  box-shadow: inset 0 0 0 1px var(--c-accent);
   transform: translate(-50%, -50%);
   font-weight: 600;
   white-space: nowrap;
@@ -400,7 +389,7 @@ watch(
   animation: ex-callout 480ms ease-out;
 }
 .ex-callout__win {
-  color: #ffe3a0;
+  color: var(--c-gold);
   font-size: clamp(0.95rem, 2.6vmin, 1.4rem);
 }
 .ex-callout__mult {
@@ -418,47 +407,13 @@ watch(
   }
 }
 
-.ex-banner {
-  position: absolute;
-  inset: 30% 6%;
-  z-index: 3;
-  display: grid;
-  place-content: center;
-  gap: 0.3rem;
-  border-radius: 16px;
-  background: rgb(11 8 6 / 0.88);
-  box-shadow:
-    inset 0 0 0 2px #e2337a,
-    inset 0 0 0 4px #120d09,
-    inset 0 0 0 5px #ecd08f;
-  text-align: center;
-  animation: ex-banner 300ms ease-out;
-}
-.ex-banner__title {
-  font-family: var(--font-display);
-  font-size: clamp(1.6rem, 6vmin, 2.8rem);
-  font-weight: 600;
-  color: #ffe3a0;
-}
-.ex-banner__detail {
-  color: #f2eadb;
-  font-size: clamp(0.85rem, 2.2vmin, 1rem);
-}
-@keyframes ex-banner {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ex-tile,
   .ex-tile__face {
     transition: none;
   }
   .ex-tile.is-spawn .ex-tile__face,
-  .ex-callout,
-  .ex-banner {
+  .ex-callout {
     animation: none;
   }
   .ex-board__grid {

@@ -66,6 +66,8 @@ export const useExplosivoStore = defineStore('slots', () => {
     freeSpinsLeft: 0,
     spinIndex: 0,
     roundWin: 0,
+    /** Free spins being awarded right now: set only while that moment is presented. */
+    award: null as null | { awarded: number; retrigger: boolean; left: number },
     /** Set when the round's RESULT has been presented. */
     result: null as null | { win: number; multiplier: number; tier: WinTier; freeSpins: number; capped: boolean },
   })
@@ -86,6 +88,12 @@ export const useExplosivoStore = defineStore('slots', () => {
     lastTier: lastTier.value,
     presenting: presenting.value,
   }))
+
+  /** Called as an event starts; `follow` is called once it has been presented. */
+  function announce(event: SpinEvent) {
+    shown.award =
+      event.type === 'FREE_SPINS' ? { awarded: event.awarded, retrigger: event.retrigger, left: event.freeSpinsLeft } : null
+  }
 
   function follow(event: SpinEvent) {
     switch (event.type) {
@@ -128,6 +136,7 @@ export const useExplosivoStore = defineStore('slots', () => {
     shown.ladderIndex = 0
     shown.multiplier = config.ladder.base[0]!
     shown.roundWin = round.win
+    shown.award = null
     shown.result = { win: round.win, multiplier: round.multiplier, tier: round.tier, freeSpins: round.freeSpins, capped: round.capped }
   }
 
@@ -178,6 +187,7 @@ export const useExplosivoStore = defineStore('slots', () => {
     const played = events.map((event) => channel.play(event))
     try {
       for (let i = 0; i < events.length; i += 1) {
+        announce(events[i]!)
         await played[i]
         follow(events[i]!)
       }

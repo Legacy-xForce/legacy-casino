@@ -11,6 +11,7 @@
  *   >
  *     <template #fallback>2D view</template>
  *     <template #anchor="{ anchor }">HTML pinned to a 3D point</template>
+ *     <template #overlay="{ anchors }">HTML that needs several anchors at once</template>
  *   </GameStage>
  *
  * - Fills its (positioned) parent. The canvas is aria-hidden; controls and
@@ -29,6 +30,7 @@ import type { Stage } from '@/three/core/stage'
 import { createDirector, type Director } from '@/three/core/director'
 import { prefersReducedMotion, supportsWebGL2 } from '@/three/core/support'
 import StageOverlay from './StageOverlay.vue'
+import SunMark from '@/components/SunMark.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -56,6 +58,7 @@ const emit = defineEmits<{
 defineSlots<{
   fallback?(): unknown
   anchor?(props: { anchor: Anchor }): unknown
+  overlay?(props: { anchors: readonly Anchor[] }): unknown
 }>()
 
 type Mode = 'loading' | 'ready' | 'fallback'
@@ -238,10 +241,11 @@ defineExpose({
           <slot name="anchor" :anchor="anchor" />
         </template>
       </StageOverlay>
+      <slot v-if="mode === 'ready'" name="overlay" :anchors="anchors" />
       <Transition name="stage-loader">
         <div
           v-if="mode === 'loading' || contextLost"
-          class="game-stage__loader absolute inset-0 grid place-items-center"
+          class="game-stage__loader absolute inset-0 z-2 grid place-items-center"
           role="progressbar"
           :aria-label="label"
           aria-valuemin="0"
@@ -249,13 +253,7 @@ defineExpose({
           :aria-valuenow="Math.round(progress * 100)"
         >
           <div class="flex flex-col items-center gap-5">
-            <svg class="game-stage__mark" viewBox="0 0 64 36" aria-hidden="true">
-              <g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round">
-                <path d="M4 34 A28 28 0 0 1 60 34" />
-                <path d="M14 34 A18 18 0 0 1 50 34" opacity=".55" />
-                <path v-for="i in 9" :key="i" :d="`M32 34 L${32 + 26 * Math.cos(Math.PI * (i / 10))} ${34 - 26 * Math.sin(Math.PI * (i / 10))}`" :opacity="0.35 + (i % 2) * 0.35" />
-              </g>
-            </svg>
+            <SunMark class="game-stage__mark" />
             <div class="game-stage__bar">
               <div class="game-stage__fill" :style="{ transform: `scaleX(${Math.max(0.04, progress)})` }" />
             </div>
@@ -268,7 +266,7 @@ defineExpose({
 
 <style scoped>
 .game-stage {
-  background: radial-gradient(120% 90% at 50% 35%, #15110c 0%, #070605 60%, #030303 100%);
+  background: radial-gradient(120% 90% at 50% 35%, #1d0b3a 0%, #0a0418 60%, #030008 100%);
   isolation: isolate;
 }
 .game-stage__canvas {
@@ -286,13 +284,12 @@ defineExpose({
   cursor: pointer;
 }
 .game-stage__loader {
-  color: var(--c-brass, #c9a063);
+  color: var(--c-accent, #ff6ab5);
   pointer-events: none;
 }
 .game-stage__mark {
   width: 64px;
-  height: 36px;
-  opacity: 0.85;
+  height: 38px;
 }
 .game-stage__bar {
   width: 148px;
@@ -302,7 +299,7 @@ defineExpose({
 }
 .game-stage__fill {
   height: 100%;
-  background: currentColor;
+  background: var(--g-neon, currentColor);
   transform-origin: left center;
   transition: transform 240ms ease-out;
 }

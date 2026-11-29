@@ -36,10 +36,18 @@ class MockSocket implements RealtimeSocket {
       }, 9000),
     )
 
+    // Other members betting now and then; the store applies the same limits as for you.
     this.timers.push(
       window.setInterval(() => {
-        this.dispatch('market:price', { marketId: 'm1', optionId: 'm1b', price: 0.55 + Math.random() * 0.12 })
-      }, 7000),
+        const pick = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)]!
+        const marketId = pick(['m1', 'm2', 'm3'])
+        this.dispatch('market:trade', {
+          marketId,
+          optionId: `${marketId}${pick(marketId === 'm1' ? ['a', 'b', 'c'] : ['a', 'b'])}`,
+          userId: pick(USERS.filter((user) => !user.isYou)).id,
+          chips: 10 + 10 * Math.floor(Math.random() * 6),
+        })
+      }, 17000),
     )
 
     // Rounds come from the same resolver as the demo spin, so they always agree.

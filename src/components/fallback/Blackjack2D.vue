@@ -75,7 +75,7 @@ const phaseLabel: Record<string, string> = {
 <template>
   <section
     class="relative overflow-hidden rounded-3xl border border-white/10 p-5"
-    style="background: radial-gradient(ellipse at 50% 0%, var(--c-felt), #06352b 70%)"
+    style="background: radial-gradient(ellipse at 50% 0%, var(--c-felt), color-mix(in oklab, var(--c-felt) 55%, black) 70%)"
     aria-label="Blackjack table"
   >
     <div class="flex flex-col items-center">
