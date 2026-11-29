@@ -25,7 +25,13 @@ export const shell = reactive({
   /** Number of mounted GameShells; App hides its fallback overlay while > 0. */
   gameShells: 0,
   muted: initialMute ?? sfx.muted,
+  musicMuted: sfx.musicMuted,
 })
+
+export function setMusicMuted(muted: boolean) {
+  shell.musicMuted = muted
+  sfx.setMusicMuted(muted)
+}
 
 export function setMuted(muted: boolean) {
   shell.muted = muted

@@ -9,6 +9,7 @@
  */
 import { Color, Fog, HemisphereLight, PerspectiveCamera, Scene, Vector3, type RectAreaLight, type SpotLight } from 'three'
 import { sfx, type SfxName, type SfxOptions } from '@/audio'
+import { cascadeRate, cascadeShout } from '@/audio/cascade'
 import type { ExplosivoSnapshot, HoleGrid, Position, SpinEvent } from '@/shared/explosivo'
 import { EXPLOSIVO_CONFIG } from '@/shared/explosivo/config'
 import type { GameScene, PostSettings, StageContext, Viewport } from '@/three/core/types'
@@ -19,7 +20,8 @@ import { TileGrid, type Tile } from '@/three/kit/tileGrid'
 import { NeonSet } from '@/three/kit/neon'
 import { buildHall, NEON_ROOM, type Hall } from '@/three/kit/retroHall'
 import { buildBackdrop } from './backdrop'
-import { buildCabinet, buildMeter, FRONT, GRID_Y, METER_Y, PITCH, type Cabinet, type Meter } from './cabinet'
+import { BAND_HEIGHT, buildBand, type Band } from './band'
+import { BAND_LIFT, buildCabinet, buildMeter, FRONT, GRID_Y, METER_Y, PITCH, STAGE_Y, type Cabinet, type Meter } from './cabinet'
 import { Sparks, type SparkBurst } from './sparks'
 import { buildSymbolAtlas, cellOf } from './symbols'
 
@@ -35,6 +37,10 @@ const ROWS = EXPLOSIVO_CONFIG.rows
 const LADDER_LABELS = [...new Set([...EXPLOSIVO_CONFIG.ladder.base, ...EXPLOSIVO_CONFIG.ladder.free])]
 const MAX_STEPS = Math.max(EXPLOSIVO_CONFIG.ladder.base.length, EXPLOSIVO_CONFIG.ladder.free.length)
 const TILE_Z = -0.004
+/** The grid's centre in this room: raised to give the band its stage. */
+const BOARD_Y = GRID_Y + BAND_LIFT
+/** From the stage floor up to the underside of the bottom row, where the band's necks end. */
+const STAGE_ROOM = BOARD_Y - (ROWS * PITCH) / 2 + 0.012 - STAGE_Y
 
 const key = (col: number, row: number) => `${col}:${row}`
 
@@ -100,6 +106,7 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
 
   let cabinet!: Cabinet
   let meter!: Meter
+  let band!: Band
   let hall!: Hall
   let neon!: NeonSet
   let grid!: TileGrid
@@ -178,8 +185,15 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     hall.group.position.set(0, 0, 0.6)
     scene.add(hall.group)
 
-    cabinet = buildCabinet(bag, { envMap: env })
+    cabinet = buildCabinet(bag, { envMap: env, lift: BAND_LIFT })
     scene.add(cabinet.group)
+
+    // The skeleton band, one musician under each column.
+    band = buildBand(bag, PITCH)
+    band.group.position.set(0, STAGE_Y, 0.03)
+    // Heights stretch to meet the skulls; the columns keep their pitch.
+    band.group.scale.set(1, STAGE_ROOM / BAND_HEIGHT, 0.9)
+    scene.add(band.group)
 
     meter = buildMeter(bag, MAX_STEPS, LADDER_LABELS)
     meter.setLadder(ladder)
@@ -198,9 +212,9 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     neon.setGroup(1, 0.7)
     scene.add(neon)
 
-    const tileBody = bag.track(materials.lacquer({ clearcoatRoughness: 0.06, smudge: 0 }))
-    grid = bag.track(new TileGrid({ columns: COLS, rows: ROWS, pitch: PITCH, size: PITCH * 0.93, depth: 0.05, atlas, body: tileBody, selfLit: 1.0 }))
-    grid.position.set(0, GRID_Y, TILE_Z)
+    // Free-standing skulls, a touch larger than their cell so the columns stack.
+    grid = bag.track(new TileGrid({ columns: COLS, rows: ROWS, pitch: PITCH, size: PITCH * 1.07, atlas, selfLit: 1.0 }))
+    grid.position.set(0, BOARD_Y, TILE_Z)
     grid.clipTop = (ROWS * PITCH) / 2 + 0.012
     grid.clipBottom = -(ROWS * PITCH) / 2 - 0.012
     scene.add(grid)
@@ -217,9 +231,9 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     scene.add(coins, confetti)
 
     // Light: a cool key from above-front, cool rims behind, magenta spill from the panels.
-    keyLamp = keyLight(s, { position: [1.3, 5.2, 4.0], target: [0, 1.5, 0], intensity: 62, angle: 0.36, penumbra: 0.85, near: 2.5, far: 12, color: palette.keyWarm })
+    keyLamp = keyLight(s, { position: [1.3, 5.2, 4.0], target: [0, 1.5 + BAND_LIFT / 2, 0], intensity: 62, angle: 0.36, penumbra: 0.85, near: 2.5, far: 12, color: palette.keyWarm })
     scene.add(keyLamp, keyLamp.target)
-    rims = [-1, 1].map((side) => areaLight({ position: [side * 1.9, 2.4, -1.3], target: [side * 0.3, 1.5, 0.2], width: 0.35, height: 3.2, color: side < 0 ? palette.studioMagenta : palette.studioAmber, intensity: 7 }))
+    rims = [-1, 1].map((side) => areaLight({ position: [side * 1.9, 2.4 + BAND_LIFT, -1.3], target: [side * 0.3, 1.5 + BAND_LIFT / 2, 0.2], width: 0.35, height: 3.2, color: side < 0 ? palette.studioMagenta : palette.studioAmber, intensity: 7 }))
     scene.add(...rims)
 
     shadows = bag.track(new ContactShadows({ size: [3.2, 2.2], resolution: s.contactShadowSize, height: 1.2, blur: 3, darkness: 1.6, opacity: 0.9 }))
@@ -230,6 +244,7 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
   // ------------------------------------------------------------------ state
 
   function clearTransient() {
+    band?.reset()
     for (const tube of outlines) {
       tube.parent?.remove(tube)
       tube.dispose()
@@ -280,6 +295,22 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       at,
     )
   }
+
+  /** Musicians under `columns` strike up and jump `hops` times. */
+  function strike(tl: Timeline, columns: Iterable<number>, at: number, hops: number, length: number, stagger = 0) {
+    let i = 0
+    for (const col of columns) {
+      const player = band.players[col]
+      if (!player) continue
+      const start = at + i * stagger
+      tl.to(player, { cheer: 1, duration: 0.2, ease: 'power2.out' }, start)
+      tl.fromTo(player, { hop: 0 }, { hop: hops, duration: hops * 0.4, ease: 'none', immediateRender: false }, start)
+      tl.to(player, { cheer: 0, duration: 0.35, ease: 'power2.inOut' }, start + Math.max(0.25, length - 0.35))
+      i += 1
+    }
+  }
+
+  const ALL_COLUMNS = Array.from({ length: COLS }, (_, col) => col)
 
   // ------------------------------------------------------------------ events
 
@@ -370,8 +401,15 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       tl.to(tile, { flash: 1, scale: 1.2, duration: 0.07, ease: 'power2.out' }, at)
       tl.to(tile, { scale: 0, duration: 0.17, ease: 'power3.in' }, at + 0.07)
     })
-    const skulls = event.clusters.some((cluster) => cluster.symbol === 'calavera')
-    tl.call(() => play(skulls ? 'skull-chorus' : 'cluster-pop', { rate: 1 + Math.min(event.stepIndex, 6) * 0.04 }), [], E)
+    // The musicians under the winning columns blow up with the skulls.
+    strike(tl, new Set(event.removed.map((c) => c.col)), E - 0.25, 1, 0.85, 0.03)
+    const top = event.clusters.some((cluster) => cluster.symbol === 'calavera')
+    // Each cascade of a spin answers a step higher.
+    tl.call(() => {
+      play('skull-burst', { rate: cascadeRate(event.stepIndex) })
+      if (top) play('skull-chorus', { rate: cascadeRate(event.stepIndex) })
+    }, [], E)
+    tl.call(() => play(cascadeShout(event.stepIndex)), [], E + 0.09)
     tl.to(post, { bloomIntensity: (BASE_POST.bloomIntensity ?? 0.75) * 1.35, duration: 0.08, ease: 'power2.out' }, E)
     tl.to(post, { bloomIntensity: BASE_POST.bloomIntensity, duration: 0.5, ease: 'power2.in' }, E + 0.08)
     tl.to(others, { dim: 0, duration: 0.3, ease: 'power2.inOut' }, E + 0.25)
@@ -393,6 +431,8 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       bursts.push({ origin, delay: at, count: 1, kind: 'flash', size: 0.6, tint: 0 })
       bursts.push({ origin, delay: at, count: 22, kind: 'spark', speed: [0.9, 2.4], tint: 0 })
       tl.call(() => play('wild-boom', { pan: (p.col - 2) * 0.3 }), [], at)
+      if (i === 0) tl.call(() => play('voice-ay', { pan: (p.col - 2) * 0.3 }), [], at + 0.12)
+      strike(tl, [p.col], at, 1, 0.7)
     })
     sparks.load(bursts, `${event.roundId}:${event.spinIndex}:${event.stepIndex}:wild`, context.settings.particleScale > 0.5 ? 1 : 0.6)
     tl.fromTo(sparks, { time: 0 }, { time: 1.4, duration: 1.4, ease: 'none', immediateRender: false }, 0)
@@ -442,7 +482,9 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       play('free-spins')
       context.emit({ type: 'free-spins', awarded: event.awarded, retrigger: event.retrigger, left: event.freeSpinsLeft })
     }, [], 0.05)
+    tl.call(() => play('voice-ayayay'), [], 0.75)
     tl.to(others, { dim: 0.7, duration: 0.35 }, 0)
+    strike(tl, ALL_COLUMNS, 0.2, 4, 2.1, 0.07)
     tl.to(scatters, { glow: 1, z: 0.04, scale: 1.12, duration: 0.3, ease: 'back.out(2)' }, 0.05)
     tl.to(scatters, { y: '+=0.025', duration: 0.2, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 0.35)
     tl.to(mood, { value: 1, duration: 1.2, ease: 'sine.inOut' }, 0.2)
@@ -483,6 +525,8 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
         play(huge ? 'win-huge' : 'win-big')
         context.emit({ type: 'big-win', tier: event.tier, amount: event.roundWin, multiplier: event.roundMultiplier })
       }, [], 0.05)
+      tl.call(() => play('voice-ajua'), [], 0.35)
+      if (huge) tl.call(() => play('voice-laugh'), [], 2.1)
       if (!context.reducedMotion) {
         tl.to(push, { value: 1, duration: 1.4, ease: 'power2.out' }, 0.05)
         tl.to(push, { value: 0, duration: 1.1, ease: 'power2.inOut' }, 2.6)
@@ -492,8 +536,10 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       // The room joins in: neon and the LED wall surge, then settle.
       tl.to(surge, { value: 1, duration: 0.35, ease: 'power2.out' }, 0.05)
       tl.to(surge, { value: 0, duration: 1.2, ease: 'power2.inOut' }, 2.6)
+      strike(tl, ALL_COLUMNS, 0.1, 6, 3.4, 0.09)
     } else if (event.roundWin > 0) {
       tl.call(() => play('win-small'), [], 0.02)
+      strike(tl, ALL_COLUMNS, 0, 1, 0.75, 0.04)
       tl.fromTo(cabinet.fan.uniforms.uIntensity!, { value: 1 }, { value: 1.6, duration: 0.3, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0)
     }
     if (mood.value > 0 || event.free) tl.to(mood, { value: 0, duration: 0.9, ease: 'sine.inOut' }, big ? 2.6 : 0.3)
@@ -510,13 +556,13 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     const fov = portrait ? 34 : hero ? 24 : 26
     const tan = Math.tan((fov * Math.PI) / 360)
     const free = Math.max(0.35, (height - insets.top - insets.bottom) / height)
-    // Landscape: meter to the medallion's crown. Portrait: the bezelled grid, full width.
+    // Landscape: meter to the medallion's crown. Portrait: meter, band and grid.
     // Hero: the whole cabinet on its reflection.
-    const bottom = hero ? -0.12 : portrait ? GRID_Y - 0.62 : METER_Y - 0.09
+    const bottom = hero ? -0.12 : portrait ? METER_Y - 0.07 : METER_Y - 0.09
     // Landscape keeps the whole crown below the top bar.
     // Play framing sits close to the machine: the grid and the top of the crown,
     // not the whole cabinet. Hero still shows the entire cabinet for lobby stills.
-    const top = hero ? 3.3 : portrait ? GRID_Y + 0.62 : GRID_Y + 0.86
+    const top = hero ? 3.3 + BAND_LIFT : portrait ? BOARD_Y + 0.6 : BOARD_Y + 0.85
     const regionW = hero ? 2.4 : portrait ? 1.24 : 1.9
     const regionH = top - bottom
     const distH = regionH / (2 * tan * free)
@@ -536,7 +582,7 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     basePose.position.set(Math.sin(yaw) * distance, targetY + distance * lift, FRONT + Math.cos(yaw) * distance)
     basePose.fov = fov
     // Big-win push: a third of the way in, centred on the grid.
-    closePose.target.set(0, GRID_Y - bandOffset * 0.6, FRONT)
+    closePose.target.set(0, BOARD_Y - 0.1 - bandOffset * 0.6, FRONT)
     closePose.position.copy(basePose.position).sub(basePose.target).multiplyScalar(0.72).add(closePose.target)
     rig.set({ position: basePose.position, target: basePose.target, fov })
     rig.parallax = portrait ? 0.012 : 0.022
@@ -584,7 +630,6 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       meter.level = snapshot.ladderIndex
       mood.value = snapshot.freeSpinsLeft > 0 ? 1 : 0
       push.value = 0
-      surge.value = 0
       surge.value = 0
       shown = snapshot.grid
       place(snapshot.grid)
@@ -657,6 +702,7 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       hall.update(still ? 0 : elapsed)
       neon.update(still ? 0 : elapsed)
       meter.update()
+      band.update(elapsed, mood.value, still)
       for (const tube of outlines) tube.update(elapsed)
       grid.update()
       if (burstClock.coins >= 0) coins.update(burstClock.coins)

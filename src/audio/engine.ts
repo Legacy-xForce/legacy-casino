@@ -5,6 +5,7 @@ import { SOUNDS } from './sounds'
 import { startVoice, type Voice } from './voice'
 
 export const MUTE_STORAGE_KEY = 'legacy-casino:sfx-muted'
+export const MUSIC_MUTE_STORAGE_KEY = 'legacy-casino:music-muted'
 export const MAX_VOICES = 24
 
 /** One-shots are accepted for this long while a resume request is still settling. */
@@ -50,7 +51,8 @@ const noop = () => {}
 export function createSfx(environment: AudioEnvironment): SfxEngine {
   let context: AudioContext | null = null
   let mixer: Mixer | null = null
-  let muted = readMuted()
+  let muted = readFlag(MUTE_STORAGE_KEY)
+  let musicMuted = readFlag(MUSIC_MUTE_STORAGE_KEY)
   let resumeRequestedAt = -Infinity
   let listening = false
   let warned = false
@@ -58,11 +60,19 @@ export function createSfx(environment: AudioEnvironment): SfxEngine {
   const voices: Voice[] = []
   const lastPlayed = new Map<string, number>()
 
-  function readMuted(): boolean {
+  function readFlag(key: string): boolean {
     try {
-      return environment.storage()?.getItem(MUTE_STORAGE_KEY) === '1'
+      return environment.storage()?.getItem(key) === '1'
     } catch {
       return false
+    }
+  }
+
+  function writeFlag(key: string, on: boolean) {
+    try {
+      environment.storage()?.setItem(key, on ? '1' : '0')
+    } catch {
+      // Preference just does not persist.
     }
   }
 
@@ -140,6 +150,7 @@ export function createSfx(environment: AudioEnvironment): SfxEngine {
   const play: Sfx['play'] = (name, options) => {
     const def = Object.hasOwn(SOUNDS, name) ? SOUNDS[name] : undefined
     if (!def || muted || !context || !mixer || context.state === 'closed') return noop
+    if (def.music && musicMuted) return noop
 
     const now = environment.now()
     if (!def.loop) {
@@ -183,11 +194,7 @@ export function createSfx(environment: AudioEnvironment): SfxEngine {
     unlock,
     setMuted(next) {
       muted = next
-      try {
-        environment.storage()?.setItem(MUTE_STORAGE_KEY, next ? '1' : '0')
-      } catch {
-        // Preference just does not persist.
-      }
+      writeFlag(MUTE_STORAGE_KEY, next)
       try {
         mixer?.setMuted(next)
       } catch (error) {
@@ -196,6 +203,14 @@ export function createSfx(environment: AudioEnvironment): SfxEngine {
     },
     get muted() {
       return muted
+    },
+    setMusicMuted(next) {
+      musicMuted = next
+      writeFlag(MUSIC_MUTE_STORAGE_KEY, next)
+      if (next) for (const voice of voices.filter((v) => SOUNDS[v.name].music)) release(voice, LOOP_FADE_OUT)
+    },
+    get musicMuted() {
+      return musicMuted
     },
     get activeVoices() {
       return voices.length

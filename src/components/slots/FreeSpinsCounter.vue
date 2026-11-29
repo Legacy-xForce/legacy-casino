@@ -120,7 +120,7 @@ const last = computed(() => props.spin > 0 && props.left === 0)
 }
 
 /* Narrow or tall: one strip along the bottom of the free band. */
-@container (max-aspect-ratio: 6/5) {
+@container (max-aspect-ratio: 6/5) or (max-width: 767px) {
   .counter {
     top: auto;
     right: auto;

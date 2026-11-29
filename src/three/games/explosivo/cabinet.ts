@@ -15,6 +15,7 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   Object3D,
@@ -32,6 +33,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { DisposeBag } from '@/three/core'
 import { color, materials, palette } from '@/three/look'
 import { GlowTube, MarqueeBulbs } from '@/three/fx'
+import { paintVillage, VILLAGE_ASPECT } from '@/shared/explosivo/villageArt'
 import { canvas, canvasTexture } from './paint'
 
 export const PITCH = 0.2
@@ -47,6 +49,13 @@ const FAN_Y = 2.45
 const MEDALLION = { y: 2.47, r: 0.16 }
 export const METER_Y = 0.955
 export const DECK_Y = 0.8
+/** How far the game room raises the window and crown to fit the band's stage. */
+export const BAND_LIFT = 0.4
+/**
+ * The floor the musicians' barrels stand on. In the lifted cabinet the window runs
+ * all the way down to it, one open night scene behind the reels and the band.
+ */
+export const STAGE_Y = 0.905
 
 export interface Cabinet {
   group: Group
@@ -56,6 +65,8 @@ export interface Cabinet {
   fan: ShaderMaterial
   spin: Object3D
   footLight: GlowTube
+  /** Height of the grid's centre (GRID_Y plus any lift). */
+  gridY: number
   /** Points used for camera framing. */
   frame: { top: number; bottom: number; width: number }
 }
@@ -271,9 +282,30 @@ function panelTexture() {
   return canvasTexture(c, false)
 }
 
+/** The night village seen through the lifted cabinet's window. */
+function villageTexture() {
+  const H = 1280
+  const { canvas: c, g } = canvas(Math.round(H * VILLAGE_ASPECT), H)
+  paintVillage(g, c.width, c.height)
+  return canvasTexture(c)
+}
+
 // ---------------------------------------------------------------------------
 
-export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three').Texture } = {}): Cabinet {
+/**
+ * `lift` raises the pillars and crown and opens the window downwards into a stage
+ * for the band, with the multiplier numbers floating in front (no meter band).
+ */
+export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three').Texture; lift?: number } = {}): Cabinet {
+  const lift = options.lift ?? 0
+  const gridY = GRID_Y + lift
+  const bodyTop = BODY_TOP + lift
+  const plateY = PLATE_Y + lift
+  const fanY = FAN_Y + lift
+  // The window: square over the grid, or reaching down to the band's floor.
+  const windowTop = gridY + WINDOW / 2
+  const windowH = lift > 0 ? windowTop - STAGE_Y : WINDOW
+  const windowY = windowTop - windowH / 2
   const group = new Group()
   group.name = 'cabinet'
   const track = <T extends { dispose(): void }>(x: T) => bag.track(x)
@@ -294,28 +326,29 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
   }
 
   // --- Body: a deep box whose front face is the dark recess behind the tiles.
-  const bodyH = BODY_TOP - BODY_BOTTOM
-  const bodyY = (BODY_TOP + BODY_BOTTOM) / 2
+  const bodyH = bodyTop - BODY_BOTTOM
+  const bodyY = (bodyTop + BODY_BOTTOM) / 2
   add(new RoundedBoxGeometry(BODY_W, bodyH, 0.7, 4, 0.03), lacquer, 0, bodyY, -0.04 - 0.35)
   // Recess back wall (dark lacquer, barely lit).
   const recess = track(materials.lacquer({ color: 0x0a0605, clearcoatRoughness: 0.25, smudge: 0 }))
-  add(new PlaneGeometry(WINDOW, WINDOW), recess, 0, GRID_Y, -0.039, false)
+  const behind = lift > 0 ? track(new MeshBasicMaterial({ map: track(villageTexture()), toneMapped: false })) : recess
+  add(new PlaneGeometry(WINDOW, windowH), behind, 0, windowY, -0.039, false)
 
   // Front slab with the window cut out: the hole's walls form the window tunnel.
   const slabDepth = 0.13
   const slab = new Shape()
-  roundedRect(slab, -BODY_W / 2, BODY_BOTTOM - GRID_Y, BODY_W, bodyH, 0.035)
-  slab.holes.push(roundedRect(new Path(), -WINDOW / 2, -WINDOW / 2, WINDOW, WINDOW, 0.02) as Path)
+  roundedRect(slab, -BODY_W / 2, BODY_BOTTOM - gridY, BODY_W, bodyH, 0.035)
+  slab.holes.push(roundedRect(new Path(), -WINDOW / 2, windowY - gridY - windowH / 2, WINDOW, windowH, 0.02) as Path)
   const slabGeometry = new ExtrudeGeometry(slab, { depth: slabDepth, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 4, curveSegments: 8 })
   // The window tunnel's walls are matte, so they never mirror the ceiling lights.
   const tunnel = track(materials.matte({ color: 0x020101, roughness: 0.85 }))
   tunnel.envMapIntensity = 0.15
   // envMapIntensity only applies when the material carries its own envMap (else scene.environmentIntensity wins).
   if (options.envMap) tunnel.envMap = options.envMap
-  add(slabGeometry, [lacquer, tunnel], 0, GRID_Y, FRONT - slabDepth - 0.012)
+  add(slabGeometry, [lacquer, tunnel], 0, gridY, FRONT - slabDepth - 0.012)
 
   // Chrome bezel around the window: satin outer band, polished inner bead.
-  const bezel = new ExtrudeGeometry(frameShape(WINDOW + 0.1, WINDOW + 0.1, WINDOW, WINDOW, 0.045, 0.02), {
+  const bezel = new ExtrudeGeometry(frameShape(WINDOW + 0.1, windowH + 0.1, WINDOW, windowH, 0.045, 0.02), {
     depth: 0.012,
     bevelEnabled: true,
     bevelThickness: 0.01,
@@ -325,29 +358,29 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
   })
   // Satin, not brushed: anisotropic streaks along the bottom band read as hot dashes.
   const satin = track(materials.chrome({ roughness: 0.3 }))
-  add(bezel, satin, 0, GRID_Y, FRONT)
-  const bead = new ExtrudeGeometry(frameShape(WINDOW + 0.012, WINDOW + 0.012, WINDOW - 0.004, WINDOW - 0.004, 0.024, 0.02), {
+  add(bezel, satin, 0, windowY, FRONT)
+  const bead = new ExtrudeGeometry(frameShape(WINDOW + 0.012, windowH + 0.012, WINDOW - 0.004, windowH - 0.004, 0.024, 0.02), {
     depth: 0.006,
     bevelEnabled: true,
     bevelThickness: 0.004,
     bevelSize: 0.003,
     bevelSegments: 3,
   })
-  add(bead, polished, 0, GRID_Y, FRONT + 0.016)
+  add(bead, polished, 0, windowY, FRONT + 0.016)
   // Corner rosettes on the bezel.
   const rosette = new CylinderGeometry(0.022, 0.022, 0.012, 32)
   rosette.rotateX(Math.PI / 2)
   const rosettes = mergeGeometries(
-    [-1, 1].flatMap((sx) => [-1, 1].map((sy) => rosette.clone().translate(sx * (WINDOW / 2 + 0.025), sy * (WINDOW / 2 + 0.025), 0))),
+    [-1, 1].flatMap((sx) => [-1, 1].map((sy) => rosette.clone().translate(sx * (WINDOW / 2 + 0.025), sy * (windowH / 2 + 0.025), 0))),
   )!
   rosette.dispose()
-  add(rosettes, polished, 0, GRID_Y, FRONT + 0.03)
+  add(rosettes, polished, 0, windowY, FRONT + 0.03)
 
   // Glass over the grid: only reflections, the tiles stay crisp.
-  const glass = new Mesh(track(new PlaneGeometry(WINDOW, WINDOW)), track(materials.smokedGlass({ opacity: 0.04 })))
+  const glass = new Mesh(track(new PlaneGeometry(WINDOW, windowH)), track(materials.smokedGlass({ opacity: 0.04 })))
   ;(glass.material as MeshPhysicalMaterial).roughness = 0.08
   ;(glass.material as MeshPhysicalMaterial).roughnessMap = null
-  glass.position.set(0, GRID_Y, FRONT + 0.005)
+  glass.position.set(0, windowY, FRONT + 0.005)
   glass.renderOrder = 5
   glass.userData.noContactShadow = true
   group.add(glass)
@@ -371,28 +404,30 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
       }),
     )
     panelMaterials.push(material)
-    add(new PlaneGeometry(panelW, WINDOW), material, s * panelX, GRID_Y, FRONT + 0.001, false)
+    add(new PlaneGeometry(panelW, WINDOW), material, s * panelX, gridY, FRONT + 0.001, false)
     const trim = new ExtrudeGeometry(frameShape(panelW + 0.022, WINDOW + 0.022, panelW, WINDOW, 0.01, 0.004), { depth: 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 })
-    add(trim, polished, s * panelX, GRID_Y, FRONT)
+    add(trim, polished, s * panelX, gridY, FRONT)
   }
 
   // --- Multiplier meter band (plaques are built by the meter).
-  const meterBand = new ExtrudeGeometry(frameShape(1.36, 0.13, 1.33, 0.1, 0.02, 0.012), { depth: 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 })
-  add(meterBand, polished, 0, METER_Y, FRONT)
-  add(new PlaneGeometry(1.33, 0.1), lacquerDeep, 0, METER_Y, FRONT + 0.001, false)
+  if (lift === 0) {
+    const meterBand = new ExtrudeGeometry(frameShape(1.36, 0.13, 1.33, 0.1, 0.02, 0.012), { depth: 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 })
+    add(meterBand, polished, 0, METER_Y, FRONT)
+    add(new PlaneGeometry(1.33, 0.1), lacquerDeep, 0, METER_Y, FRONT + 0.001, false)
+  }
 
   // --- Pillars with marquee bulbs.
   const pillarX = BODY_W / 2 + 0.05
-  const pillarH = BODY_TOP - 0.62
+  const pillarH = bodyTop - 0.62
   for (const s of [-1, 1]) {
     add(new RoundedBoxGeometry(0.1, pillarH, 0.16, 3, 0.03), lacquer, s * pillarX, 0.62 + pillarH / 2, FRONT - 0.07)
     add(new RoundedBoxGeometry(0.06, pillarH - 0.06, 0.012, 2, 0.005), lacquerDeep, s * pillarX, 0.62 + pillarH / 2, FRONT + 0.014)
-    for (const y of [0.64, BODY_TOP - 0.02]) add(new RoundedBoxGeometry(0.12, 0.03, 0.18, 2, 0.008), polished, s * pillarX, y, FRONT - 0.07)
+    for (const y of [0.64, bodyTop - 0.02]) add(new RoundedBoxGeometry(0.12, 0.03, 0.18, 2, 0.008), polished, s * pillarX, y, FRONT - 0.07)
   }
 
   // --- Crown: title plate, sunburst fan, engraved medallion.
-  add(new RoundedBoxGeometry(BODY_W + 0.26, 0.2, 0.2, 4, 0.03), lacquer, 0, PLATE_Y, FRONT - 0.06)
-  for (const dy of [-0.1, 0.1]) add(new RoundedBoxGeometry(BODY_W + 0.27, 0.018, 0.21, 2, 0.006), brushed, 0, PLATE_Y + dy, FRONT - 0.06)
+  add(new RoundedBoxGeometry(BODY_W + 0.26, 0.2, 0.2, 4, 0.03), lacquer, 0, plateY, FRONT - 0.06)
+  for (const dy of [-0.1, 0.1]) add(new RoundedBoxGeometry(BODY_W + 0.27, 0.018, 0.21, 2, 0.006), brushed, 0, plateY + dy, FRONT - 0.06)
   const title = track(titleTexture())
   const titleMaterial = track(
     new MeshPhysicalMaterial({
@@ -407,7 +442,7 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
       clearcoatRoughness: 0.06,
     }),
   )
-  add(new PlaneGeometry(BODY_W + 0.18, 0.16), titleMaterial, 0, PLATE_Y, FRONT + 0.041, false)
+  add(new PlaneGeometry(BODY_W + 0.18, 0.16), titleMaterial, 0, plateY, FRONT + 0.041, false)
 
   // Crown fan: a papel-picado pinwheel in fiesta colours, not a synthwave sunset.
   const fanRx = 0.86
@@ -443,7 +478,7 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
     }),
   )
   const fanGroup = new Group()
-  fanGroup.position.set(0, FAN_Y, FRONT - 0.12)
+  fanGroup.position.set(0, fanY, FRONT - 0.12)
   group.add(fanGroup)
   const fanBack = new Mesh(track(new ExtrudeGeometry(fanShape, { depth: 0.02, bevelEnabled: false, curveSegments: 64 })), fan)
   // Just proud of the lacquer shell's face, so the two never z-fight.
@@ -484,9 +519,9 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
   if (options.envMap) medallionMaterial.envMap = options.envMap
   const disc = new CylinderGeometry(MEDALLION.r, MEDALLION.r, 0.03, 96, 1)
   disc.rotateX(Math.PI / 2)
-  add(disc, [polished, medallionMaterial, polished], 0, MEDALLION.y, FRONT + 0.06)
-  add(new TorusGeometry(MEDALLION.r + 0.008, 0.014, 20, 96), polished, 0, MEDALLION.y, FRONT + 0.075)
-  add(new TorusGeometry(MEDALLION.r + 0.034, 0.006, 12, 96), brushed, 0, MEDALLION.y, FRONT + 0.06)
+  add(disc, [polished, medallionMaterial, polished], 0, MEDALLION.y + lift, FRONT + 0.06)
+  add(new TorusGeometry(MEDALLION.r + 0.008, 0.014, 20, 96), polished, 0, MEDALLION.y + lift, FRONT + 0.075)
+  add(new TorusGeometry(MEDALLION.r + 0.034, 0.006, 12, 96), brushed, 0, MEDALLION.y + lift, FRONT + 0.06)
 
   // --- Button deck.
   const deck = new Shape()
@@ -570,16 +605,16 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
   const points: [number, number, number][] = []
   const perPillar = 15
   for (let i = 0; i < perPillar; i += 1) {
-    const y = BODY_TOP - 0.08 - (i / (perPillar - 1)) * (pillarH - 0.18)
+    const y = bodyTop - 0.08 - (i / (perPillar - 1)) * (pillarH - 0.18)
     points.push([-pillarX, y, FRONT + 0.03])
   }
   const arc = 25
   for (let i = 0; i < arc; i += 1) {
     const a = Math.PI - (Math.PI * i) / (arc - 1)
-    points.push([Math.cos(a) * (fanRx + 0.03), FAN_Y + Math.sin(a) * (fanRy + 0.03), FRONT - 0.07])
+    points.push([Math.cos(a) * (fanRx + 0.03), fanY + Math.sin(a) * (fanRy + 0.03), FRONT - 0.07])
   }
   for (let i = perPillar - 1; i >= 0; i -= 1) {
-    const y = BODY_TOP - 0.08 - (i / (perPillar - 1)) * (pillarH - 0.18)
+    const y = bodyTop - 0.08 - (i / (perPillar - 1)) * (pillarH - 0.18)
     points.push([pillarX, y, FRONT + 0.03])
   }
   const bulbs = track(new MarqueeBulbs({ points, radius: 0.014, color: palette.studioCyan, intensity: 2.6, chasePeriod: 6, chaseHz: 0.5, floor: 0.35 }))
@@ -592,12 +627,13 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
     fan,
     spin,
     footLight,
-    frame: { top: FAN_Y + fanRy + 0.08, bottom: 0.62, width: BODY_W + 0.3 },
+    gridY,
+    frame: { top: fanY + fanRy + 0.08, bottom: 0.62, width: BODY_W + 0.3 },
   }
 }
 
 // ---------------------------------------------------------------------------
-// Multiplier meter: a row of lit plaques under the grid.
+// Multiplier meter: big outlined numbers in front of the barrels.
 
 export interface Meter {
   group: Group
@@ -609,25 +645,29 @@ export interface Meter {
 
 export function buildMeter(bag: DisposeBag, maxSteps: number, labels: readonly number[]): Meter {
   const group = new Group()
-  group.position.set(0, METER_Y, FRONT + 0.004)
-  // Label atlas: one cell per distinct value.
-  const cellW = 160
-  const cellH = 96
+  group.position.set(0, METER_Y + 0.012, FRONT + 0.075)
+  // Label atlas: one cell per distinct value. Red is the lettering, green its outline.
+  const cellW = 200
+  const cellH = 128
   const { canvas: c, g } = canvas(cellW * labels.length, cellH)
   g.fillStyle = '#000'
   g.fillRect(0, 0, c.width, c.height)
-  g.fillStyle = '#fff'
   g.textAlign = 'center'
   g.textBaseline = 'middle'
+  g.lineJoin = 'round'
   labels.forEach((value, i) => {
     const text = `×${value}`
-    g.font = `700 ${text.length > 3 ? 54 : 62}px "Jost Variable", "Inter", system-ui, sans-serif`
-    g.fillText(text, i * cellW + cellW / 2, cellH / 2 + 3)
+    g.font = `italic 800 ${text.length > 3 ? 72 : 92}px "Jost Variable", "Inter", system-ui, sans-serif`
+    const x = i * cellW + cellW / 2
+    g.strokeStyle = '#00ff00'
+    g.lineWidth = 18
+    g.strokeText(text, x, cellH / 2 + 4)
+    g.fillStyle = '#ff0000'
+    g.fillText(text, x, cellH / 2 + 4)
   })
   const atlas = bag.track(canvasTexture(c, false))
-  const plaqueW = 0.118
-  const plaqueH = 0.074
-  const gap = 0.012
+  const plaqueW = 0.15
+  const plaqueH = (plaqueW * cellH) / cellW
   const geometry = bag.track(new PlaneGeometry(plaqueW, plaqueH))
   const aIndex = new InstancedBufferAttribute(new Float32Array(maxSteps), 1)
   const aLabel = new InstancedBufferAttribute(new Float32Array(maxSteps), 1)
@@ -637,47 +677,47 @@ export function buildMeter(bag: DisposeBag, maxSteps: number, labels: readonly n
     uLevel: { value: 0 },
     uAtlas: { value: atlas },
     uCells: { value: labels.length },
-    uHot: { value: color(0xffffff, 2.2).lerp(color(palette.studioAmber, 2.2), 0.5) },
-    uWarm: { value: color(palette.studioMagenta, 0.9) },
-    uDim: { value: color(palette.studioViolet, 0.32) },
+    uHot: { value: color(palette.ivory, 1.15) },
+    uFill: { value: color(palette.studioCyan, 0.8) },
+    uEdge: { value: color(0x0a2a9a) },
+    uHotEdge: { value: color(palette.studioCyan, 1.5) },
   }
   const material = bag.track(
     new ShaderMaterial({
-      name: 'meter-plaque',
+      name: 'meter-numbers',
       uniforms,
+      transparent: true,
+      depthWrite: false,
       vertexShader: /* glsl */ `
         attribute float aIndex; attribute float aLabel;
-        uniform float uCells;
-        varying vec2 vUv; varying vec2 vLocal; varying float vIndex;
+        uniform float uCells; uniform float uLevel;
+        varying vec2 vUv; varying float vLit; varying float vPast;
         void main() {
           vUv = vec2((uv.x + aLabel) / uCells, uv.y);
-          vLocal = uv;
-          vIndex = aIndex;
-          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+          vLit = 1.0 - smoothstep(0.0, 0.7, abs(aIndex - uLevel));
+          vPast = step(aIndex, uLevel - 0.5);
+          // The live number swells and comes forward.
+          vec3 p = vec3(position.xy * (1.0 + vLit * 0.55), position.z + vLit * 0.004);
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uLevel; uniform sampler2D uAtlas; uniform vec3 uHot; uniform vec3 uWarm; uniform vec3 uDim;
-        varying vec2 vUv; varying vec2 vLocal; varying float vIndex;
+        uniform sampler2D uAtlas; uniform vec3 uHot; uniform vec3 uFill; uniform vec3 uEdge; uniform vec3 uHotEdge;
+        varying vec2 vUv; varying float vLit; varying float vPast;
         void main() {
-          float text = texture2D(uAtlas, vUv).r;
-          float lit = 1.0 - smoothstep(0.0, 0.7, abs(vIndex - uLevel));
-          float past = step(vIndex, uLevel - 0.5);
-          vec2 q = vLocal - 0.5;
-          float lens = 1.0 - smoothstep(0.15, 0.62, length(q * vec2(1.0, 1.6)));
-          vec3 ground = vec3(0.008, 0.004, 0.014) + uWarm * lens * (lit * 0.9 + past * 0.12);
-          vec3 ink = mix(uDim, uHot, lit) + uWarm * past * 0.5;
-          gl_FragColor = vec4(mix(ground, ink, text), 1.0);
+          vec2 ink = texture2D(uAtlas, vUv).rg;
+          float alpha = clamp(ink.r + ink.g, 0.0, 1.0);
+          if (alpha < 0.02) discard;
+          vec3 fill = mix(uFill * (0.55 + vPast * 0.35), uHot, vLit);
+          vec3 edge = mix(uEdge, uHotEdge, vLit);
+          gl_FragColor = vec4((fill * ink.r + edge * ink.g) / max(ink.r + ink.g, 0.001), alpha);
         }`,
     }),
   )
   const plaques = new InstancedMesh(geometry, material, maxSteps)
   plaques.userData.noContactShadow = true
+  // Over the window glass.
+  plaques.renderOrder = 6
   group.add(plaques)
-  const frameGeometry = bag.track(new RoundedBoxGeometry(plaqueW + 0.01, plaqueH + 0.01, 0.006, 2, 0.004))
-  const frameMaterial = bag.track(materials.chrome({ roughness: 0.18 }))
-  const frames = new InstancedMesh(frameGeometry, frameMaterial, maxSteps)
-  frames.position.z = -0.006
-  group.add(frames)
   const m = new Matrix4()
 
   const meter: Meter = {
@@ -685,18 +725,17 @@ export function buildMeter(bag: DisposeBag, maxSteps: number, labels: readonly n
     level: 0,
     setLadder(ladder) {
       const n = Math.min(maxSteps, ladder.length)
-      const width = n * plaqueW + (n - 1) * gap
+      // The ladder always spans the window; a longer one packs tighter and smaller.
+      const step = Math.min(0.17, 1.0 / n)
+      const scale = Math.min(1, step / (plaqueW * (n > 7 ? 0.99 : 0.88)))
       for (let i = 0; i < n; i += 1) {
-        m.makeTranslation(-width / 2 + plaqueW / 2 + i * (plaqueW + gap), 0, 0.002)
+        m.makeScale(scale, scale, 1).setPosition((i - (n - 1) / 2) * step, 0, i * 0.0002)
         plaques.setMatrixAt(i, m)
-        frames.setMatrixAt(i, m)
         aIndex.setX(i, i)
         aLabel.setX(i, Math.max(0, labels.indexOf(ladder[i]!)))
       }
       plaques.count = n
-      frames.count = n
       plaques.instanceMatrix.needsUpdate = true
-      frames.instanceMatrix.needsUpdate = true
       aIndex.needsUpdate = true
       aLabel.needsUpdate = true
     },

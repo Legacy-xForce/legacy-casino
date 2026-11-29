@@ -5,12 +5,16 @@
  * decides anything. Short CSS motion, skippable, and a cross-fade only under
  * prefers-reduced-motion. Decorative (aria-hidden): the view announces results.
  */
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { sfx, type SfxName } from '@/audio'
+import { cascadeRate, cascadeShout } from '@/audio/cascade'
 import type { Grid, Position, SpinEvent, SymbolId } from '@/shared/explosivo'
+import { EXPLOSIVO_CONFIG } from '@/shared/explosivo/config'
+import { paintVillage, VILLAGE_ASPECT } from '@/shared/explosivo/villageArt'
 import type { PlayOptions } from '@/shared/stage'
 import { useExplosivoStore } from '@/stores/explosivo'
 import ExplosivoSymbol from './explosivo/ExplosivoSymbol.vue'
+import SkeletonBand from './explosivo/SkeletonBand.vue'
 import { prefersReducedMotion, wait } from './present'
 
 type Phase = 'rest' | 'win' | 'pop' | 'spawn' | 'scatter'
@@ -29,8 +33,16 @@ interface Tile {
 const game = useExplosivoStore()
 const tiles = ref<Tile[]>([])
 const fading = ref(false)
+/** Columns whose musicians are playing flat out. */
+const playing = ref<number[]>([])
+const ALL_COLUMNS = [0, 1, 2, 3, 4]
 const callout = ref<{ x: number; y: number; win: number; multiplier: number; key: number } | null>(null)
 let nextId = 1
+
+/** The multiplier numbers in front of the barrels. */
+const ladder = computed(() => (game.shown.free ? EXPLOSIVO_CONFIG.ladder.free : EXPLOSIVO_CONFIG.ladder.base))
+const step = computed(() => Math.min(game.shown.ladderIndex, ladder.value.length - 1))
+const village = ref<HTMLCanvasElement | null>(null)
 
 const format = (value: number) => value.toLocaleString('en-US')
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
@@ -46,6 +58,7 @@ function sync() {
   tiles.value = fromGrid(game.snapshot.grid)
   callout.value = null
   fading.value = false
+  playing.value = []
 }
 
 const at = (cell: Position) => tiles.value.find((tile) => tile.col === cell.col && tile.row === cell.row && tile.phase !== 'pop')
@@ -61,6 +74,7 @@ async function present(event: SpinEvent, { signal }: PlayOptions) {
     switch (event.type) {
       case 'SPIN_START': {
         callout.value = null
+        playing.value = []
         if (still) {
           fading.value = true
           await pause(0, 120)
@@ -101,8 +115,11 @@ async function present(event: SpinEvent, { signal }: PlayOptions) {
         const x = cells.reduce((sum, cell) => sum + cell.col, 0) / cells.length
         const y = cells.reduce((sum, cell) => sum + cell.row, 0) / cells.length
         callout.value = { x, y, win: event.win, multiplier: event.multiplier, key: event.stepIndex + event.spinIndex * 100 }
-        const skulls = event.clusters.some((cluster) => cluster.symbol === 'calavera')
-        sound(skulls ? 'skull-chorus' : 'cluster-pop', { rate: 1 + Math.min(event.stepIndex, 6) * 0.05 })
+        playing.value = [...new Set(cells.map((cell) => cell.col))]
+        const rate = cascadeRate(event.stepIndex)
+        sound('skull-burst', { rate })
+        if (event.clusters.some((cluster) => cluster.symbol === 'calavera')) sound('skull-chorus', { rate })
+        sound(cascadeShout(event.stepIndex))
         await pause(480, 380)
         for (const cell of event.removed) {
           const tile = at(cell)
@@ -120,7 +137,9 @@ async function present(event: SpinEvent, { signal }: PlayOptions) {
           tiles.value = tiles.value.filter((tile) => !(tile.col === cell.col && tile.row === cell.row))
           tiles.value.push({ id: nextId++, symbol: 'wild', col: cell.col, row: cell.row, phase: 'spawn', instant: still, delay: 0 })
         }
+        playing.value = event.positions.map((cell) => cell.col)
         sound('wild-boom')
+        sound('voice-ay')
         await pause(420, 200)
         for (const tile of tiles.value) if (tile.phase === 'spawn') tile.phase = 'rest'
         break
@@ -128,6 +147,7 @@ async function present(event: SpinEvent, { signal }: PlayOptions) {
 
       case 'DROP': {
         callout.value = null
+        playing.value = []
         tiles.value = tiles.value.filter((tile) => tile.phase !== 'pop')
         for (const tile of tiles.value) tile.phase = 'rest'
         const moving = event.falls.map((fall) => ({ fall, tile: at({ col: fall.col, row: fall.fromRow }) }))
@@ -173,14 +193,20 @@ async function present(event: SpinEvent, { signal }: PlayOptions) {
           if (tile) tile.phase = 'scatter'
         }
         // The view announces the award over either board.
+        playing.value = ALL_COLUMNS
         sound('free-spins')
-        await pause(2200, 1600)
+        await pause(700, 500)
+        if (signal.aborted) break
+        sound('voice-ayayay')
+        await pause(1500, 1100)
+        playing.value = []
         for (const tile of tiles.value) if (tile.phase === 'scatter') tile.phase = 'rest'
         break
       }
 
       case 'RESULT': {
         callout.value = null
+        playing.value = []
         if (!event.roundComplete) {
           await pause(event.win > 0 ? 450 : 250, 120)
           break
@@ -188,7 +214,11 @@ async function present(event: SpinEvent, { signal }: PlayOptions) {
         if (event.roundWin > 0) {
           const name: SfxName = event.tier === 'huge' ? 'win-huge' : event.tier === 'big' ? 'win-big' : 'win-small'
           sound(name)
+          if (event.tier === 'huge') sound('voice-laugh')
+          else if (event.tier === 'big') sound('voice-ajua')
+          playing.value = ALL_COLUMNS
           await pause(event.tier === 'small' ? 300 : 900, 150)
+          playing.value = []
         }
         break
       }
@@ -200,6 +230,9 @@ async function present(event: SpinEvent, { signal }: PlayOptions) {
 
 let detach: (() => void) | null = null
 onMounted(() => {
+  const canvas = village.value
+  const context = canvas?.getContext('2d')
+  if (canvas && context) paintVillage(context, canvas.width, canvas.height)
   sync()
   detach = game.channel.attach(present)
 })
@@ -219,6 +252,7 @@ watch(
 
 <template>
   <div class="ex-board" :class="{ 'ex-board--free': game.shown.free, 'ex-board--fading': fading }" aria-hidden="true">
+    <canvas ref="village" class="ex-board__village" width="640" :height="Math.round(640 / VILLAGE_ASPECT)" />
     <div class="ex-board__frame">
       <div class="ex-board__grid">
         <div
@@ -226,7 +260,7 @@ watch(
           :key="tile.id"
           class="ex-tile"
           :class="[`is-${tile.phase}`, { 'is-instant': tile.instant }, `ex-sym--${tile.symbol}`]"
-          :style="{ '--col': tile.col, '--row': tile.row, '--delay': `${tile.delay}ms` }"
+          :style="{ '--col': tile.col, '--row': tile.row, '--delay': `${tile.delay}ms`, zIndex: Math.max(0, tile.row + 6) }"
         >
           <div class="ex-tile__face">
             <ExplosivoSymbol :symbol="tile.symbol" />
@@ -245,6 +279,12 @@ watch(
       </div>
 
     </div>
+    <div class="ex-board__band">
+      <SkeletonBand :playing="playing" />
+    </div>
+    <ol class="ex-ladder" :class="{ 'ex-ladder--long': ladder.length > 7 }">
+      <li v-for="(value, i) in ladder" :key="`${i}-${value}`" class="ex-ladder__step tabular" :class="{ 'is-live': i === step, 'is-past': i < step }">×{{ value }}</li>
+    </ol>
   </div>
 </template>
 
@@ -252,51 +292,95 @@ watch(
 .ex-board {
   --tile: calc(100% / 5);
   --fall-ms: 330ms;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
-  padding: 3.2%;
+  padding: 2.4%;
+  overflow: hidden;
   border-radius: 22px;
-  background:
-    radial-gradient(120% 80% at 50% 0%, rgb(240 138 23 / 0.22), transparent 60%),
-    linear-gradient(180deg, #100726, #070216);
+  container-type: inline-size;
   box-shadow:
-    inset 0 0 0 2px var(--c-accent-lo),
-    inset 0 0 0 5px #0a0518,
-    inset 0 0 0 6px var(--c-accent),
+    0 0 0 3px var(--c-accent-lo),
     0 30px 80px -30px rgb(240 138 23 / 0.35),
     0 12px 40px rgb(0 0 0 / 0.6);
   transition: box-shadow 400ms ease, opacity 120ms linear;
 }
 .ex-board--free {
-  background:
-    radial-gradient(120% 80% at 50% 0%, rgb(226 51 122 / 0.28), transparent 60%),
-    linear-gradient(180deg, #1c0830, #08021a);
   box-shadow:
-    inset 0 0 0 2px var(--c-accent-lo),
-    inset 0 0 0 5px #0a0518,
-    inset 0 0 0 6px var(--c-accent-hi),
+    0 0 0 3px var(--c-accent-hi),
     0 30px 90px -30px rgb(226 51 122 / 0.5),
     0 12px 40px rgb(0 0 0 / 0.6);
+}
+.ex-board__village {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .ex-board--fading .ex-board__grid {
   opacity: 0.15;
 }
 .ex-board__frame {
   position: relative;
+  z-index: 1;
+  flex: none;
   width: 100%;
-  height: 100%;
+  aspect-ratio: 1;
+}
+.ex-board__band {
+  flex: 1;
+  min-height: 0;
 }
 .ex-board__grid {
   position: relative;
   width: 100%;
   height: 100%;
-  overflow: hidden;
-  border-radius: 12px;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 calc(20% - 1px), rgb(167 123 255 / 0.16) calc(20% - 1px) 20%),
-    repeating-linear-gradient(180deg, transparent 0 calc(20% - 1px), rgb(167 123 255 / 0.16) calc(20% - 1px) 20%),
-    #08031a;
+  /* Falling skulls are clipped at the board, but the outer ones may overhang sideways. */
+  clip-path: inset(0 -3%);
   transition: opacity 120ms linear;
+}
+
+.ex-ladder {
+  position: absolute;
+  inset: auto 2.4% 1.2% 2.4%;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ex-ladder__step {
+  font-size: 6.4cqw;
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--c-neon-cyan);
+  opacity: 0.75;
+  paint-order: stroke;
+  -webkit-text-stroke: 0.22em #0a1f7a;
+  transition:
+    transform 220ms ease-out,
+    opacity 220ms;
+}
+.ex-ladder--long .ex-ladder__step {
+  font-size: 4.4cqw;
+}
+.ex-ladder__step.is-past {
+  opacity: 0.9;
+}
+.ex-ladder__step.is-live {
+  transform: scale(1.5);
+  transform-origin: 50% 100%;
+  color: var(--c-neon-ink);
+  opacity: 1;
+  text-shadow: 0 0 0.5em var(--c-neon-cyan);
 }
 
 .ex-tile {
@@ -305,7 +389,6 @@ watch(
   top: 0;
   width: var(--tile);
   height: var(--tile);
-  padding: 3%;
   transform: translate(calc(var(--col) * 100%), calc(var(--row) * 100%));
   transition: transform var(--fall-ms) cubic-bezier(0.33, 0, 0.2, 1.12) var(--delay);
   will-change: transform;
@@ -313,39 +396,24 @@ watch(
 .ex-tile.is-instant {
   transition: none;
 }
+/* The skulls stand free, a touch larger than their cell so the columns stack. */
 .ex-tile__face {
-  width: 100%;
-  height: 100%;
-  padding: 7%;
-  border-radius: 14%;
-  background: radial-gradient(90% 90% at 50% 30%, #1d103c, #0e0622);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), inset 0 -2px 0 rgb(0 0 0 / 0.5);
+  width: 110%;
+  height: 110%;
+  margin: -5%;
+  filter: drop-shadow(0 2px 3px rgb(6 0 20 / 0.5));
   transition:
     transform 220ms ease-out,
     opacity 200ms ease-out,
-    box-shadow 300ms ease-out,
-    background-color 300ms;
-}
-.ex-sym--calavera .ex-tile__face,
-.ex-sym--guitar .ex-tile__face,
-.ex-sym--trumpet .ex-tile__face {
-  background: radial-gradient(90% 90% at 50% 30%, #241048, #12082a);
-}
-.ex-sym--wild .ex-tile__face {
-  background: radial-gradient(90% 90% at 50% 40%, #3a1470, #12062a);
-  box-shadow: inset 0 0 0 1.5px var(--c-accent);
+    filter 300ms ease-out;
 }
 .ex-tile.is-win .ex-tile__face {
-  transform: scale(1.06);
-  box-shadow:
-    inset 0 0 0 2px var(--c-accent-hi),
-    0 0 22px rgb(240 191 76 / 0.55);
+  transform: scale(1.1);
+  filter: brightness(1.12) drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px var(--c-neon-cyan));
 }
 .ex-tile.is-scatter .ex-tile__face {
-  transform: scale(1.08);
-  box-shadow:
-    inset 0 0 0 2px #e2337a,
-    0 0 24px rgb(226 51 122 / 0.6);
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px var(--c-neon-pink));
 }
 .ex-tile.is-pop .ex-tile__face {
   transform: scale(0.2) rotate(-12deg);
@@ -353,9 +421,7 @@ watch(
 }
 .ex-tile.is-spawn .ex-tile__face {
   animation: ex-spawn 420ms ease-out;
-  box-shadow:
-    inset 0 0 0 2px var(--c-gold),
-    0 0 30px rgb(255 180 58 / 0.7);
+  filter: brightness(1.2) drop-shadow(0 0 16px var(--c-gold));
 }
 @keyframes ex-spawn {
   0% {
@@ -375,7 +441,7 @@ watch(
   position: absolute;
   left: calc((var(--x) + 0.5) * 20%);
   top: calc((var(--y) + 0.5) * 20%);
-  z-index: 2;
+  z-index: 20;
   display: flex;
   align-items: baseline;
   gap: 0.35em;
@@ -410,7 +476,8 @@ watch(
 
 @media (prefers-reduced-motion: reduce) {
   .ex-tile,
-  .ex-tile__face {
+  .ex-tile__face,
+  .ex-ladder__step {
     transition: none;
   }
   .ex-tile.is-spawn .ex-tile__face,

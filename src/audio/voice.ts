@@ -170,14 +170,27 @@ export class VoiceBuilder {
     return osc
   }
 
-  /** An endlessly repeating buffer, for loops. */
-  cycle(buffer: AudioBuffer, into: AudioNode, playbackRate = 1): AudioBufferSourceNode {
+  /** An endlessly repeating buffer, for loops. Starts at a random point unless `offset` is given. */
+  cycle(buffer: AudioBuffer, into: AudioNode, playbackRate = 1, offset?: number): AudioBufferSourceNode {
     const source = this.bufferSource(buffer, into)
     source.loop = true
     source.playbackRate.value = playbackRate * this.speed
-    source.start(this.start, this.between(0, buffer.duration * 0.5))
+    source.start(this.start, offset ?? this.between(0, buffer.duration * 0.5))
     this.sources.push({ node: source, end: Infinity })
     return source
+  }
+
+  /** A buffer played through once from the start of the voice. */
+  once(buffer: AudioBuffer, into: AudioNode): void {
+    const source = this.bufferSource(buffer, into)
+    source.loop = false
+    // The per-play variation moves pitch and length together, as on tape.
+    const rate = this.pitch
+    source.playbackRate.value = rate
+    const end = this.start + buffer.duration / rate + 0.02
+    source.start(this.start)
+    source.stop(end)
+    this.sources.push({ node: source, end })
   }
 
   /** Add a low-frequency wobble of +/- `depth` to a parameter, until `until` if given. */

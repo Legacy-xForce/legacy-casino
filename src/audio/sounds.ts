@@ -1,4 +1,6 @@
 /** Every sound, synthesized from noise, oscillators and the shared room. */
+import { FIESTA_RATE, fiestaSamples } from './fiesta'
+import { GRITO_RATE, gritoSamples, type Grito } from './gritos'
 import type { SfxName } from './index'
 import { RATCHET_HZ } from './mixer'
 import type { Mode, VoiceBuilder } from './voice'
@@ -10,6 +12,8 @@ export interface SoundDef {
   reverb: number
   /** Runs until stopped. */
   loop?: boolean
+  /** Background music: has its own mute switch. */
+  music?: boolean
   /** Simultaneous copies before the oldest is cut. */
   maxVoices: number
   /** Repeats closer together than this are dropped. */
@@ -189,6 +193,45 @@ function brass(v: VoiceBuilder, at: number, chord: readonly number[], gain: numb
   }
   // Breath at the front of the note.
   v.noise({ at, attack: 0.012, decay: 0.07, gain: gain * 0.9, filter: 'bandpass', freq: 1700, q: 0.8 })
+}
+
+const fiestaBuffers = new WeakMap<BaseAudioContext, AudioBuffer>()
+
+/** The band's loop, rendered once per audio context on first use. */
+function fiestaBuffer(ctx: BaseAudioContext): AudioBuffer {
+  let buffer = fiestaBuffers.get(ctx)
+  if (!buffer) {
+    const data = fiestaSamples()
+    buffer = ctx.createBuffer(1, data.length, FIESTA_RATE)
+    buffer.getChannelData(0).set(data)
+    fiestaBuffers.set(ctx, buffer)
+  }
+  return buffer
+}
+
+const gritoBuffers = new WeakMap<BaseAudioContext, Map<Grito, AudioBuffer>>()
+
+/** A skeleton shout (gritos.ts). */
+function shout(name: Grito, level: number): SoundDef {
+  return {
+    level,
+    reverb: 0.22,
+    maxVoices: 1,
+    minGapMs: 250,
+    jitter: 0.025,
+    build(v) {
+      let cache = gritoBuffers.get(v.mixer.ctx)
+      if (!cache) gritoBuffers.set(v.mixer.ctx, (cache = new Map()))
+      let buffer = cache.get(name)
+      if (!buffer) {
+        const data = gritoSamples(name)
+        buffer = v.mixer.ctx.createBuffer(1, data.length, GRITO_RATE)
+        buffer.getChannelData(0).set(data)
+        cache.set(name, buffer)
+      }
+      v.once(buffer, v.out)
+    },
+  }
 }
 
 // Note frequencies (equal temperament).
@@ -483,6 +526,53 @@ export const SOUNDS: Record<SfxName, SoundDef> = {
     },
   },
 
+  /** A skull cluster bursting: the pop, bones clattering, a brass stab. */
+  'skull-burst': {
+    level: 1,
+    reverb: 0.24,
+    maxVoices: 3,
+    minGapMs: 70,
+    build(v) {
+      v.tone({ freq: 300, to: 940, glide: 0.045, attack: 0.002, decay: 0.08, gain: 0.24 })
+      v.noise({ attack: 0.0006, decay: 0.09, gain: 0.3, filter: 'bandpass', freq: 1500, to: 500, q: 0.7 })
+      tambor(v, 0, 150, 0.55)
+      // Ribs and knuckles: short hollow knocks tumbling down.
+      ;[G6, D6, B5, E6, A5, D6].forEach((freq, i) => {
+        v.modes(
+          0.03 + i * 0.034 + v.between(0, 0.012),
+          [
+            [freq, 0.3, 0.075],
+            [freq * 2.76, 0.1, 0.028],
+          ],
+          1 - i * 0.1,
+        )
+      })
+      brass(v, 0.012, [G4, B4, D5, G5], 0.05, 0.11, 0.26)
+      shaker(v, 0.05, 0.35)
+    },
+  },
+
+  'voice-hey': shout('hey', 0.36),
+  'voice-ole': shout('ole', 0.36),
+  'voice-orale': shout('orale', 0.36),
+  'voice-ajua': shout('ajua', 0.4),
+  'voice-ayayay': shout('ayayay', 0.4),
+  'voice-ay': shout('ay', 0.36),
+  'voice-laugh': shout('laugh', 0.4),
+
+  /** The skeleton band's own ranchera (fiesta.ts), looping while the reels work. */
+  'fiesta-loop': {
+    level: 0.2,
+    reverb: 0.12,
+    loop: true,
+    music: true,
+    maxVoices: 1,
+    minGapMs: 0,
+    build(v) {
+      v.cycle(fiestaBuffer(v.mixer.ctx), v.out, 1, 0)
+    },
+  },
+
   /** Original synth: a fiesta sting for jumping straight into the bonus. */
   'bonus-buy': {
     level: 0.62,
@@ -762,19 +852,6 @@ export const SOUNDS: Record<SfxName, SoundDef> = {
       shaker(v, 0, 0.6)
       tambor(v, v.between(0.026, 0.036), 215, 0.75)
       shaker(v, v.between(0.075, 0.09), 0.25)
-    },
-  },
-
-  'cluster-pop': {
-    level: 1.4,
-    reverb: 0.2,
-    maxVoices: 3,
-    minGapMs: 70,
-    build(v) {
-      // The pop of the tiles bursting, under the stab.
-      v.tone({ freq: 340, to: 920, glide: 0.045, attack: 0.002, decay: 0.07, gain: 0.22 })
-      tambor(v, 0, 160, 0.45)
-      brass(v, 0.008, [A4, Cs5, E5], 0.07, 0.1, 0.2)
     },
   },
 

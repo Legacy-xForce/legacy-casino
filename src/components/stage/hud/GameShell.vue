@@ -4,6 +4,7 @@ import { BookOpen, ChevronLeft, MessagesSquare } from '@lucide/vue'
 import WalletPill from '@/components/WalletPill.vue'
 import { usePresenceStore } from '@/stores/presence'
 import SlideOver from './SlideOver.vue'
+import MusicToggle from './MusicToggle.vue'
 import SoundToggle from './SoundToggle.vue'
 import { installAudioUnlock, shell, tap } from './shell'
 
@@ -26,8 +27,10 @@ const props = withDefaults(
     backTo?: string
     /** Heading of the #drawer panel and label of the button that opens it. */
     drawerTitle?: string
+    /** The game has a music track, so it gets its own switch. */
+    music?: boolean
   }>(),
-  { backTo: '/', drawerTitle: 'Rules' },
+  { backTo: '/', drawerTitle: 'Rules', music: false },
 )
 const drawer = defineModel<boolean>('drawer', { default: false })
 const emit = defineEmits<{ insets: [value: { top: number; bottom: number }] }>()
@@ -108,6 +111,7 @@ defineExpose({ openDrawer, insets })
           >
             <BookOpen :size="19" />
           </button>
+          <MusicToggle v-if="props.music" />
           <SoundToggle />
         </div>
       </div>
@@ -347,6 +351,11 @@ defineExpose({ openDrawer, insets })
   z-index: 3;
   padding: 2.25rem max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
   background: linear-gradient(0deg, rgba(var(--c-scrim), 0.95), rgba(var(--c-scrim), 0.88) calc(100% - 2.25rem), transparent);
+  /* The fade above the controls lies over the scene: clicks there belong to it. */
+  pointer-events: none;
+}
+.game-shell__actions-inner > * {
+  pointer-events: auto;
 }
 .game-shell__actions-inner {
   display: flex;

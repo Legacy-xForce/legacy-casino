@@ -7,10 +7,12 @@
  *
  * Query: ?still (bare scene, no HUD: lobby captures)  ?t=<seconds> (frozen clock)
  */
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { FastForward, Minus, Plus, Sparkles } from '@lucide/vue'
 import { sfx } from '@/audio'
+import { fiestaSamples } from '@/audio/fiesta'
+import { GRITOS, gritoSamples } from '@/audio/gritos'
 import Explosivo2D from '@/components/fallback/Explosivo2D.vue'
 import FreeSpinsAward from '@/components/slots/FreeSpinsAward.vue'
 import FreeSpinsCounter from '@/components/slots/FreeSpinsCounter.vue'
@@ -19,7 +21,7 @@ import GameStage from '@/components/stage/GameStage.vue'
 import ActionButton from '@/components/stage/hud/ActionButton.vue'
 import GameShell from '@/components/stage/hud/GameShell.vue'
 import ResultBanner from '@/components/stage/hud/ResultBanner.vue'
-import { tap } from '@/components/stage/hud/shell'
+import { shell, tap } from '@/components/stage/hud/shell'
 import { CALIBRATION, PAY_SYMBOLS, SYMBOLS, type SymbolId } from '@/shared/explosivo'
 import { useExplosivoStore } from '@/stores/explosivo'
 import { useSessionStore } from '@/stores/session'
@@ -106,6 +108,46 @@ const freeSpins = computed(() => game.shown.free || game.shown.freeSpinsLeft > 0
 /** A bought round shows its scatter-trigger spin before handing over the bonus. */
 const bonusIntro = computed(() => !!game.outcome?.bonusBuy && game.presenting && game.shown.spinIndex === 0 && !game.shown.award)
 
+// The band strikes up while the reels work, brighter and quicker through free spins,
+// and plays on for a moment so back-to-back spins do not restart the tune.
+const FREE_SPIN_RATE = 1.0905
+const MUSIC_LINGER_MS = 5000
+let stopMusic: (() => void) | null = null
+let musicRate = 1
+let musicTimer: number | undefined
+function hush() {
+  window.clearTimeout(musicTimer)
+  stopMusic?.()
+  stopMusic = null
+}
+function strikeUp(rate: number) {
+  if (stopMusic && musicRate === rate) return
+  hush()
+  // A muted play is dropped, so ask again on the next change.
+  if (sfx.muted || sfx.musicMuted) return
+  musicRate = rate
+  stopMusic = sfx.play('fiesta-loop', { rate })
+}
+watch([() => game.presenting, freeSpins], ([presenting, free]) => {
+  window.clearTimeout(musicTimer)
+  if (presenting) strikeUp(free ? FREE_SPIN_RATE : 1)
+  else musicTimer = window.setTimeout(hush, MUSIC_LINGER_MS)
+})
+// Either switch coming back on mid-round brings the band straight back.
+watch([() => shell.muted, () => shell.musicMuted], () => {
+  if (shell.musicMuted) hush()
+  else if (game.presenting) strikeUp(freeSpins.value ? FREE_SPIN_RATE : 1)
+})
+onBeforeUnmount(hush)
+// Rendering the tune and the shouts takes a moment, so do it while the room is still loading.
+let warmTimer: number | undefined
+function warm() {
+  fiestaSamples()
+  GRITOS.forEach(gritoSamples)
+}
+onMounted(() => (warmTimer = window.setTimeout(warm, 600)))
+onBeforeUnmount(() => window.clearTimeout(warmTimer))
+
 function spin() {
   if (game.presenting) return
   void game.spin()
@@ -128,7 +170,7 @@ function buyBonus() {
   <div v-if="still" class="ex-still">
     <GameStage ref="stageRef" :factory="factory" :channel="game.channel" :snapshot="game.snapshot" :frozen-time="frozenTime ?? 6" label="Loading the cabinet" @ready="onReady" />
   </div>
-  <GameShell v-else v-model:drawer="drawer" class="ex-neon" title="Esqueleto Explosivo" drawer-title="Paytable and rules" @insets="onInsets">
+  <GameShell v-else v-model:drawer="drawer" class="ex-neon" :class="{ 'is-free': freeSpins }" title="Esqueleto Explosivo" drawer-title="Paytable and rules" music @insets="onInsets">
     <template #stage>
       <div class="ex-stage-wrap">
       <GameStage
@@ -445,6 +487,15 @@ function buyBonus() {
 .ex-intro-enter-active, .ex-intro-leave-active { transition: opacity 220ms ease, transform 220ms ease; }
 /* Below the two rows of HUD buttons on narrow screens. */
 @media (max-width: 767px) { .ex-intro { top: 24%; white-space: nowrap; } }
+
+/* Phones: through free spins the counter takes the place of the bet controls (all
+   disabled then), so it covers neither the band nor the multiplier ladder.
+   116px clears the round spin button under them. */
+@media (max-width: 767px) {
+  .ex-neon.is-free :is(.ex-bet, .ex-ante, .ex-buy) { visibility: hidden; }
+  .ex-neon.is-free :deep(.game-shell__overlay) { z-index: 4; }
+  .ex-neon.is-free :deep([data-testid='free-spins']) { bottom: calc(124px - var(--hud-bottom, 0px)); }
+}
 .ex-intro-enter-from, .ex-intro-leave-to { opacity: 0; transform: translate(-50%, -42%) scale(0.96); }
 @media (prefers-reduced-motion: reduce) { .ex-intro-enter-active, .ex-intro-leave-active { transition: none; } }
 .ex-popup {
@@ -497,9 +548,10 @@ function buyBonus() {
     radial-gradient(70% 60% at 50% 45%, rgb(255 42 138 / 0.14), transparent 70%),
     radial-gradient(120% 90% at 50% 100%, #1a0628, #030008 70%);
 }
+/* The square grid with the band's strip under it, in the proportions of the 3D window. */
 .ex-stage__board {
-  width: min(100%, 640px, calc(100dvh - var(--hud-top, 0px) - var(--hud-bottom, 0px) - 1.5rem));
-  aspect-ratio: 1;
+  width: min(100%, 560px, calc((100dvh - var(--hud-top, 0px) - var(--hud-bottom, 0px) - 1.5rem) / 1.56));
+  aspect-ratio: 1 / 1.56;
 }
 
 .ex-status {

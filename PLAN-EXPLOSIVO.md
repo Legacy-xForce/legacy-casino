@@ -58,9 +58,12 @@ Further research (2026-11-28, for the skin and the feature buy):
   3/4/5 scatters award 10/12/14 free spins; scatters and wild collection matter
   during the feature. We keep our simpler 3+ → 10, 2+ → 5 retrigger contract (§2.4).
 - Thunderkick describes the cast as a "band of bony musicians" and the game was
-  shortlisted for a soundtrack award. We do **not** copy that music: the skulls
-  get an original synthesized mariachi call (`skull-chorus`) when a calavera
-  cluster drops.
+  shortlisted for a soundtrack award. We do **not** copy or trace its artwork or
+  music. The layout follows its look (glossy skulls stacked without tiles, each
+  colour with one prop, a lady as the wild, headless musicians on barrels
+  carrying the columns, a night village), drawn by us, with an original
+  synthesised ranchera (`src/audio/fiesta.ts`) and a mariachi call
+  (`skull-chorus`) when a cluster of the top symbol bursts.
 
 **Adaptation:** the scene now wears an original Día de Muertos night skin
 (violet sky, lit town, papel picado, marigolds) and original synthesized fiesta
@@ -101,6 +104,9 @@ the 2D fallback, the 3D scene and a future server will share.
   Σ(cluster pay × multiplier at that cascade), capped at 2,000× stake.
 
 ### 2.3 Exploding wilds
+
+Symbol ids (`calavera`, `candle`, …) predate the characters; on screen
+`calavera` is El Bigotes, the blue moustache (`SYMBOLS` in `config.ts`).
 
 - A cluster containing the "calavera" symbol leaves behind a Wild at one of its
   positions (chosen by the RNG, seeded and recorded in the outcome).
@@ -272,10 +278,18 @@ M2 cabinet kit; it **is** the M2 look-approval scene, not a second slot scene.
   - Black lacquer and chrome, a striped sunset crown and a calavera medallion
     etched in cyan neon.
   - Magenta light boxes and cyan marquee LEDs.
-  - No characters and no third-party motifs.
-  - This replaces the original brass, marigold and papel-picado skin.
-- **Grid kit:** new `src/three/kit/tileGrid.ts` — 25 instanced tiles with an
-  original symbol atlas, a per-column drop rig and a removal mask. This replaces
+  - Sugar-skull symbols with one art source for 3D and 2D
+    (`src/shared/explosivo/skullArt.ts`). No third-party characters or motifs.
+- **Band:** five headless skeleton musicians stand on barrels, one per column, so
+  each stack of skulls sits on a pair of shoulders. In the slot room the cabinet
+  window runs from the grid down to the barrels over one painted night village
+  (`shared/explosivo/villageArt.ts`, also behind the 2D board), with the ladder
+  as large outlined numbers in front. The lobby cabinet keeps its square window.
+  One skinned mesh in two draw calls. They groove while idle, jump when their
+  column wins, and all join in for free spins and wins. Reduced motion holds the
+  rest pose.
+- **Grid kit:** new `src/three/kit/tileGrid.ts` — 25 instanced cut-out symbols
+  (no tile bodies; lower rows overlap upper ones) with an original symbol atlas, a per-column drop rig and a removal mask. This replaces
   the five drums of the old slot spec; the cabinet, glass, deck, chips and post
   settings are reused from M2.
 - **Timelines (GSAP, seekable, abortable):**
@@ -313,11 +327,22 @@ brand art). It is the WebGL2-less path and the screenshot-diff reference for the
 - Free spins have two cues (`src/components/slots/`): a large alert over the board
   for the length of the `FREE_SPINS` event, and a counter ("N left", "Spin 3 of
   10", "Last spin") beside the cabinet, or above the controls on tall screens,
-  from the award until the round settles.
-- Original Web Audio cues: maracas/tambor-lite clicks for drops, a short brass
-  stab for a cluster, a low boom for an exploding wild, a rising figure for free
+  from the award until the round settles. On phones it takes the place of the bet
+  controls, which are disabled then.
+- Original Web Audio cues: maracas/tambor-lite clicks for drops, a pop with a
+  bony clatter and brass stab for a cluster (`skull-burst`, a step higher with
+  each cascade), a low boom for an exploding wild, a rising figure for free
   spins. No samples from the commercial game; audio starts after a user gesture
   and has a visible mute (PLAN-3D.md §9).
+- Voices (`src/audio/gritos.ts`, our own formant synthesis): a shout per cascade
+  that grows with the chain (¡Eh!, ¡Olé!, ¡Órale!, ¡Ajúa!), the lady's ¡Ay! on a
+  wild, ¡Ay ay ay! on a free-spins award, ¡Ajúa! on a big win and laughter on a
+  huge one. They count as effects, not music.
+- The HUD has a music switch beside the sound switch; it mutes the ranchera only
+  and is remembered.
+- Music (`fiesta-loop`): the band's ranchera plays while a round is on, carries on
+  for five seconds so back-to-back spins do not restart it, and runs faster and
+  higher in free spins. It is rendered once, while the room loads.
 - No flashes faster than three per second; `prefers-reduced-motion` shortens all
   sequences (PLAN-3D.md §9).
 
@@ -327,10 +352,11 @@ brand art). It is the WebGL2-less path and the screenshot-diff reference for the
 
 | Asset | Source |
 | :--- | :--- |
-| Symbols (sugar skull, guitar, trumpet, marigold, tequila, candle, scatter) | Our own SVG, extruded to meshes and baked into an atlas |
+| Symbols (six sugar-skull characters, Explosivo Wild, piñata scatter) | Our own path data, baked into the 3D atlas and drawn as SVG in 2D |
+| Skeleton band and music | Modelled, drawn and synthesised in code |
 | Cabinet engraving, grid frame, chips | Generated in TypeScript or checked-in `bpy` scripts, same as PLAN-3D.md §6 |
 | Textures | CC0 (ambientCG / Poly Haven), listed in `ASSETS.md` |
-| Sound | Web Audio synthesis plus CC0 samples, listed in `ASSETS.md` |
+| Sound | Web Audio synthesis, listed in `ASSETS.md` |
 
 No third-party artwork, logo or music. The game name is kept by group decision
 (see the IP note at the top); every visual and audio asset is ours. Add

@@ -14,14 +14,18 @@ export interface SymbolInfo {
   kind: 'low' | 'high' | 'wild' | 'scatter'
 }
 
-/** Display order: highest pay first. Art is original (see ASSETS.md). */
+/**
+ * Display order: highest pay first. Art is original (see ASSETS.md and
+ * skullArt.ts). The ids key the paytable and weights, so they stay as they were
+ * calibrated; each pay id is now one sugar-skull character.
+ */
 export const SYMBOLS: readonly SymbolInfo[] = [
-  { id: 'calavera', name: 'Calavera', kind: 'high' },
-  { id: 'guitar', name: 'Guitarra', kind: 'high' },
-  { id: 'trumpet', name: 'Trompeta', kind: 'high' },
-  { id: 'tequila', name: 'Tequila', kind: 'low' },
-  { id: 'marigold', name: 'Cempasúchil', kind: 'low' },
-  { id: 'candle', name: 'Vela', kind: 'low' },
+  { id: 'calavera', name: 'El Bigotes', kind: 'high' },
+  { id: 'guitar', name: 'La Rosa', kind: 'high' },
+  { id: 'trumpet', name: 'El Chimuelo', kind: 'high' },
+  { id: 'tequila', name: 'El Rayo', kind: 'low' },
+  { id: 'marigold', name: 'La Flor', kind: 'low' },
+  { id: 'candle', name: 'La Araña', kind: 'low' },
   { id: 'wild', name: 'Explosivo Wild', kind: 'wild' },
   { id: 'scatter', name: 'Piñata', kind: 'scatter' },
 ]

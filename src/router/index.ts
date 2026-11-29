@@ -16,7 +16,10 @@ export const router = createRouter({
     { path: '/games/poker', name: 'poker', component: () => import('@/views/PokerView.vue'), meta: { title: 'Poker', immersive: true } },
     { path: '/lab', name: 'lab', component: () => import('@/views/LabView.vue'), meta: { title: 'Look lab', immersive: true } },
     ...(import.meta.env.DEV
-      ? [{ path: '/hud', name: 'hud', component: () => import('@/components/stage/hud/HudDemo.vue'), meta: { title: 'HUD reference', immersive: true } }]
+      ? [
+          { path: '/hud', name: 'hud', component: () => import('@/components/stage/hud/HudDemo.vue'), meta: { title: 'HUD reference', immersive: true } },
+          { path: '/voices', name: 'voices', component: () => import('@/views/VoicesView.vue'), meta: { title: 'Voice test' } },
+        ]
       : []),
   ],
   scrollBehavior: () => ({ top: 0 }),

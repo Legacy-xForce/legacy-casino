@@ -1,7 +1,8 @@
 /**
  * Tile grid kit: a cluster/cascade board of bevelled tiles in two instanced draw
- * calls (lacquer bodies + atlas faces). Game-agnostic: the scene owns the rules and
- * timelines; this owns the meshes.
+ * calls (lacquer bodies + atlas faces), or one when no body material is given and
+ * the faces are cut out of a transparent atlas. Game-agnostic: the scene owns the
+ * rules and timelines; this owns the meshes.
  *
  *   const grid = new TileGrid({ columns: 5, rows: 5, pitch: 0.2, atlas })
  *   const tile = grid.spawn(cell, col, row)       // a plain object gsap can tween
@@ -45,8 +46,11 @@ export interface TileGridOptions {
   /** Most tiles alive at once (falling-out plus falling-in). */
   capacity?: number
   atlas: TileAtlas
-  /** Body material (gets patched for clipping and dimming). */
-  body: MeshPhysicalMaterial
+  /**
+   * Body material (gets patched for clipping and dimming). Without one the faces
+   * stand free: cut out by the atlas alpha, lower rows overlapping upper ones.
+   */
+  body?: MeshPhysicalMaterial
   /** Strength of the face's own glow (emissive map). */
   selfLit?: number
 }
@@ -84,13 +88,13 @@ export class TileGrid extends Group {
   readonly depth: number
   readonly capacity: number
   readonly tiles: Tile[] = []
-  private readonly bodies: InstancedMesh
+  private readonly bodies: InstancedMesh | null = null
   private readonly faces: InstancedMesh
   private readonly faceMaterial: MeshPhysicalMaterial
-  private readonly bodyMaterial: MeshPhysicalMaterial
   private readonly aCell: InstancedBufferAttribute
   private readonly aFx: InstancedBufferAttribute
   private readonly aBodyFx: InstancedBufferAttribute
+  private readonly cutout: boolean
   private readonly uniforms = {
     uClipTop: { value: 10 },
     uClipBottom: { value: -10 },
@@ -111,18 +115,17 @@ export class TileGrid extends Group {
     this.uniforms.uClipTop.value = this.gridHeight / 2 + this.pitch * 0.02
     this.uniforms.uClipBottom.value = -this.gridHeight / 2 - this.pitch * 0.02
 
-    const { atlas } = options
-    const bodyGeometry = new RoundedBoxGeometry(this.size, this.size, this.depth, 3, this.size * 0.1)
-    const faceSize = this.size * 0.9
+    const { atlas, body } = options
+    this.cutout = !body
+    const faceSize = this.cutout ? this.size : this.size * 0.9
     const faceGeometry = new PlaneGeometry(faceSize, faceSize)
-    faceGeometry.translate(0, 0, this.depth / 2 + 0.0008)
+    if (!this.cutout) faceGeometry.translate(0, 0, this.depth / 2 + 0.0008)
 
     this.aCell = new InstancedBufferAttribute(new Float32Array(this.capacity), 1)
     this.aFx = new InstancedBufferAttribute(new Float32Array(this.capacity * 3), 3)
     this.aBodyFx = new InstancedBufferAttribute(new Float32Array(this.capacity * 3), 3)
     faceGeometry.setAttribute('aCell', this.aCell)
     faceGeometry.setAttribute('aFx', this.aFx)
-    bodyGeometry.setAttribute('aFx', this.aBodyFx)
 
     this.faceMaterial = new MeshPhysicalMaterial({
       name: 'tile-face',
@@ -133,17 +136,22 @@ export class TileGrid extends Group {
       emissiveIntensity: 1,
       roughness: 0.38,
       metalness: 0,
-      clearcoat: 1,
+      clearcoat: this.cutout ? 0.5 : 1,
       clearcoatRoughness: 0.12,
-      specularIntensity: 0.4,
+      specularIntensity: this.cutout ? 0.2 : 0.4,
+      alphaTest: this.cutout ? 0.5 : 0,
     })
     this.patch(this.faceMaterial, true, atlas.columns, atlas.rows)
-    this.bodyMaterial = options.body
-    this.patch(this.bodyMaterial, false, 1, 1)
-
-    this.bodies = new InstancedMesh(bodyGeometry, this.bodyMaterial, this.capacity)
     this.faces = new InstancedMesh(faceGeometry, this.faceMaterial, this.capacity)
+
+    if (body) {
+      const bodyGeometry = new RoundedBoxGeometry(this.size, this.size, this.depth, 3, this.size * 0.1)
+      bodyGeometry.setAttribute('aFx', this.aBodyFx)
+      this.patch(body, false, 1, 1)
+      this.bodies = new InstancedMesh(bodyGeometry, body, this.capacity)
+    }
     for (const mesh of [this.bodies, this.faces]) {
+      if (!mesh) continue
       mesh.count = 0
       mesh.frustumCulled = false
       mesh.userData.noContactShadow = true
@@ -229,11 +237,13 @@ export class TileGrid extends Group {
     const bodyFx = this.aBodyFx.array as Float32Array
     for (const tile of this.tiles) {
       if (!tile.visible || tile.scale <= 0.001) continue
-      this.p.set(tile.x, tile.y - tile.squash * this.size * 0.5 * tile.scale, tile.z)
+      // Free-standing faces overlap their neighbours: the lower one sits in front.
+      const layer = this.cutout ? -tile.y * 0.006 : 0
+      this.p.set(tile.x, tile.y - tile.squash * this.size * 0.5 * tile.scale, tile.z + layer)
       this.q.setFromEuler(this.euler.set(tile.tilt, 0, tile.spin))
       this.s.set(tile.scale * (1 + tile.squash * 0.6), tile.scale * (1 - tile.squash), tile.scale)
       this.m.compose(this.p, this.q, this.s)
-      this.bodies.setMatrixAt(n, this.m)
+      this.bodies?.setMatrixAt(n, this.m)
       this.faces.setMatrixAt(n, this.m)
       cells[n] = tile.cell
       fx[n * 3] = tile.glow
@@ -244,9 +254,11 @@ export class TileGrid extends Group {
       bodyFx[n * 3 + 2] = tile.dim
       n += 1
     }
-    this.bodies.count = n
+    if (this.bodies) {
+      this.bodies.count = n
+      this.bodies.instanceMatrix.needsUpdate = true
+    }
     this.faces.count = n
-    this.bodies.instanceMatrix.needsUpdate = true
     this.faces.instanceMatrix.needsUpdate = true
     this.aCell.needsUpdate = true
     this.aFx.needsUpdate = true
@@ -326,10 +338,10 @@ export class TileGrid extends Group {
   }
 
   dispose(): void {
-    this.bodies.geometry.dispose()
+    this.bodies?.geometry.dispose()
     this.faces.geometry.dispose()
     this.faceMaterial.dispose()
-    this.bodies.dispose()
+    this.bodies?.dispose()
     this.faces.dispose()
     // The body material and atlas textures belong to the caller.
   }

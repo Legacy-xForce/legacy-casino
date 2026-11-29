@@ -21,6 +21,15 @@ export type SfxName =
   | 'slot-scatter'
   | 'bonus-buy'
   | 'skull-chorus'
+  | 'skull-burst'
+  | 'voice-hey'
+  | 'voice-ole'
+  | 'voice-orale'
+  | 'voice-ajua'
+  | 'voice-ayayay'
+  | 'voice-ay'
+  | 'voice-laugh'
+  | 'fiesta-loop'
   | 'coin'
   | 'win-small'
   | 'win-big'
@@ -34,7 +43,6 @@ export type SfxName =
   | 'peg-hit'
   | 'tile-flip'
   | 'tile-drop'
-  | 'cluster-pop'
   | 'wild-boom'
   | 'multiplier-up'
   | 'free-spins'
@@ -54,6 +62,9 @@ export interface Sfx {
   unlock(): void
   setMuted(muted: boolean): void
   readonly muted: boolean
+  /** Silences the music only; effects and voices still play. */
+  setMusicMuted(muted: boolean): void
+  readonly musicMuted: boolean
 }
 
 const engine = createSfx(browserEnvironment())

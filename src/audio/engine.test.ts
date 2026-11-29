@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createSfx, MAX_VOICES, MUTE_STORAGE_KEY } from './engine'
+import { createSfx, MAX_VOICES, MUSIC_MUTE_STORAGE_KEY, MUTE_STORAGE_KEY } from './engine'
 import { sfx, type SfxName } from './index'
 import { SOUNDS } from './sounds'
 import { fakeEnvironment } from './testing/fakeAudio'
 
 const names = Object.keys(SOUNDS) as SfxName[]
-const loops: SfxName[] = ['slot-spin', 'slot-anticipation', 'wheel-spin']
+const loops: SfxName[] = ['slot-spin', 'slot-anticipation', 'wheel-spin', 'fiesta-loop']
 
 function unlocked(stored?: Record<string, string>) {
   const fake = fakeEnvironment(stored)
@@ -107,7 +107,7 @@ describe('every sound', () => {
     expect(created.every((n) => n.disconnected)).toBe(true)
   })
 
-  it('declares exactly the three long sounds as loops', () => {
+  it('declares exactly the four long sounds as loops', () => {
     expect(names.filter((n) => SOUNDS[n].loop).sort()).toEqual([...loops].sort())
   })
 
@@ -219,5 +219,33 @@ describe('hidden tab', () => {
     expect(engine.activeVoices).toBe(0)
     expect(fake.listenerCount).toBe(0)
     expect(context.state).toBe('closed')
+  })
+})
+
+describe('music switch', () => {
+  it('stops the music and leaves effects and voices playing', () => {
+    const { engine, stored, tick } = unlocked()
+    engine.play('fiesta-loop')
+    engine.play('wheel-spin')
+    engine.setMusicMuted(true)
+    expect(stored[MUSIC_MUTE_STORAGE_KEY]).toBe('1')
+    expect(engine.muted).toBe(false)
+    tick(1000)
+    expect(engine.activeVoices).toBe(1)
+    engine.play('fiesta-loop')
+    expect(engine.activeVoices).toBe(1)
+    engine.play('skull-burst')
+    engine.play('voice-ole')
+    expect(engine.activeVoices).toBe(3)
+    engine.setMusicMuted(false)
+    engine.play('fiesta-loop')
+    expect(engine.activeVoices).toBe(4)
+  })
+
+  it('remembers the choice', () => {
+    const { engine } = unlocked({ [MUSIC_MUTE_STORAGE_KEY]: '1' })
+    expect(engine.musicMuted).toBe(true)
+    engine.play('fiesta-loop')
+    expect(engine.activeVoices).toBe(0)
   })
 })
