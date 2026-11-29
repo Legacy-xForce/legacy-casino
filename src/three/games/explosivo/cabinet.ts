@@ -226,10 +226,14 @@ function titleTexture() {
   return canvasTexture(c)
 }
 
-/** Marigold light-box pattern (luminance): flowers and a papel-picado lattice. */
-function panelTexture() {
+/**
+ * Marigold light-box pattern (luminance): flowers and a papel-picado lattice.
+ * `stretch` is the box's height over the grid's: a taller box takes more rosettes.
+ */
+function panelTexture(stretch: number) {
   const W = 160
-  const H = 1024
+  // Whole 128 px repeats, so a rosette sits the same way at both ends.
+  const H = Math.round((1024 * stretch) / 128) * 128
   const { canvas: c, g } = canvas(W, H)
   const glow = g.createLinearGradient(0, 0, W, 0)
   glow.addColorStop(0, '#3a3a3a')
@@ -385,9 +389,9 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
   glass.userData.noContactShadow = true
   group.add(glass)
 
-  // --- Marigold light panels either side of the window.
+  // --- Marigold light panels either side of the window, as tall as it is.
   const panelMaterials: MeshStandardMaterial[] = []
-  const panelMap = track(panelTexture())
+  const panelMap = track(panelTexture(windowH / WINDOW))
   const panelX = WINDOW / 2 + 0.05 + (BODY_W / 2 - WINDOW / 2 - 0.05) / 2
   const panelW = BODY_W / 2 - WINDOW / 2 - 0.1
   for (const s of [-1, 1]) {
@@ -404,9 +408,9 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
       }),
     )
     panelMaterials.push(material)
-    add(new PlaneGeometry(panelW, WINDOW), material, s * panelX, gridY, FRONT + 0.001, false)
-    const trim = new ExtrudeGeometry(frameShape(panelW + 0.022, WINDOW + 0.022, panelW, WINDOW, 0.01, 0.004), { depth: 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 })
-    add(trim, polished, s * panelX, gridY, FRONT)
+    add(new PlaneGeometry(panelW, windowH), material, s * panelX, windowY, FRONT + 0.001, false)
+    const trim = new ExtrudeGeometry(frameShape(panelW + 0.022, windowH + 0.022, panelW, windowH, 0.01, 0.004), { depth: 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 })
+    add(trim, polished, s * panelX, windowY, FRONT)
   }
 
   // --- Multiplier meter band (plaques are built by the meter).
