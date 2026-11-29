@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SEGMENT_COUNT, WHEEL_ORDER } from './config'
-import { landingAngle, mod, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
+import { landingAngle, mod, pointerFor, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
 
 describe('roulette wheel geometry', () => {
   it('has 38 distinct pockets, red/black alternating around the zeroes', () => {
@@ -22,6 +22,15 @@ describe('roulette wheel geometry', () => {
       expect(segmentAtAngle(landingAngle(segment, 0.3))).toBe(segment)
       expect(segmentAtAngle(landingAngle(segment, -0.3))).toBe(segment)
     }
+  })
+
+  it('gives every round a reproducible, varying ball landing place', () => {
+    const first = pointerFor('round-a')
+    expect(pointerFor('round-a')).toBe(first)
+    expect(pointerFor('round-b')).not.toBe(first)
+    expect(first).toBeGreaterThanOrEqual(0)
+    expect(first).toBeLessThan(360)
+    expect(pointerFor(null)).toBe(0)
   })
 
   it('mod handles negative angles', () => {

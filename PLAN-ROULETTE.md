@@ -90,8 +90,11 @@ Payouts are integer chips; `settleRound()` applies the ledger-level cap
 - Ball animation (reference: slow-motion live-roulette footage and the standard
   description of the spin): the ball is launched **against** the wheel's rotation,
   runs the outer rim with a small vertical chatter while losing momentum, then
-  leaves the rim and drops/bounces into the winning pocket. Four whole turns end
-  at the same angle (mod 360) as the pocket, so the drop is always aligned.
+  leaves the rim and drops/bounces into the winning pocket. The landing place on
+  the rim is seeded per round (`pointerFor(roundId)`); the presenter rotates the
+  whole wheel by that amount so the decided pocket is under the ball wherever it
+  stops — the ball no longer always drops at the top. Four whole turns end at the
+  same angle (mod 360), so the drop stays aligned with the pocket.
 - When betting closes, the felt folds out of the way and the free stage band grows;
   the scene reads the new HUD insets and moves the camera in, so the wheel becomes
   the hero during the spin. It returns when the next betting window opens.

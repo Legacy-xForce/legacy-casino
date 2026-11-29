@@ -25,7 +25,7 @@ import {
 import { sfx } from '@/audio'
 import { TIMING } from '@/shared/roulette/config'
 import type { RouletteEvent, RouletteSnapshot } from '@/shared/roulette/events'
-import { wheelAngle } from '@/shared/roulette/wheel'
+import { pointerFor, wheelAngle } from '@/shared/roulette/wheel'
 import type { PlayOptions } from '@/shared/stage'
 import { createTimeline, DisposeBag, playTimeline, wait, type Timeline } from '@/three/core'
 import type { GameScene, PostSettings, StageContext, Viewport } from '@/three/core/types'
@@ -81,6 +81,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   const post: PostSettings = { ...BASE_POST }
 
   let rotor!: Group
+  let pointerGroup!: Group
   let ball!: Mesh
   let coins!: ParticleBurst
   let shadows!: ContactShadows
@@ -93,9 +94,16 @@ export function createRouletteScene(context: StageContext): RouletteScene {
 
   /** Ball runs counter to the wheel around the rim, then drops into the pocket. */
   const ballState = { deg: 0, radius: BALL_R, y: HUB_Y + 0.085 }
+  /** Seeded rim position of the ball for this round, so it does not always drop at the top. */
+  let landingOffset = 0
+
+  function applyOffset(seed: string | null | undefined) {
+    landingOffset = pointerFor(seed)
+    pointerGroup.rotation.y = -MathUtils.degToRad(landingOffset)
+  }
 
   function setRotor(degrees: number) {
-    rotor.rotation.y = -MathUtils.degToRad(degrees)
+    rotor.rotation.y = -MathUtils.degToRad(degrees + landingOffset)
   }
 
   function applyBall() {
@@ -104,7 +112,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   }
 
   function restBall() {
-    ballState.deg = 0
+    ballState.deg = landingOffset
     ballState.radius = 1.04
     ballState.y = HUB_Y + 0.02
     applyBall()
@@ -173,11 +181,14 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     innerMesh.position.y = HUB_Y + 0.045
     scene.add(innerMesh)
 
+    // The marker follows the ball's landing place instead of sitting at the top.
+    pointerGroup = new Group()
+    scene.add(pointerGroup)
     const pointer = bag.track(new ConeGeometry(0.075, 0.2, 4))
     const pointerMesh = new Mesh(pointer, chrome)
     pointerMesh.rotation.x = Math.PI / 2
     pointerMesh.position.set(0, HUB_Y + 0.1, -1.26)
-    scene.add(pointerMesh)
+    pointerGroup.add(pointerMesh)
 
     const ballGeometry = bag.track(new SphereGeometry(0.055, 20, 14))
     const ballMaterial = bag.track(materials.chrome({ roughness: 0.06 }))
@@ -215,6 +226,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     coins = bag.track(new ParticleBurst({ kind: 'coins', count: Math.round(160 * s.particleScale), material: coinMaterial }))
     scene.add(coins)
 
+    applyOffset(null)
     setRotor(0)
     restBall()
     loaded = true
@@ -234,12 +246,12 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     )
     // The ball is launched against the wheel's direction, runs the rim with a
     // tiny vertical chatter, then leaves it and drops/bounces into the pocket.
-    // Four whole turns end at the same angle (mod 360) as the winning pocket.
-    ballState.deg = 0
+    // Four whole turns end at the seeded landing place (mod 360).
+    ballState.deg = landingOffset
     ballState.radius = BALL_R
     ballState.y = HUB_Y + 0.085
     tl.to(ballState, {
-      deg: -1440,
+      deg: landingOffset - 1440,
       duration: duration * 0.86,
       ease: 'power2.out',
       onUpdate: () => {
@@ -262,6 +274,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   async function play(event: RouletteEvent, options: PlayOptions): Promise<void> {
     if (!loaded) return
     if (event.type === 'spin') {
+      applyOffset(event.roundId)
       await playTimeline(spinTimeline(event), options)
       setRotor(event.spin.toAngle)
       restBall()
@@ -285,6 +298,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
 
   function sync(snapshot: RouletteSnapshot) {
     if (!loaded) return
+    applyOffset(snapshot.roundId)
     setRotor(snapshot.angle)
     restBall()
     coins.stop()

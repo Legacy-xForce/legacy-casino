@@ -26,6 +26,17 @@ export function jitterFor(seed: string): number {
   return (createSeededRng(`${seed}:roulette:jitter`).next() * 2 - 1) * MAX_JITTER
 }
 
+/**
+ * Where on the rim the ball comes to rest, in clockwise degrees from the top.
+ * The wheel still lands on the decided pocket (`wheelAngle`); presenters rotate
+ * the whole wheel by this seeded amount so the ball lands in different places.
+ * Every client reproduces it from the round id.
+ */
+export function pointerFor(seed: string | null | undefined): number {
+  if (!seed) return 0
+  return createSeededRng(`${seed}:roulette:pointer`).next() * 360
+}
+
 /** Resting angle in [0, 360) that puts `segment` under the pointer. */
 export function landingAngle(segment: number, jitter = 0): number {
   return mod(-(segment + 0.5 + jitter) * SEGMENT_DEG, 360)
