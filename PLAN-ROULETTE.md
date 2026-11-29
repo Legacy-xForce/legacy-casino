@@ -98,7 +98,9 @@ Payouts are integer chips; `settleRound()` applies the ledger-level cap
   Raised metal **frets** divide all 38 pockets (`detail.ts` in 3D, drawn lines in
   the 2D wheel). `fretBounce()` kicks the ball inward/up each time it crosses one,
   which is what makes the slowing ball hop between pockets (the nonlinearity
-  described in roulette-physics literature). Both views use the same pure function.
+  described in roulette-physics literature). The kick is a damped oscillation that
+  fades with the ball's speed, and `pointerFor()` snaps the final rest near a pocket
+  centre, so the ball never sits on a divider. Both views use the same pure functions.
 - When betting closes, the felt folds out of the way and the free stage band grows;
   the scene reads the new HUD insets and moves the camera in, so the wheel becomes
   the hero during the spin. It returns when the next betting window opens.

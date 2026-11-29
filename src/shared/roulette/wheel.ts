@@ -9,7 +9,8 @@
 import { createSeededRng } from '../rng'
 import { SEGMENT_COUNT, SEGMENT_DEG } from './config'
 
-export const MAX_JITTER = 0.34
+/** Kept small so the resting ball never sits on a divider. */
+export const MAX_JITTER = 0.18
 
 export interface WheelSpin {
   fromAngle: number
@@ -34,16 +35,21 @@ export function jitterFor(seed: string): number {
  */
 export function pointerFor(seed: string | null | undefined): number {
   if (!seed) return 0
-  return createSeededRng(`${seed}:roulette:pointer`).next() * 360
+  const rng = createSeededRng(`${seed}:roulette:pointer`)
+  const pocket = rng.int(SEGMENT_COUNT)
+  // Land near the centre of a pocket, never on the fret between two numbers.
+  const jitter = (rng.next() * 2 - 1) * 0.08
+  return (pocket + 0.5 + jitter) * SEGMENT_DEG
 }
 
 /**
- * Bounce off the frets: 1 when the ball crosses a divider, decaying to 0 as it
- * crosses the pocket. Pure and seekable, so both presenters show the same hops.
+ * Bounce off a fret: a sharp kick at the divider, a small rebound, then rest.
+ * Damped oscillation rather than a flat decay, so the hop reads as a real
+ * collision. Pure and seekable; presenters fade it out as the ball settles.
  */
 export function fretBounce(degrees: number): number {
   const phase = mod(degrees, SEGMENT_DEG) / SEGMENT_DEG
-  return Math.exp(-phase * 7)
+  return Math.exp(-phase * 3.4) * Math.abs(Math.cos(phase * Math.PI * 1.5))
 }
 
 /** Resting angle in [0, 360) that puts `segment` under the pointer. */

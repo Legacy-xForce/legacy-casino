@@ -64,7 +64,9 @@ const dividers = WHEEL_ORDER.map((_, index) => {
   const [x2, y2] = polar(a, 132)
   return { x1, y1, x2, y2 }
 })
-const ballPosition = computed(() => polar(ballDeg.value, ballRadius.value - fretBounce(ballDeg.value) * 5))
+/** Fade the hops out with the ball's speed, so it never rests on a divider. */
+const bounceStrength = ref(0)
+const ballPosition = computed(() => polar(ballDeg.value, ballRadius.value - fretBounce(ballDeg.value) * bounceStrength.value * 5))
 
 /** Jump to a stored state with nothing moving. */
 function sync() {
@@ -74,6 +76,7 @@ function sync() {
   landingOffset.value = pointerFor(state.roundId)
   ballDeg.value = landingOffset.value
   ballRadius.value = 108
+  bounceStrength.value = 0
 }
 
 async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOptions) {
@@ -84,11 +87,13 @@ async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOpti
     landingOffset.value = pointerFor(event.roundId)
     ballDeg.value = landingOffset.value
     ballRadius.value = 116
+    bounceStrength.value = 1
     const duration = event.spin.durationMs
     const roll = (elapsed: number) => {
       angle.value = still ? event.spin.toAngle : wheelAngle(event.spin, elapsed)
       if (still) return
       const u = Math.min(1, elapsed / duration)
+      bounceStrength.value = Math.max(0, 1 - u / 0.86)
       // Four turns against the wheel, slowing down; then drop into the pocket.
       ballDeg.value = landingOffset.value - 1440 * (1 - (1 - u) ** 2)
       const drop = Math.max(0, (u - 0.86) / 0.14)
@@ -102,6 +107,7 @@ async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOpti
     }
     ballDeg.value = landingOffset.value
     ballRadius.value = 108
+    bounceStrength.value = 0
   } else {
     landed.value = event.winningSegment
     angle.value = game.angle

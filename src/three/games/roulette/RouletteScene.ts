@@ -93,6 +93,8 @@ export function createRouletteScene(context: StageContext): RouletteScene {
 
   /** Ball runs counter to the wheel around the rim, then drops into the pocket. */
   const ballState = { deg: 0, radius: BALL_R, y: HUB_Y + 0.055 }
+  /** Fades the fret kicks out as the ball settles, so it never rests on a divider. */
+  const motion = { bounce: 0 }
   /** Seeded rim position of the ball for this round, so it does not always drop at the top. */
   let landingOffset = 0
 
@@ -107,12 +109,13 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   function applyBall() {
     const rad = MathUtils.degToRad(ballState.deg)
     // The frets kick the ball inward and up each time it crosses a divider.
-    const hop = fretBounce(ballState.deg)
+    const hop = fretBounce(ballState.deg) * motion.bounce
     const radius = ballState.radius - hop * 0.07
-    ball.position.set(Math.sin(rad) * radius, ballState.y + hop * 0.035, -Math.cos(rad) * radius)
+    ball.position.set(Math.sin(rad) * radius, ballState.y + hop * 0.04, -Math.cos(rad) * radius)
   }
 
   function restBall() {
+    motion.bounce = 0
     ballState.deg = landingOffset
     ballState.radius = 1.02
     ballState.y = HUB_Y + 0.022
@@ -242,6 +245,8 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     ballState.deg = landingOffset
     ballState.radius = BALL_R
     ballState.y = HUB_Y + 0.055
+    motion.bounce = 1
+    tl.to(motion, { bounce: 0, duration: duration * 0.86, ease: 'power1.in' }, 0)
     tl.to(ballState, {
       deg: landingOffset - 1440,
       duration: duration * 0.86,

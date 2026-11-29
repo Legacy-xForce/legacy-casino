@@ -24,11 +24,12 @@ describe('roulette wheel geometry', () => {
     }
   })
 
-  it('bounces off each fret and settles across the pocket', () => {
+  it('kicks at each fret, rebounds smaller, then settles', () => {
     expect(fretBounce(0)).toBe(1)
     expect(fretBounce(SEGMENT_DEG)).toBeCloseTo(1, 6)
-    expect(fretBounce(SEGMENT_DEG / 2)).toBeLessThan(0.04)
     expect(fretBounce(-SEGMENT_DEG)).toBeCloseTo(1, 6)
+    expect(fretBounce(SEGMENT_DEG / 2)).toBeLessThan(0.2)
+    expect(fretBounce(SEGMENT_DEG * 0.66)).toBeLessThan(fretBounce(SEGMENT_DEG * 0.05))
   })
 
   it('gives every round a reproducible, varying ball landing place', () => {
@@ -37,6 +38,10 @@ describe('roulette wheel geometry', () => {
     expect(pointerFor('round-b')).not.toBe(first)
     expect(first).toBeGreaterThanOrEqual(0)
     expect(first).toBeLessThan(360)
+    // A resting ball sits near a pocket centre, never on a divider.
+    const phase = mod(first, SEGMENT_DEG) / SEGMENT_DEG
+    expect(phase).toBeGreaterThan(0.4)
+    expect(phase).toBeLessThan(0.6)
     expect(pointerFor(null)).toBe(0)
   })
 
