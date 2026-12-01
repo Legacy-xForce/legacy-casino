@@ -350,7 +350,7 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     const hero = shot === 'hero'
     const fov = portrait ? 36 : 30
     const tan = Math.tan((fov * Math.PI) / 360)
-    const free = hero ? 1 : Math.max(0.5, (height - insets.top - insets.bottom) / height)
+    const free = hero ? 1 : Math.max(0.7, (height - insets.top - insets.bottom) / height)
     const usedTop = hero ? 0 : insets.top
     const usedBottom = hero ? 0 : insets.bottom
     const top = SLOT_Y + SLOT_H / 2 + (hero ? 0.4 : portrait ? 0.08 : 0.12)
