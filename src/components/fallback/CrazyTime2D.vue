@@ -304,8 +304,8 @@ defineExpose({ present, sync })
               </div>
             </div>
             <div class="cf__coin" :class="{ flipping: coin.flipping, won: coin.winner === 'red', lost: coin.winner === 'blue' }">
-              <span class="cf__coin__face" :style="{ background: coin.winner === 'blue' ? 'radial-gradient(circle at 35% 30%, #60a5fa, #1d4ed8 70%)' : 'radial-gradient(circle at 35% 30%, #f87171, #b91c1c 70%)' }">
-                {{ coin[coin.winner ?? 'red'] }}×
+              <span class="cf__coin__face" :class="{ hidden: coin.flipping }" :style="{ background: coin.winner === 'blue' ? 'radial-gradient(circle at 35% 30%, #60a5fa, #1d4ed8 70%)' : 'radial-gradient(circle at 35% 30%, #f87171, #b91c1c 70%)' }">
+                {{ coin.winner ? `${coin[coin.winner]}×` : coin.flipping ? '' : (coin[coin.winner ?? 'red'] ? `${coin[coin.winner ?? 'red']}×` : '?') }}
               </span>
             </div>
           </div>
@@ -577,6 +577,10 @@ button.ct2d__tile--back:hover {
   text-transform: uppercase;
   text-align: center;
   color: var(--c-muted);
+}
+.hidden {
+  opacity: 0;
+  pointer-events: none;
 }
 .tile {
   animation: reveal 0.35s ease-out both;
