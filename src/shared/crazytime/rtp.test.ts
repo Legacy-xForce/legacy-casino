@@ -27,10 +27,10 @@ describe('return per spot', () => {
       TWO: 0.9382,
       FIVE: 0.9792,
       TEN: 0.9569,
-      COIN_FLIP: 0.6718,
-      CASH_HUNT: 0.6662,
-      PACHINKO: 0.9644,
-      CRAZY_TIME: 0.2078,
+      COIN_FLIP: 0.6744,
+      CASH_HUNT: 0.6799,
+      PACHINKO: 0.9838,
+      CRAZY_TIME: 0.2097,
     })
   })
 

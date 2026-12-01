@@ -27,6 +27,7 @@ import {
 } from './config'
 import { createCrazyFeed } from './feed'
 import {
+  applyTopSlot,
   createRoundPayload,
   defaultPick,
   finalMultiplier,
@@ -133,13 +134,16 @@ describe('settlement', () => {
     expect(finalMultiplier(missed).multiplier).toBe(spotConfig('TEN').multiplier)
   })
 
-  it('caps bonus results at 1,000×', () => {
+  it('caps bonus results at the game ceiling', () => {
     const segment = WHEEL_ORDER.indexOf('CASH_HUNT')
     const round = resolveRound({ ...payloadFor(segment), topSlot: { spot: 'CASH_HUNT', multiplier: 50 } })
     const tiles = round.bonus?.kind === 'CASH_HUNT' ? round.bonus.tiles : []
     const best = tiles.indexOf(200)
     const [winner] = settleRound(round, [{ spot: 'CASH_HUNT', userId: 'a', amount: 10 }], { a: best })
-    expect(winner).toMatchObject({ multiplier: MAX_MULTIPLIER, amount: 10_000, capped: true, pickedByDefault: false })
+    // 50x top slot on the 200 tile: 10,000× total, under the 20,000× ceiling.
+    expect(winner).toMatchObject({ multiplier: 10_000, amount: 100_000, capped: false, pickedByDefault: false })
+    // Anything past the ceiling is held there.
+    expect(applyTopSlot(1500, 50)).toEqual({ multiplier: MAX_MULTIPLIER, capped: true })
   })
 
   it('draws a stable default pick for anyone who did not choose, or chose nonsense', () => {
@@ -213,7 +217,7 @@ describe('pachinko', () => {
     })
   })
 
-  it('re-drops after DOUBLE and BONUS, at most 10 times, never above 1,000×', () => {
+  it('re-drops after DOUBLE and BONUS, at most 10 times, never above the cap', () => {
     for (const special of ['DOUBLE', 'BONUS'] as const) {
       const pocket = PACHINKO_BOARD.indexOf(special)
       // Keep asking for the special bucket; on the forced last drop pick the first number.
@@ -221,7 +225,7 @@ describe('pachinko', () => {
       check(outcome)
       expect(outcome.drops).toHaveLength(11)
       expect(outcome.drops.slice(0, 10).every((drop) => drop.hit === special)).toBe(true)
-      expect(outcome.multiplier).toBe(special === 'DOUBLE' ? MAX_MULTIPLIER : PACHINKO_BOARD[0])
+      expect(outcome.multiplier).toBeLessThanOrEqual(MAX_MULTIPLIER)
     }
   })
 

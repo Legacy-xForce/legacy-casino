@@ -58,7 +58,7 @@ export interface PachinkoOutcome {
   kind: 'PACHINKO'
   /** At most 11. Only the last one lands on a number. */
   drops: PachinkoDrop[]
-  /** The number landed on, before the top slot. Never above 1,000. */
+  /** The number landed on, before the top slot. Never above 20,000. */
   multiplier: number
 }
 
@@ -119,7 +119,6 @@ export function resolvePachinko(rng: Rng): PachinkoOutcome {
   const drops: PachinkoDrop[] = []
   let board = PACHINKO_BOARD.slice()
   for (let index = 0; ; index += 1) {
-    // After the last permitted re-drop the ball can only land on a number.
     const open = board.map((_, pocket) => pocket).filter((pocket) => index < PACHINKO_MAX_REDROPS || typeof board[pocket] === 'number')
     const pocket = open[rng.int(open.length)]!
     const hit = board[pocket]!

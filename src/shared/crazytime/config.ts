@@ -109,10 +109,10 @@ export const FLAPPER_COLORS: readonly FlapperColor[] = ['green', 'blue', 'yellow
 export const FLAPPER_OFFSETS: Record<FlapperColor, number> = { green: -18, blue: 0, yellow: 18 }
 
 /** No result pays more than this multiple of the stake, top slot included. */
-export const MAX_MULTIPLIER = 1000
+export const MAX_MULTIPLIER = 20_000
 
 export const TIMING = {
-  bettingSeconds: 20,
+  bettingSeconds: 15,
   spinMs: 8000,
   /** The top slot reels come to rest this long after the spin starts. */
   topSlotStopMs: 3200,
