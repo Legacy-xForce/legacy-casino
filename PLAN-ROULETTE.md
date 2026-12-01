@@ -93,18 +93,19 @@ Payouts are integer chips; `settleRound()` applies the ledger-level cap
   leaves the rim and drops/bounces into the winning pocket. The landing place on
   the rim is seeded per round (`pointerFor(roundId)`); the presenter rotates the
   whole wheel by that amount so the decided pocket is under the ball wherever it
-  stops — the ball no longer always drops at the top. Four whole turns end at the
-  same angle (mod 360), so the drop stays aligned with the pocket.
-  Raised metal **frets** divide all 38 pockets (`detail.ts` in 3D, drawn lines in
-  the 2D wheel). `fretBounce()` kicks the ball inward/up each time it crosses one,
-  which is what makes the slowing ball hop between pockets (the nonlinearity
-  described in roulette-physics literature). The kick is a damped oscillation that
-  fades with the ball's speed, is continuous across each divider (no one-frame snap),
-  and `fretDeflection()` briefly knocks the ball backwards (then forwards) so it
-  changes direction like a real collision (up to ~7° of backward kick, held while
-  the ball circulates and faded only at the drop),
-  and `pointerFor()` snaps the final rest near a pocket
-  centre, so the ball never sits on a divider. Both views use the same pure functions.
+  stops — the ball no longer always drops at the top. The wheel's seeded `jitter`
+  is kept separate from the ball's rest angle, so the pocket **centre** ends up
+  under the ball and it can never sit on a fret.
+  The ball itself (`shared/roulette/ball.ts`) is a real deterministic simulation in
+  the rotor's frame, not a scripted curve: a fixed-step integrator gives it angular
+  speed, rolling drag, height and vertical velocity. While fast it rides above the
+  raised metal **frets** (`detail.ts` in 3D, drawn lines in the 2D wheel); as it
+  slows it drops into the number ring, and every fret it strikes while low reflects
+  its angular velocity with restitution and adds an upward hop. So it genuinely
+  changes direction on contact, bounces back one or two pockets, hops over frets,
+  and loses energy until it settles. The launch speed is solved per round so the
+  run ends on the decided pocket, and both views read the same sampled run, so a
+  late joiner sees the identical frames. Fret strikes are also emitted as sound cues.
 - When betting closes, the felt folds out of the way and the free stage band grows;
   the scene reads the new HUD insets and moves the camera in, so the wheel becomes
   the hero during the spin. It returns when the next betting window opens.

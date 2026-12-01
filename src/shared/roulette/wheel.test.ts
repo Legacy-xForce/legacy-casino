@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SEGMENT_COUNT, SEGMENT_DEG, WHEEL_ORDER } from './config'
-import { fretBounce, fretDeflection, jitterFor, landingAngle, mod, pointerFor, restingBallAngle, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
+import { jitterFor, landingAngle, mod, pointerFor, restingBallAngle, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
 
 describe('roulette wheel geometry', () => {
   it('has 38 distinct pockets, red/black alternating around the zeroes', () => {
@@ -22,23 +22,6 @@ describe('roulette wheel geometry', () => {
       expect(segmentAtAngle(landingAngle(segment, 0.3))).toBe(segment)
       expect(segmentAtAngle(landingAngle(segment, -0.3))).toBe(segment)
     }
-  })
-
-  it('kicks at each fret, rebounds smaller, then settles', () => {
-    expect(fretBounce(0)).toBe(1)
-    expect(fretBounce(SEGMENT_DEG)).toBeCloseTo(1, 6)
-    expect(fretBounce(-SEGMENT_DEG)).toBeCloseTo(1, 6)
-    expect(fretBounce(SEGMENT_DEG / 2)).toBeLessThan(0.2)
-    expect(fretBounce(SEGMENT_DEG * 0.66)).toBeLessThan(fretBounce(SEGMENT_DEG * 0.05))
-    // Continuous across a divider: no one-frame snap that reads as lag.
-    expect(Math.abs(fretBounce(-0.01) - fretBounce(0.01))).toBeLessThan(0.01)
-  })
-
-  it('knocks the ball backwards then forwards at each fret', () => {
-    expect(Math.abs(fretDeflection(0))).toBeLessThan(0.01)
-    expect(fretDeflection(SEGMENT_DEG * 0.25)).toBeGreaterThan(1)
-    expect(fretDeflection(SEGMENT_DEG * 0.75)).toBeLessThan(-0.2)
-    expect(Math.abs(fretDeflection(SEGMENT_DEG))).toBeLessThan(0.01)
   })
 
   it('rests the ball at the pocket centre, not on a fret', () => {

@@ -43,11 +43,6 @@ export function pointerFor(seed: string | null | undefined): number {
 }
 
 /**
- * Bounce off a fret: a sharp kick at the divider, a small rebound, then rest.
- * Damped oscillation rather than a flat decay, so the hop reads as a real
- * collision. Pure and seekable; presenters fade it out as the ball settles.
- */
-/**
  * Exact world angle of the winning pocket's centre for a round. The rotor lands
  * with `jitterFor(seed)` offset from the centre, so the resting ball must be
  * shifted by the same amount — otherwise it can come to rest on a fret.
@@ -55,30 +50,6 @@ export function pointerFor(seed: string | null | undefined): number {
 export function restingBallAngle(seed: string | null | undefined): number {
   if (!seed) return 0
   return mod(pointerFor(seed) - jitterFor(seed) * SEGMENT_DEG, 360)
-}
-
-export function fretPhase(degrees: number): number {
-  return mod(degrees, SEGMENT_DEG) / SEGMENT_DEG
-}
-
-export function fretBounce(degrees: number): number {
-  const phase = fretPhase(degrees)
-  // Distance to the nearest fret: 0 on the divider, 1 at the pocket centre.
-  // Using both sides keeps the pulse continuous as the ball crosses — no snap.
-  const distance = Math.min(phase, 1 - phase) * 2
-  return Math.exp(-distance * 3.6) * (0.5 + 0.5 * Math.cos(distance * Math.PI * 2))
-}
-
-/**
- * Tangential deflection after a fret collision, in degrees. The ball is knocked
- * backwards, then rolls forward again — continuous across the divider and zero
- * at rest, so alignment with the winning pocket is preserved.
- */
-export function fretDeflection(degrees: number): number {
-  const phase = fretPhase(degrees)
-  // A wall-like kick: pushed back hard just after the hit, a smaller forward
-  // rebound, and zero again at the next fret (continuous, so no frame snap).
-  return Math.sin(phase * Math.PI * 2) * Math.exp(-phase * 1.2) * 7
 }
 
 /** Resting angle in [0, 360) that puts `segment` under the pointer. */

@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import { SEGMENT_DEG } from './config'
+import { pointerFor, planSpin, mod, restingBallAngle } from './wheel'
+import { buildBallRun } from './ball'
+
+/** Signed distance between two angles, in (-180, 180]. */
+function delta(a: number, b: number): number {
+  return mod(a - b + 180, 360) - 180
+}
+
+function run(seed: string, segment: number, from = 0, durationMs = 6500) {
+  const spin = planSpin(from, segment, seed, durationMs)
+  return { spin, ball: buildBallRun(seed, spin) }
+}
+
+describe('roulette ball physics', () => {
+  it('is deterministic and seekable', () => {
+    const spin = planSpin(12, 7, 'round-a', 6500)
+    const first = buildBallRun('round-a', spin)
+    const second = buildBallRun('round-a', spin)
+    for (let t = 0; t <= 6500; t += 37) {
+      expect(first.at(t)).toEqual(second.at(t))
+    }
+    expect(first.at(-500)).toEqual(first.at(0))
+    expect(first.at(99999)).toEqual({
+      angle: first.at(6500).angle,
+      y: 0,
+      radius: first.at(6500).radius,
+      speed: 0,
+    })
+  })
+
+  it('settles on the centre of the winning pocket for every round', () => {
+    const rounds = [
+      ['RU-D1-abc', 7, 12],
+      ['RU-D2-def', 0, 100],
+      ['RU-D3-ghi', 19, 250],
+      ['RU-D4-jkl', 37, 40],
+      ['RU-D5-mno', 25, 300],
+      ['RU-D6-pqr', 11, 175],
+    ] as const
+    for (const [seed, segment, from] of rounds) {
+      const { spin, ball } = run(seed, segment, from)
+      const frame = ball.at(spin.durationMs)
+      // Local angle lands on (segment + 0.5) segments: dead centre of the pocket.
+      const phase = mod(frame.angle, SEGMENT_DEG) / SEGMENT_DEG
+      expect(phase).toBeCloseTo(0.5, 4)
+      expect(Math.floor(mod(frame.angle, 360) / SEGMENT_DEG)).toBe(segment)
+      // Add the wheel's final turn and its seeded offset: the presenter's rest
+      // angle must match, or the ball would be drawn on a fret.
+      const world = frame.angle + spin.toAngle + pointerFor(seed)
+      expect(Math.abs(delta(world, restingBallAngle(seed)))).toBeLessThan(1e-6)
+      expect(frame.speed).toBe(0)
+      expect(frame.y).toBe(0)
+    }
+  })
+
+  it('never leaves the ball on a divider', () => {
+    for (const seed of ['RU-A', 'RU-B', 'RU-C', 'RU-D']) {
+      const { spin, ball } = run(seed, 5)
+      const frame = ball.at(spin.durationMs)
+      const phase = mod(frame.angle, SEGMENT_DEG) / SEGMENT_DEG
+      expect(phase).toBeCloseTo(0.5, 4)
+    }
+  })
+
+  it('bounces off frets and changes direction several times', () => {
+    const { spin, ball } = run('RU-bounce', 7)
+    expect(ball.hits.length).toBeGreaterThanOrEqual(3)
+    expect(ball.peak).toBeGreaterThan(0.02)
+
+    let previous = ball.at(0).angle
+    let direction = 0
+    let reversals = 0
+    for (let t = 4; t <= spin.durationMs; t += 4) {
+      const angle = ball.at(t).angle
+      const step = angle - previous
+      previous = angle
+      if (Math.abs(step) < 0.15) continue
+      const sign = Math.sign(step)
+      if (direction !== 0 && sign !== direction) reversals += 1
+      direction = sign
+    }
+    expect(reversals).toBeGreaterThanOrEqual(2)
+  })
+
+  it('rides high while fast, then drops and hops low', () => {
+    const { spin, ball } = run('RU-hop', 23)
+    const start = ball.at(0)
+    const end = ball.at(spin.durationMs)
+    // On the rim the ball is lifted above the pocket floor; at rest it is seated.
+    expect(start.y).toBeGreaterThan(0.02)
+    expect(end.y).toBe(0)
+    // It must be moving at the start and stopped at the end.
+    expect(start.speed).toBeGreaterThan(500)
+    expect(end.speed).toBe(0)
+    // A fret strike lifts it again after the drop.
+    const hit = ball.hits[0]!
+    let highest = 0
+    for (let t = hit.atMs; t < hit.atMs + 220; t += 4) highest = Math.max(highest, ball.at(t).y)
+    expect(highest).toBeGreaterThan(0.015)
+  })
+})
