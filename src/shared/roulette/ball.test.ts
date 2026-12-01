@@ -13,6 +13,30 @@ function run(seed: string, segment: number, from = 0, durationMs = 6500) {
   return { spin, ball: buildBallRun(seed, spin) }
 }
 
+/** Direction runs of the ball's rotor-frame angle, in degrees. */
+function directionRuns(ball: ReturnType<typeof buildBallRun>, fromMs: number, toMs: number, step = 4) {
+  const runs: { dir: number; deg: number }[] = []
+  let previous = ball.at(fromMs).angle
+  let dir = 0
+  let start = previous
+  for (let t = fromMs + step; t <= toMs; t += step) {
+    const angle = ball.at(t).angle
+    const stepDeg = angle - previous
+    previous = angle
+    if (Math.abs(stepDeg) < 0.05) continue
+    const sign = Math.sign(stepDeg)
+    if (dir === 0) {
+      dir = sign
+      start = angle
+    } else if (sign !== dir) {
+      runs.push({ dir, deg: angle - start })
+      dir = sign
+      start = angle
+    }
+  }
+  return runs
+}
+
 describe('roulette ball physics', () => {
   it('is deterministic and seekable', () => {
     const spin = planSpin(12, 7, 'round-a', 6500)
@@ -82,6 +106,25 @@ describe('roulette ball physics', () => {
       direction = sign
     }
     expect(reversals).toBeGreaterThanOrEqual(2)
+  })
+
+  it('rebounds backwards across the pockets after a fret hit', () => {
+    // A real ball does not always carry on: a square hit on a fret sends it
+    // back over the numbers. Every round must show at least one clear rebound,
+    // and different rounds rattle differently.
+    const seeds = ['RU-R1', 'RU-R2', 'RU-R3', 'RU-R4', 'RU-R5']
+    const biggest: number[] = []
+    for (const seed of seeds) {
+      const { spin, ball } = run(seed, 9)
+      const runs = directionRuns(ball, ball.hits[0]!.atMs, spin.durationMs)
+      const backwards = runs.filter((r) => r.dir < 0)
+      expect(backwards.length).toBeGreaterThanOrEqual(1)
+      biggest.push(Math.max(...backwards.map((r) => -r.deg)))
+    }
+    // At least a pocket's worth of travel in the wrong direction.
+    expect(Math.min(...biggest)).toBeGreaterThan(SEGMENT_DEG * 0.7)
+    // The pattern is not identical every round (seeded, not scripted).
+    expect(new Set(biggest.map((d) => d.toFixed(1))).size).toBeGreaterThan(1)
   })
 
   it('rides high while fast, then drops and hops low', () => {

@@ -29,8 +29,12 @@ export const BALL_RIM_R = 1.08
 
 /** The ball clears the frets above this height above its resting centre. */
 const FRET_CLEAR = 0.008
-/** Faster than this (deg/s) the ball rides the rim above the frets. */
-const RIDE_SPEED = 240
+/**
+ * Faster than this (deg/s) the ball rides the rim above the frets. It is tuned
+ * so the ball drops once the wheel itself has slowed: the rebound is then clear
+ * of the rotor's own rotation and reads as a real bounce on the numbers.
+ */
+const RIDE_SPEED = 180
 /** Ride height above the resting centre, metres. */
 const RIDE_HEIGHT = 0.03
 /** Gravity on the miniature wheel: a hop lasts a tenth of a second, so it reads. */
@@ -38,13 +42,15 @@ const GRAVITY = 9.5
 /** Vertical bounce kept when the ball lands. */
 const FLOOR_RESTITUTION = 0.4
 /** Angular speed kept when the ball hits a fret. */
-const FRET_RESTITUTION = 0.72
+const FRET_RESTITUTION = 0.92
+/** How much a fret impact can vary from hit to hit, seeded per round. */
+const FRET_VARIANCE = 0.12
 /** Upward speed added by a fret hit, at full impact. */
-const HOP_SPEED = 0.72
+const HOP_SPEED = 0.95
 /** Rolling friction while on the rim, and once it is rattling in the pockets. */
 const RIM_DRAG = 0.55
-const POCKET_DRAG = 1.3
-const ROLL_FRICTION = 9
+const POCKET_DRAG = 1.1
+const ROLL_FRICTION = 8.5
 /** Below this the ball is at rest. */
 const STOP_SPEED = 4
 
@@ -112,10 +118,12 @@ function smoothstep(value: number): number {
  * Integrate one ball run for a given launch speed (deg/s, sign ignored). When
  * `keep` is set it also records the frames the presenters will read.
  */
-function simulate(startAngle: number, launchSpeed: number, durationMs: number, keep: boolean): Simulation {
+function simulate(seed: string, startAngle: number, launchSpeed: number, durationMs: number, keep: boolean): Simulation {
   const duration = durationMs / 1000
   const frames = keep ? Math.floor(durationMs / SAMPLE_MS) + 1 : 0
   const samples = keep ? { angle: [] as number[], y: [] as number[], radius: [] as number[], speed: [] as number[] } : undefined
+  /** One draw per actual collision: every wheel's frets are slightly different. */
+  const fretRng = createSeededRng(`${seed}:roulette:fret`)
 
   let angle = startAngle
   let speed = -launchSpeed
@@ -180,10 +188,15 @@ function simulate(startAngle: number, launchSpeed: number, durationMs: number, k
       const fret = speed < 0 ? before : after
       const wall = fret * SEGMENT_DEG
       const impact = Math.abs(speed)
-      const hop = HOP_SPEED * clamp01(impact / RIDE_SPEED)
+      // Frets are not identical: a slightly square blow rebounds hard, a
+      // glancing one barely turns the ball. Seeded per hit, so the run stays
+      // reproducible while each round rattles differently.
+      const wobble = fretRng.next() * 2 - 1
+      const restitution = Math.min(1, FRET_RESTITUTION + wobble * FRET_VARIANCE)
+      const hop = HOP_SPEED * clamp01(impact / RIDE_SPEED) * (1 + 0.2 * wobble)
       // Reflect back into the pocket it came from, a hair off the wall.
       angle = wall + (speed < 0 ? 0.02 : -0.02)
-      speed = -speed * FRET_RESTITUTION
+      speed = -speed * restitution
       if (hop > vy) {
         vy = hop
         y = Math.max(y, 0.002)
@@ -232,7 +245,7 @@ export function buildBallRun(seed: string, spin: WheelSpin): BallRun {
     const step = (hi - lo) / (steps - 1)
     for (let i = 0; i < steps; i += 1) {
       const launch = lo + step * i
-      const sim = simulate(start, launch, spin.durationMs, false)
+      const sim = simulate(seed, start, launch, spin.durationMs, false)
       const value = score(sim, target)
       if (!best || value < best.score) best = { sim, speed: launch, score: value }
     }
@@ -242,7 +255,7 @@ export function buildBallRun(seed: string, spin: WheelSpin): BallRun {
   }
 
   const winner = best!.sim
-  const solved = simulate(start, best!.speed, spin.durationMs, true).samples!
+  const solved = simulate(seed, start, best!.speed, spin.durationMs, true).samples!
 
   // Where the run ends, expressed as the angle congruent to the target.
   const restAngle = winner.finalAngle + signedDiff(target, winner.finalAngle)

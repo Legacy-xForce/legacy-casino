@@ -98,14 +98,17 @@ Payouts are integer chips; `settleRound()` applies the ledger-level cap
   under the ball and it can never sit on a fret.
   The ball itself (`shared/roulette/ball.ts`) is a real deterministic simulation in
   the rotor's frame, not a scripted curve: a fixed-step integrator gives it angular
-  speed, rolling drag, height and vertical velocity. While fast it rides above the
-  raised metal **frets** (`detail.ts` in 3D, drawn lines in the 2D wheel); as it
-  slows it drops into the number ring, and every fret it strikes while low reflects
-  its angular velocity with restitution and adds an upward hop. So it genuinely
-  changes direction on contact, bounces back one or two pockets, hops over frets,
-  and loses energy until it settles. The launch speed is solved per round so the
-  run ends on the decided pocket, and both views read the same sampled run, so a
-  late joiner sees the identical frames. Fret strikes are also emitted as sound cues.
+  speed, rolling drag, height and vertical velocity. While fast it rides the outer
+  rim above the raised metal **frets** (`detail.ts` in 3D, drawn lines in the 2D
+  wheel); once the wheel has slowed it drops into the number ring, and every fret it
+  strikes while low reflects its angular velocity with restitution and adds an upward
+  hop. The rebound is not uniform: each impact's restitution and hop are drawn from a
+  seeded per-hit sequence, so a square hit sends the ball **backwards** one to two
+  pockets like the slow-motion footage, while a glancing hit barely turns it and hops
+  it over the next divider. It rattles, changes direction several times, and loses
+  energy until it settles. The launch speed is solved per round so the run ends on the
+  decided pocket, and both views read the same sampled run, so a late joiner sees the
+  identical frames. Fret strikes are also emitted as sound cues.
 - When betting closes, the felt folds out of the way and the free stage band grows;
   the scene reads the new HUD insets and moves the camera in, so the wheel becomes
   the hero during the spin. It returns when the next betting window opens.
