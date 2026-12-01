@@ -154,10 +154,10 @@ describe('roulette ball physics', () => {
     // It must be moving at the start and stopped at the end.
     expect(start.speed).toBeGreaterThan(500)
     expect(end.speed).toBe(0)
-    // A fret strike lifts it again after the drop.
+    // A fret strike lifts it again after the drop — a clear hop, not a twitch.
     const hit = ball.hits[0]!
     let highest = 0
-    for (let t = hit.atMs; t < hit.atMs + 220; t += 4) highest = Math.max(highest, ball.at(t).y)
-    expect(highest).toBeGreaterThan(0.015)
+    for (let t = hit.atMs; t < hit.atMs + 300; t += 4) highest = Math.max(highest, ball.at(t).y)
+    expect(highest).toBeGreaterThan(0.06)
   })
 })

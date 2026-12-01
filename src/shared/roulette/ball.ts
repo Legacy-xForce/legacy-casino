@@ -44,9 +44,9 @@ const FLOOR_RESTITUTION = 0.4
 /** Angular speed kept when the ball hits a fret. The rest is lost as a bounce. */
 const FRET_RESTITUTION = 0.75
 /** How much a fret impact can vary from hit to hit, seeded per round. */
-const FRET_VARIANCE = 0.16
+const FRET_VARIANCE = 0.22
 /** Upward speed added by a fret hit, at full impact. */
-const HOP_SPEED = 2.2
+const HOP_SPEED = 2.6
 /** Rolling friction while on the rim, and once it is rattling in the pockets. */
 const RIM_DRAG = 0.55
 const POCKET_DRAG = 1
