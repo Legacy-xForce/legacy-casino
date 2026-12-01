@@ -127,6 +127,23 @@ describe('roulette ball physics', () => {
     expect(new Set(biggest.map((d) => d.toFixed(1))).size).toBeGreaterThan(1)
   })
 
+  it('loses real speed on every fret it hits', () => {
+    // The rattle has to read as slowing down, not as the ball snapping to a
+    // stop: each wall takes a clear bite out of the angular speed.
+    for (const seed of ['RU-S1', 'RU-S2', 'RU-S3']) {
+      const { ball } = run(seed, 14)
+      expect(ball.hits.length).toBeGreaterThanOrEqual(3)
+      for (const hit of ball.hits) {
+        const before = ball.at(hit.atMs - 8).speed
+        const after = ball.at(hit.atMs + 8).speed
+        if (before < 20) continue
+        // A visible bite, but it never stops dead on the wall.
+        expect(after).toBeLessThan(before * 0.95)
+        expect(after).toBeGreaterThan(before * 0.4)
+      }
+    }
+  })
+
   it('rides high while fast, then drops and hops low', () => {
     const { spin, ball } = run('RU-hop', 23)
     const start = ball.at(0)

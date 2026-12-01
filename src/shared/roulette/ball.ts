@@ -37,20 +37,20 @@ const FRET_CLEAR = 0.008
 const RIDE_SPEED = 180
 /** Ride height above the resting centre, metres. */
 const RIDE_HEIGHT = 0.03
-/** Gravity on the miniature wheel: a hop lasts a tenth of a second, so it reads. */
-const GRAVITY = 9.5
+/** Gravity on the miniature wheel: a hop is short and crisp, so it reads. */
+const GRAVITY = 22
 /** Vertical bounce kept when the ball lands. */
 const FLOOR_RESTITUTION = 0.4
-/** Angular speed kept when the ball hits a fret. */
-const FRET_RESTITUTION = 0.92
+/** Angular speed kept when the ball hits a fret. The rest is lost as a bounce. */
+const FRET_RESTITUTION = 0.75
 /** How much a fret impact can vary from hit to hit, seeded per round. */
-const FRET_VARIANCE = 0.12
+const FRET_VARIANCE = 0.16
 /** Upward speed added by a fret hit, at full impact. */
-const HOP_SPEED = 0.95
+const HOP_SPEED = 2.2
 /** Rolling friction while on the rim, and once it is rattling in the pockets. */
 const RIM_DRAG = 0.55
-const POCKET_DRAG = 1.1
-const ROLL_FRICTION = 8.5
+const POCKET_DRAG = 1
+const ROLL_FRICTION = 4
 /** Below this the ball is at rest. */
 const STOP_SPEED = 4
 
