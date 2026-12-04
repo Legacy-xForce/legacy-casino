@@ -15,6 +15,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck + production build
 npm run typecheck
+npm run format     # Prettier; CI runs format:check
 ```
 
 ## Screenshots

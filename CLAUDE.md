@@ -5,7 +5,7 @@ on local mock data; no backend. Plan: `PLAN.md` is the single plan
 (status, ordered roadmap, spec). Read its §0 first; keep §S and §R current.
 
 ## Commands
-- `npm run typecheck`, `npm run test`, `npm run build`
+- `npm run format:check` (fix with `npm run format`), `npm run typecheck`, `npm run test`, `npm run build`: all run in CI
 - Screenshots: `node scripts/shot.mjs --url http://localhost:5173/<route> --out <file.png>` (`--mobile`, `--click`, `--eval`, `--frames`)
 
 ## Layout

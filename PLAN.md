@@ -33,15 +33,15 @@ Checks run on 2026-12-04 (including the uncommitted change):
 | `npm run typecheck` | passes |
 | `npm test` | 31 files, 417 tests pass |
 | `vite build` | passes; entry chunk 385 kB / 135 kB gzip; largest lazy chunk 741 kB / 267 kB gzip (post-processing); Vite warns above 500 kB |
-| CI | none (no `.github/`) |
-| Uncommitted | `src/shared/roulette/ball.ts`, `ball.test.ts`: pocket-dip settling replaces solved launch speed (described in §7.6) |
+| CI | `.github/workflows/ci.yml`; not yet run on GitHub |
+| Tests after T-01..T-04 | 31 files, 421 pass, 1 skipped (`calibrate`, on demand) |
 
 ### S.1 Backend and ecosystem — all MISSING
 
 Server package, Hono API, Socket.IO server, PostgreSQL/Prisma, ledger, claims
 with idempotency, OIDC sign-in, back-channel logout, socket tickets, server RNG
 with commit/reveal, ledger payout caps, OpenAPI, `/health`, FCM, admin tools,
-Dockerfile/deploy, CI. The `legacy-auth` changes in §2.1 live in another repo and
+Dockerfile/deploy. The `legacy-auth` changes in §2.1 live in another repo and
 were **not checked**.
 
 Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
@@ -105,7 +105,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | ID | Task | Done when |
 | :--- | :--- | :--- |
 | T-01 | ~~Land the roulette ball change~~ | DONE: commit `eabd5a4` |
-| T-02 | CI on pull request: `npm ci`, typecheck, test, build; pin Node in one place; add Prettier + `format:check` | a red PR is visible and blocks merge |
+| T-02 | CI on pull request | PARTIAL: `.github/workflows/ci.yml` (format check, typecheck, test, build; Node from `.nvmrc`). Left: first green run on GitHub and a branch protection rule on `main` that requires it (repository owner) |
 | T-03 | ~~Resolve D1 (Crazy Time RTP)~~ | DONE: real-table payouts and retuned tables; `src/shared/crazytime/rtp.test.ts` asserts 96–97% on all 8 spots |
 | T-04 | ~~Resolve D2 (blackjack edge band)~~ | DONE: rules kept; `src/shared/blackjack/calibration.ts`, band 0.35–0.38% in `blackjack.test.ts` |
 
