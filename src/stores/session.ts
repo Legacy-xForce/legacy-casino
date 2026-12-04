@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { YOU } from '@/mock/data'
+import { canBailout, currentStreak, dailyClaim, FAUCETS, previousDay, romeDay } from '@/shared/economy'
 import type { WalletEntry } from '@/types'
 import { useActivityStore } from './activity'
 
@@ -20,8 +21,19 @@ export const useSessionStore = defineStore('session', () => {
   const balance = ref(12480)
   /** Sell-now value of open positions, kept by the markets store. */
   const marketValue = ref(0)
-  const dailyClaimed = ref(true)
-  const loginStreak = ref(6)
+  /** Rome day, advanced by `tick`; the mock member has collected today's drop. */
+  const today = ref(romeDay(Date.now()))
+  const daily = ref({ lastClaim: today.value as string | null, streak: 6 })
+  const lastBailout = ref<string | null>(null)
+  const dailyClaimed = computed(() => dailyClaim(daily.value, today.value) === null)
+  const loginStreak = computed(() => currentStreak(daily.value, today.value))
+  /** Today's drop if open, else what tomorrow's will pay. */
+  const dailyAmount = computed(() => {
+    const open = dailyClaim(daily.value, today.value)
+    if (open) return open.amount
+    const tomorrow = romeDay(Date.parse(`${today.value}T12:00:00Z`) + 86_400_000)
+    return dailyClaim({ lastClaim: previousDay(tomorrow), streak: daily.value.streak }, tomorrow)!.amount
+  })
   const theme = ref<Theme>(savedTheme())
   const history = ref<WalletEntry[]>([
     { id: 'w1', label: 'Crazy Time win', amount: 11000, at: Date.now() - 190 * 60_000 },
@@ -77,20 +89,35 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
+  /** Called once a second by the app shell. */
+  function tick() {
+    const next = romeDay(Date.now())
+    if (next !== today.value) today.value = next
+  }
+
   function claimDaily() {
-    if (dailyClaimed.value) return
-    const amount = 1000 + Math.min(loginStreak.value, 5) * 100
-    applyDelta(amount, 'Daily drop')
-    dailyClaimed.value = true
-    loginStreak.value += 1
+    tick()
+    const claim = dailyClaim(daily.value, today.value)
+    if (!claim) return
+    daily.value = { lastClaim: today.value, streak: claim.streak }
+    applyDelta(claim.amount, 'Daily drop')
     useActivityStore().add({
       id: `act-${Date.now()}`,
       kind: 'DAILY_CLAIM',
       userId: user.id,
       title: 'You claimed the daily drop',
-      detail: `${amount.toLocaleString()} chips · ${loginStreak.value} day streak`,
+      detail: `${claim.amount.toLocaleString('en-US')} chips · ${claim.streak} day streak`,
       createdAt: Date.now(),
     })
+  }
+
+  const bailoutAvailable = computed(() => canBailout(balance.value, lastBailout.value, today.value))
+
+  function claimBailout() {
+    tick()
+    if (!bailoutAvailable.value) return
+    lastBailout.value = today.value
+    applyDelta(FAUCETS.bailout, 'Bailout')
   }
 
   return {
@@ -107,5 +134,9 @@ export const useSessionStore = defineStore('session', () => {
     applyDelta,
     revealPending,
     claimDaily,
+    dailyAmount,
+    bailoutAvailable,
+    claimBailout,
+    tick,
   }
 })

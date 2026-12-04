@@ -98,6 +98,7 @@ onMounted(() => {
   registerRealtime()
   installAudioUnlock()
   ticker = window.setInterval(() => {
+    session.tick()
     blackjack.tick()
     crazy.tick()
     roulette.tick()

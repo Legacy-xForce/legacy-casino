@@ -34,7 +34,7 @@ Checks run on 2026-12-04 (including the uncommitted change):
 | `npm test` | 31 files, 417 tests pass |
 | `vite build` | passes; entry chunk 385 kB / 135 kB gzip; largest lazy chunk 741 kB / 267 kB gzip (post-processing); Vite warns above 500 kB |
 | CI | `.github/workflows/ci.yml`; not yet run on GitHub |
-| Tests after T-01..T-04 | 31 files, 421 pass, 1 skipped (`calibrate`, on demand) |
+| Latest run | `format:check`, typecheck, build pass; 33 files, 430 tests pass, 1 skipped (`calibrate`, on demand) |
 
 ### S.1 Backend and ecosystem — all MISSING
 
@@ -65,8 +65,8 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | LMSR markets: pricing, buy/sell, limits, quorum, exclusions, dispute, jury vote, cancellation, comments, sparkline | DONE (in memory) | `src/shared/markets/`, `src/stores/markets.ts` |
 | Markets: 48 h resolver fallback, admin resolve, resolution photo | MISSING | photo is optional |
 | Leaderboard by sell-now net worth, best multiplier, win rate | PARTIAL | others come from `src/mock/standings.ts` |
-| Daily claim + streak | PARTIAL | client only, no Europe/Rome day rule |
-| Bailout (100 chips at balance 0) | MISSING | |
+| Daily claim + streak | DONE (client mock) | Europe/Rome day, streak reset: `src/shared/economy.ts` + tests; claims are not persisted and the server must enforce them (T-13) |
+| Bailout (100 chips at balance 0) | DONE (client mock) | once per Rome day; `economy.test.ts`, `stores/session.test.ts` |
 | Activity feed, table chat | DONE (mock) | big-win rate limit not verified |
 | Shell: desktop rail, mobile bottom nav, wallet pill, social drawer | DONE | |
 | Themes Synthwave / Midnight / Vaporwave | DONE | CSS blocks in `src/style.css`; contrast test `src/style.contrast.test.ts` |
