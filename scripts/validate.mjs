@@ -5,7 +5,8 @@
  *   node scripts/validate.mjs [--shots <dir>] [--switches 20]
  *
  * For each scene and quality tier: it loads, logs no error and stays inside the
- * triangle and draw-call budgets (src/three/README.md). Then it walks the games
+ * triangle and draw-call budgets (src/three/README.md). The Crazy Time bonus rooms
+ * are checked the same way, with a round forced onto each. Then it walks the games
  * `--switches` times in one page and checks that GPU resources do not pile up.
  * `--software` renders on SwiftShader, as CI does.
  * Browser: CHROMIUM_PATH, else /usr/bin/chromium, else Playwright's own
@@ -27,6 +28,8 @@ const BUDGETS = {
   low: { triangles: 250_000, drawCalls: 100 },
 }
 const READY_MS = 120_000
+/** Crazy Time bonuses that have their own 3D room. */
+const BONUS_ROOMS = ['COIN_FLIP']
 
 const failures = []
 const fail = (message) => {
@@ -60,6 +63,21 @@ async function stats(page) {
   return page.evaluate(() => ({ ...window.__stage.stats }))
 }
 
+/** Starts a round that lands on `spot` and waits until its bonus is being revealed. */
+async function enterBonus(page, spot) {
+  await page.waitForFunction(() => window.__crazy && window.__crazy.game.phase === 'betting', null, { timeout: READY_MS })
+  await page.evaluate(async (target) => {
+    const [{ WHEEL_ORDER }, { createRoundPayload }, { createSeededRng }] = await Promise.all(
+      ['crazytime/config', 'crazytime/resolve', 'rng'].map((name) => import(`/src/shared/${name}.ts`)),
+    )
+    const rng = createSeededRng(`validate-${target}`)
+    let first = true
+    const forced = { next: rng.next, int: (max) => (first ? ((first = false), WHEEL_ORDER.indexOf(target)) : rng.int(max)) }
+    void window.__crazy.game.startRound(createRoundPayload(forced, { roundId: `v-${target}`, startedAt: Date.now(), durationMs: 2000 }))
+  }, spot)
+  await page.waitForFunction(() => window.__crazy.game.phase === 'bonus-reveal', null, { timeout: READY_MS })
+}
+
 if (shots) mkdirSync(shots, { recursive: true })
 
 try {
@@ -75,6 +93,28 @@ try {
           if (seen[key] > budget[key]) fail(`${label}: ${seen[key]} ${key}, budget ${budget[key]}`)
         }
         if (shots) await page.screenshot({ path: `${shots}/${route.replace(/\W+/g, '-').replace(/^-|-$/g, '') || 'lobby'}-${tier}.png` })
+      } catch (error) {
+        fail(`${label}: ${error.message.split('\n')[0]}`)
+      }
+      for (const message of errors) fail(`${label}: ${message.slice(0, 300)}`)
+      await context.close()
+    }
+  }
+
+  for (const spot of BONUS_ROOMS) {
+    for (const [tier, budget] of Object.entries(BUDGETS)) {
+      const label = `bonus ${spot} ${tier}`
+      const { context, page, errors } = await openPage()
+      try {
+        await page.goto(`${base}/games/crazy-time?tier=${tier}`)
+        await stats(page)
+        await enterBonus(page, spot)
+        const seen = await stats(page)
+        console.log(`     ${label.padEnd(28)} ${seen.drawCalls} calls, ${Math.round(seen.triangles / 1000)}k triangles`)
+        for (const key of ['triangles', 'drawCalls']) {
+          if (seen[key] > budget[key]) fail(`${label}: ${seen[key]} ${key}, budget ${budget[key]}`)
+        }
+        if (shots) await page.screenshot({ path: `${shots}/bonus-${spot.toLowerCase()}-${tier}.png` })
       } catch (error) {
         fail(`${label}: ${error.message.split('\n')[0]}`)
       }

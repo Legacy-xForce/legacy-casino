@@ -44,6 +44,11 @@ const players = computed(() => new Set(game.bets.map((bet) => bet.userId)).size)
 
 // ---- 3D stage
 const factory = () => import('@/three/games/crazytime').then((m) => m.createScene)
+/** Bonus rooms the 3D scene draws itself. */
+const STAGED_ROOMS = ['COIN_FLIP'] as const
+const staged = computed(
+  () => game.phase.startsWith('bonus') && !!game.round && (STAGED_ROOMS as readonly string[]).includes(game.round.winningSpot),
+)
 const stageRef = ref<InstanceType<typeof GameStage> | null>(null)
 const overlayRef = ref<InstanceType<typeof CrazyTime2D> | null>(null)
 const scene = shallowRef<CrazyTimeScene | null>(null)
@@ -189,9 +194,9 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
           </template>
         </GameStage>
         <!-- Bonus rounds: neon boards over the stage (picks are made here). -->
-        <div v-if="scene" class="ct-overlay">
+        <div v-if="scene" class="ct-overlay" :class="{ 'is-staged': staged }">
           <div class="ct-overlay__board">
-            <CrazyTime2D ref="overlayRef" overlay />
+            <CrazyTime2D ref="overlayRef" overlay :staged="STAGED_ROOMS" />
           </div>
         </div>
       </div>
@@ -435,6 +440,9 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
   place-items: center;
   padding: 0.75rem;
   pointer-events: none;
+}
+.ct-overlay.is-staged {
+  align-items: end;
 }
 .ct-overlay__board {
   width: min(100%, 560px);

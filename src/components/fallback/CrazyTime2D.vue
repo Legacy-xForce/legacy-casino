@@ -28,7 +28,8 @@ import type { PlayOptions } from '@/shared/stage'
 import { useCrazyTimeStore } from '@/stores/crazyTime'
 import { animate, prefersReducedMotion, wait } from './present'
 
-const props = withDefaults(defineProps<{ overlay?: boolean }>(), { overlay: false })
+/** `staged`: bonus rooms the 3D stage draws; their board is kept for screen readers only. */
+const props = withDefaults(defineProps<{ overlay?: boolean; staged?: readonly BonusKind[] }>(), { overlay: false, staged: () => [] })
 const game = useCrazyTimeStore()
 
 // Pick window: countdown and whether you may choose.
@@ -116,6 +117,7 @@ const bonusSegments = CRAZY_WHEEL_ORDER.map((value, index) => ({
 }))
 
 const pocketLabel = (value: PachinkoPocket) => (value === 'DOUBLE' ? 'x2' : value === 'BONUS' ? '+1' : String(value))
+const isStaged = computed(() => !!room.value && props.staged.includes(room.value))
 const roomTitle = computed(() => (room.value ? spotConfig(room.value).label : ''))
 
 function showTopSlot(state: 'applies' | 'missed' | 'idle', spot = game.round?.topSlot) {
@@ -292,7 +294,7 @@ defineExpose({ present, sync })
       </div>
     </template>
 
-    <div class="relative mx-auto w-full max-w-md" :class="overlay ? '' : 'min-h-80'">
+    <div class="relative mx-auto w-full max-w-md" :class="[overlay ? '' : 'min-h-80', isStaged ? 'ct2d__caption' : '']">
       <!-- Main wheel -->
       <svg v-if="!overlay" v-show="!room" viewBox="0 0 300 300" class="mx-auto w-full max-w-sm" aria-hidden="true">
         <g :transform="`rotate(${angle} 150 150)`">
@@ -318,7 +320,7 @@ defineExpose({ present, sync })
         <polygon points="150,26 141,3 159,3" fill="#facc15" stroke="#0b0e14" stroke-width="2" />
       </svg>
 
-      <section v-if="room" class="ct2d__room animate-in space-y-3" :aria-label="roomTitle">
+      <section v-if="room" class="ct2d__room animate-in space-y-3" :class="{ 'sr-only': isStaged }" :aria-label="roomTitle">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="ct2d__title">{{ roomTitle }}</p>
           <div v-if="game.pick?.open" class="flex items-center gap-2">
@@ -510,6 +512,9 @@ defineExpose({ present, sync })
     0 0 28px -6px rgb(25 211 255 / 0.45),
     0 0 60px -20px rgb(255 42 138 / 0.5);
   backdrop-filter: blur(6px);
+}
+.ct2d__caption {
+  min-height: 6.5rem;
 }
 .ct2d__tile--back {
   background: rgb(25 211 255 / 0.2);

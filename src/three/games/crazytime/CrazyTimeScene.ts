@@ -6,8 +6,9 @@
  *   so a late joiner seeks straight to the right angle. Flapper and ticks follow the
  *   angle (pegs push the flapper; a tick when one snaps off it).
  * - The top slot reels land on the event's top slot.
- * - Bonus rounds are DOM boards over the stage for now: their events are handed to
- *   `setDom().present` while the room dims behind them.
+ * - Coin Flip is a 3D room (rooms/) that takes the wheel's place. The other bonus
+ *   rounds are DOM boards over the stage for now, with the room dimmed behind them.
+ *   Every bonus event also goes to `setDom().present` (captions, banners, picks).
  * `sync(snapshot)` puts everything at rest for the snapshot. Cosmetic randomness is
  * seeded from the round id.
  */
@@ -24,6 +25,7 @@ import { ParticleBurst } from '@/three/fx'
 import { NeonSet, type NeonStroke } from '@/three/kit/neon'
 import { buildHall, NEON_ROOM, type Hall } from '@/three/kit/retroHall'
 import { buildHeroWheel, FRAME_R, HUB_Y, WHEEL_R, type HeroSegment, type HeroWheel } from './heroWheel'
+import { buildCoinFlipRoom, COIN_Y, type CoinFlipRoom } from './rooms/coinFlipRoom'
 import { angleFor, buildTopSlot, SLOT_H, SLOT_W, type ReelFace, type TopSlot } from './topSlot'
 
 /** The DOM boards that present bonus rounds over the stage. */
@@ -43,6 +45,9 @@ export interface CrazyTimeScene extends GameScene<CrazySnapshot, CrazyEvent> {
 const SLOT_Y = HUB_Y + FRAME_R + 0.1 + SLOT_H / 2
 const WINNER_Y = HUB_Y + WHEEL_R * 0.83
 const BONUS_EXPOSURE = 0.62
+const DOOR_EXPOSURE = 0.08
+/** Bonus rounds that have a 3D room; the DOM shows no board for these. */
+const hasRoom = (spot: string | undefined) => spot === 'COIN_FLIP'
 
 const BASE_POST: PostSettings = {
   exposure: 1.0,
@@ -113,6 +118,8 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
   let slot!: TopSlot
   let hall!: Hall
   let neon!: NeonSet
+  /** The wheel's and top slot's own tubes (groups 1 and 2), hidden with them. */
+  let wheelNeon!: NeonSet
   let floor!: ReflectiveFloor
   let shadows!: ContactShadows
   let keyLamp!: SpotLight
@@ -120,6 +127,11 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
   let coins!: ParticleBurst
   let confetti!: ParticleBurst
   let loaded = false
+  let coinRoom!: CoinFlipRoom
+  // `shown` > 0.5: the bonus room has taken the wheel's place.
+  const room = { shown: 0 }
+  let inRoom = false
+  const roomPose = { position: new Vector3(), target: new Vector3() }
   let dom: CrazyDom | null = null
 
   // Wheel state: at rest `angle`; while a spin plays, wheelAngle(spin, clock.ms).
@@ -184,6 +196,11 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     slot = buildTopSlot(bag, { envMap: env, y: SLOT_Y, spots: SPOT_FACES, multipliers: MULT_FACES })
     scene.add(slot.group)
 
+    coinRoom = buildCoinFlipRoom(bag, { envMap: env })
+    coinRoom.group.visible = false
+    inRoom = false
+    scene.add(coinRoom.group)
+
     // Neon: the room, a magenta halo round the wheel, a cyan inner line, the top slot in amber.
     const room: NeonStroke[] = hall.strokes.map((stroke) => ({
       ...stroke,
@@ -191,8 +208,8 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     }))
     const sw = SLOT_W / 2 + 0.05
     const sh = SLOT_H / 2 + 0.05
-    neon = new NeonSet(bag, [
-      ...room,
+    neon = new NeonSet(bag, room)
+    wheelNeon = new NeonSet(bag, [
       {
         points: circle(FRAME_R + 0.085, HUB_Y, -0.05),
         closed: true,
@@ -236,9 +253,9 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
       },
     ])
     neon.setGroup(NEON_ROOM, 0.35)
-    neon.setGroup(1, 0.7)
-    neon.setGroup(2, 0.6)
-    scene.add(neon)
+    wheelNeon.setGroup(1, 0.7)
+    wheelNeon.setGroup(2, 0.6)
+    scene.add(neon, wheelNeon)
 
     // Light: a cool key from above-front, magenta and cyan rims, soft violet fill.
     keyLamp = keyLight(s, {
@@ -358,17 +375,34 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     }
   }
 
-  function bonusIntro(tl: Timeline) {
+  function bonusIntro(tl: Timeline, event: Extract<CrazyEvent, { type: 'bonus-intro' }>) {
     tl.call(() => play('bonus-intro'), [], 0)
     tl.to(glow, { flash: 1, duration: 0.15, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 0)
     tl.to(glow, { surge: 1, duration: 0.3 }, 0)
     tl.to(glow, { surge: 0.25, duration: 0.8 }, 0.5)
     tl.to(push, { value: 0, duration: 0.9, ease: 'sine.inOut' }, 0.2)
-    tl.to(post, { exposure: BONUS_EXPOSURE, duration: 0.9, ease: 'sine.inOut' }, 0.3)
+    if (!hasRoom(event.bonus)) {
+      tl.to(post, { exposure: BONUS_EXPOSURE, duration: 0.9, ease: 'sine.inOut' }, 0.3)
+      return
+    }
+    coinRoom.set(null, null)
+    Object.assign(coinRoom.state, { reveal: 0, flight: 0, settle: 0, win: 0 })
+    // Through the door: dip to black, swap the wheel for the room, come back up.
+    tl.to(post, { exposure: DOOR_EXPOSURE, duration: 0.4, ease: 'power2.in' }, 0.55)
+    tl.set(room, { shown: 1 }, 0.95)
+    tl.to(post, { exposure: BASE_POST.exposure, duration: 0.45, ease: 'power2.out' }, 0.96)
   }
 
   function bonusSounds(tl: Timeline, event: CrazyEvent) {
     if (event.type === 'coin-flip') {
+      coinRoom.set(event, event.winner)
+      tl.set(room, { shown: 1 }, 0)
+      tl.to(post, { exposure: BASE_POST.exposure, duration: 0.2 }, 0)
+      tl.fromTo(coinRoom.state, { reveal: 0, flight: 0, settle: 0, win: 0 }, { reveal: 1, duration: 0.7, ease: 'back.out(1.4)' }, 0.1)
+      tl.fromTo(coinRoom.state, { flight: 0 }, { flight: 1, duration: 1.6, ease: 'none', immediateRender: false }, 1.2)
+      tl.fromTo(coinRoom.state, { settle: 0 }, { settle: 1, duration: 0.8, ease: 'none', immediateRender: false }, 2.8)
+      tl.fromTo(coinRoom.state, { win: 0 }, { win: 1, duration: 0.35, ease: 'power2.out', immediateRender: false }, 2.85)
+      tl.to({}, { duration: 0.01 }, 4.2)
       tl.call(() => play('coin-flip'), [], 1.2)
       tl.call(() => play('coin', { volume: 0.8 }), [], 2.8)
       if (!context.reducedMotion) {
@@ -376,11 +410,11 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
         tl.call(
           () => {
             coins.emit({
-              origin: new Vector3(0, WINNER_Y, 0.5),
+              origin: new Vector3(0, COIN_Y, 0.4),
               direction: [0, 1, 0.25],
-              spread: 0.6,
-              speed: [2.6, 4.6],
-              size: [0.04, 0.055],
+              spread: 0.8,
+              speed: [1.8, 3.4],
+              size: [0.03, 0.045],
               time: 0,
               seed: `${event.roundId}:coinflip`,
               life: 2.8,
@@ -407,7 +441,12 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
 
   function payout(tl: Timeline, event: Extract<CrazyEvent, { type: 'payout' }>) {
     tl.to(push, { value: 0, duration: 1.2, ease: 'sine.inOut' }, 0.2)
-    tl.to(post, { exposure: BASE_POST.exposure, duration: 0.6 }, 0)
+    if (room.shown > 0.5) {
+      // Back through the door to the wheel before the chips are counted.
+      tl.to(post, { exposure: DOOR_EXPOSURE, duration: 0.25, ease: 'power2.in' }, 0)
+      tl.set(room, { shown: 0 }, 0.26)
+      tl.to(post, { exposure: BASE_POST.exposure, duration: 0.45 }, 0.27)
+    } else tl.to(post, { exposure: BASE_POST.exposure, duration: 0.6 }, 0)
     const big = event.tier === 'big' || event.tier === 'huge'
     const huge = event.tier === 'huge'
     if (event.amount > 0) {
@@ -499,6 +538,15 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     closePose.target.set(0, cY, 0)
     closePose.position.set(Math.sin(cYaw) * cDist, cY + cDist * 0.015, Math.cos(cYaw) * cDist)
 
+    // The bonus room, fitted into the same free band.
+    coinRoom.setPortrait(portrait)
+    const bounds = coinRoom.bounds(portrait)
+    const rDist = Math.max((bounds.top - bounds.bottom) / (2 * tan * free), bounds.width / (2 * tan * aspect))
+    const rOffset = ((usedBottom - usedTop) / 2 / height) * 2 * tan * rDist
+    const rY = (bounds.top + bounds.bottom) / 2 - rOffset
+    roomPose.target.set(0, rY, 0)
+    roomPose.position.set(0, rY + rDist * 0.06, rDist)
+
     rig.set({ position: basePose.position, target: basePose.target, fov })
     rig.parallax = portrait ? 0.01 : 0.018
     rig.sway = 0.004
@@ -562,7 +610,14 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
       if (live && round.topSlotApplies) ledTarget.copy(color(palette.studioAmber, 1.6))
       ledTint.copy(ledTarget)
       push.value = !context.reducedMotion && snapshot.phase === 'top-slot' ? 1 : 0
-      post.exposure = bonus ? BONUS_EXPOSURE : BASE_POST.exposure
+      const staged = bonus && hasRoom(round?.winningSpot)
+      room.shown = staged ? 1 : 0
+      if (staged) {
+        const outcome = snapshot.bonus?.kind === 'COIN_FLIP' ? snapshot.bonus : null
+        coinRoom.set(outcome, outcome?.winner ?? null)
+        Object.assign(coinRoom.state, { reveal: 1, flight: 1, settle: 1, win: outcome ? 1 : 0 })
+      }
+      post.exposure = bonus && !staged ? BONUS_EXPOSURE : BASE_POST.exposure
       dom?.sync()
       context.invalidate()
     },
@@ -580,7 +635,7 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
           topSlotEvent(tl, event)
           break
         case 'bonus-intro':
-          bonusIntro(tl)
+          bonusIntro(tl, event)
           toDom = true
           break
         case 'payout':
@@ -608,6 +663,19 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     update(dt, elapsed) {
       if (!loaded) return
       const still = context.reducedMotion
+      // Which set is on stage.
+      const showRoom = room.shown > 0.5
+      if (showRoom !== inRoom) {
+        inRoom = showRoom
+        coinRoom.group.visible = showRoom
+        wheel.group.visible = !showRoom
+        slot.group.visible = !showRoom
+        wheelNeon.visible = !showRoom
+        shadows.needsUpdate = true
+        anchorsDirty = true
+      }
+      if (showRoom) coinRoom.update()
+
       // Wheel.
       const previous = angle
       if (spin) angle = wheelAngle(spin, clock.ms)
@@ -657,10 +725,11 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
       // Room.
       hall.screen.uniforms.gain!.value = 0.3 * (1 + glow.surge * 0.9)
       neon.setGroup(NEON_ROOM, 0.35 * (1 + glow.surge * 1.4))
-      neon.setGroup(1, 0.7 * (1 + glow.surge * 0.8 + glow.flash * 0.6))
-      neon.setGroup(2, 0.6 * (1 + glow.lit * 1.6) * (0.5 + glow.dim * 0.5))
+      wheelNeon.setGroup(1, 0.7 * (1 + glow.surge * 0.8 + glow.flash * 0.6))
+      wheelNeon.setGroup(2, 0.6 * (1 + glow.lit * 1.6) * (0.5 + glow.dim * 0.5))
       hall.update(still ? 0 : elapsed)
       neon.update(still ? 0 : elapsed)
+      wheelNeon.update(still ? 0 : elapsed)
       if (burstClock.coins >= 0) coins.update(burstClock.coins)
       if (burstClock.confetti >= 0) confetti.update(burstClock.confetti)
 
@@ -668,6 +737,10 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
       const p = still ? 0 : push.value
       rig.position.lerpVectors(basePose.position, closePose.position, p)
       rig.target.lerpVectors(basePose.target, closePose.target, p)
+      if (showRoom) {
+        rig.position.copy(roomPose.position)
+        rig.target.copy(roomPose.target)
+      }
       rig.update(dt, elapsed)
       // Keep the wheel face in focus as the camera pushes in.
       if (post.focusDistance !== undefined) post.focusDistance = rig.position.distanceTo(rig.target)
