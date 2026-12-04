@@ -42,13 +42,12 @@ await server.listen()
 const base = server.resolvedUrls.local[0].replace(/\/$/, '')
 
 const executablePath = process.env.CHROMIUM_PATH ?? (!process.env.CI && existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
-const gpu = argv.includes('--software')
-  ? ['--use-angle=swiftshader']
-  : ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu']
+const software = argv.includes('--software')
+const gpu = software ? ['--use-angle=swiftshader'] : ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu']
 const browser = await chromium.launch({ executablePath, args: [...gpu, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] })
 
-async function openPage() {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+async function openPage(options = {}) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options })
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -63,7 +62,7 @@ async function stats(page) {
   return page.evaluate(() => ({ ...window.__stage.stats }))
 }
 
-/** Starts a round that lands on `spot` and waits until its bonus is being revealed. */
+/** Starts a round that lands on `spot` and fast-forwards to its bonus reveal. */
 async function enterBonus(page, spot) {
   await page.waitForFunction(() => window.__crazy && window.__crazy.game.phase === 'betting', null, { timeout: READY_MS })
   await page.evaluate(async (target) => {
@@ -75,7 +74,18 @@ async function enterBonus(page, spot) {
     const forced = { next: rng.next, int: (max) => (first ? ((first = false), WHEEL_ORDER.indexOf(target)) : rng.int(max)) }
     void window.__crazy.game.startRound(createRoundPayload(forced, { roundId: `v-${target}`, startedAt: Date.now(), durationMs: 2000 }))
   }, spot)
-  await page.waitForFunction(() => window.__crazy.game.phase === 'bonus-reveal', null, { timeout: READY_MS })
+  // Skip the wheel spin and the intro: animation time stretches when frames are
+  // slow, and what is measured is the room during its reveal.
+  await page.waitForFunction(
+    () => {
+      const { game } = window.__crazy
+      if (game.phase === 'bonus-reveal') return true
+      if (game.phase !== 'betting') game.skip()
+      return false
+    },
+    null,
+    { timeout: READY_MS, polling: 1000 },
+  )
 }
 
 if (shots) mkdirSync(shots, { recursive: true })
@@ -104,7 +114,9 @@ try {
   for (const spot of BONUS_ROOMS) {
     for (const [tier, budget] of Object.entries(BUDGETS)) {
       const label = `bonus ${spot} ${tier}`
-      const { context, page, errors } = await openPage()
+      // Software frames are slow; a small viewport keeps them cheap without changing
+      // the draw calls or triangles being measured.
+      const { context, page, errors } = await openPage(software ? { viewport: { width: 640, height: 400 } } : {})
       try {
         await page.goto(`${base}/games/crazy-time?tier=${tier}`)
         await stats(page)
