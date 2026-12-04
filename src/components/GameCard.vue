@@ -110,14 +110,16 @@ export function findStill(name: string): Promise<string | null> {
   min-height: 100%;
   overflow: hidden;
   border-radius: var(--r);
-  background: #08031a;
+  background: var(--c-card-back);
   color: var(--c-overlay-ink);
   container-type: inline-size;
   box-shadow:
     0 1px 0 rgb(255 255 255 / 0.04),
     0 30px 60px -34px rgb(0 0 0 / 0.95),
     0 0 0 1px rgb(0 0 0 / 0.6);
-  transition: box-shadow 0.5s var(--ease-out-quint), transform 0.5s var(--ease-out-quint);
+  transition:
+    box-shadow 0.5s var(--ease-out-quint),
+    transform 0.5s var(--ease-out-quint);
   -webkit-tap-highlight-color: transparent;
 }
 .entrance--arch {
@@ -129,7 +131,9 @@ export function findStill(name: string): Promise<string | null> {
   inset: 0;
   z-index: -3;
   transform: scale(1.001);
-  transition: transform 1.4s var(--ease-out-quint), filter 0.8s ease;
+  transition:
+    transform 1.4s var(--ease-out-quint),
+    filter 0.8s ease;
   filter: brightness(0.94) saturate(0.96);
 }
 .entrance:hover .entrance__art,

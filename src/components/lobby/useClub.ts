@@ -29,7 +29,8 @@ function roomOfActivity(text: string | undefined): RoomId | null {
   if (room.startsWith('roulette')) return 'roulette'
   if (room.startsWith('blackjack')) return 'blackjack'
   if (room.startsWith('poker') || room.startsWith('hold')) return 'poker'
-  if (room.startsWith('esqueleto') || room.startsWith('slot') || room.startsWith('explosivo') || room.startsWith('legacy reels')) return 'slots'
+  if (room.startsWith('esqueleto') || room.startsWith('slot') || room.startsWith('explosivo') || room.startsWith('legacy reels'))
+    return 'slots'
   return null
 }
 
@@ -49,7 +50,13 @@ export function useClub() {
 
   /** Players per room, from seats, bets and the presence feed. You are never listed. */
   const occupancy = computed<Record<RoomId, UserId[]>>(() => {
-    const rooms: Record<RoomId, Set<UserId>> = { crazy: new Set(), roulette: new Set(), slots: new Set(), blackjack: new Set(), poker: new Set() }
+    const rooms: Record<RoomId, Set<UserId>> = {
+      crazy: new Set(),
+      roulette: new Set(),
+      slots: new Set(),
+      blackjack: new Set(),
+      poker: new Set(),
+    }
     for (const seat of blackjack.seats) if (seat.userId) rooms.blackjack.add(seat.userId)
     for (const table of poker.tables) for (const seat of table.seats) if (seat.userId) rooms.poker.add(seat.userId)
     for (const bet of crazy.bets) rooms.crazy.add(bet.userId)
@@ -74,7 +81,12 @@ export function useClub() {
       if (!room) {
         const order: RoomId[] = ['blackjack', 'poker', 'crazy', 'roulette', 'slots']
         room = order.find((id) => occupancy.value[id].includes(user.id)) ?? null
-        if (room === 'poker') detail = poker.tables.find((table) => table.seats.some((seat) => seat.userId === user.id))?.name.split('·')[0]!.trim() ?? ''
+        if (room === 'poker')
+          detail =
+            poker.tables
+              .find((table) => table.seats.some((seat) => seat.userId === user.id))
+              ?.name.split('·')[0]!
+              .trim() ?? ''
       }
       rows.push({ user, room, detail })
     }

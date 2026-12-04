@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import tokens from '@/shared/tokens.json'
 import { computed } from 'vue'
 import { usePresenceStore } from '@/stores/presence'
 import type { User } from '@/types'
 
-const props = withDefaults(
-  defineProps<{ user?: User; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; showOnline?: boolean }>(),
-  { size: 'md', showOnline: false },
-)
+const props = withDefaults(defineProps<{ user?: User; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; showOnline?: boolean }>(), {
+  size: 'md',
+  showOnline: false,
+})
 
 const presence = usePresenceStore()
 const initials = computed(
@@ -19,7 +20,7 @@ const initials = computed(
       .toUpperCase() ?? '?',
 )
 const online = computed(() => (props.user ? presence.isOnline(props.user.id) : false))
-const color = computed(() => props.user?.color ?? '#8a8070')
+const color = computed(() => props.user?.color ?? tokens.data.avatarFallback)
 const sizeClass = computed(
   () =>
     ({
@@ -53,9 +54,7 @@ const sizeClass = computed(
 <style scoped>
 .avatar {
   color: color-mix(in oklab, var(--tone) 55%, white);
-  background:
-    radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--tone) 30%, transparent), transparent 70%),
-    var(--c-surface-2);
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--tone) 30%, transparent), transparent 70%), var(--c-surface-2);
   box-shadow:
     inset 0 0 0 1px color-mix(in oklab, var(--tone) 55%, transparent),
     0 0 0 1px rgb(0 0 0 / 0.4);

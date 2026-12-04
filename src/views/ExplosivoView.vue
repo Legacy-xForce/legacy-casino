@@ -92,7 +92,9 @@ const ladder = computed(() => (game.shown.free ? ladderFor(game.shown.level) : c
 /** The highest multiplier a full wild meter reaches. */
 const topMultiplier = ladderFor(config.meter.levels).at(-1)!
 /** What the explosions leave standing, in words. */
-const spared = config.wilds.spares.filter((id) => id !== 'wild' && id !== 'scatter').map((id) => SYMBOLS.find((symbol) => symbol.id === id)!.name)
+const spared = config.wilds.spares
+  .filter((id) => id !== 'wild' && id !== 'scatter')
+  .map((id) => SYMBOLS.find((symbol) => symbol.id === id)!.name)
 const meterIndex = computed(() => Math.min(game.shown.ladderIndex, ladder.value.length - 1))
 
 const result = computed(() => (game.presenting || dismissed.value ? null : game.shown.result))
@@ -173,42 +175,59 @@ function buyBonus() {
 
 <template>
   <div v-if="still" class="ex-still">
-    <GameStage ref="stageRef" :factory="factory" :channel="game.channel" :snapshot="game.snapshot" :frozen-time="frozenTime ?? 6" label="Loading the cabinet" @ready="onReady" />
+    <GameStage
+      ref="stageRef"
+      :factory="factory"
+      :channel="game.channel"
+      :snapshot="game.snapshot"
+      :frozen-time="frozenTime ?? 6"
+      label="Loading the cabinet"
+      @ready="onReady"
+    />
   </div>
-  <GameShell v-else v-model:drawer="drawer" class="ex-neon" :class="{ 'is-free': freeSpins }" title="Esqueleto Explosivo" drawer-title="Paytable and rules" music @insets="onInsets">
+  <GameShell
+    v-else
+    v-model:drawer="drawer"
+    class="neon-dress ex-neon"
+    :class="{ 'is-free': freeSpins }"
+    title="Esqueleto Explosivo"
+    drawer-title="Paytable and rules"
+    music
+    @insets="onInsets"
+  >
     <template #stage>
       <div class="ex-stage-wrap">
-      <GameStage
-        ref="stageRef"
-        :factory="factory"
-        :channel="game.channel"
-        :snapshot="game.snapshot"
-        :frozen-time="frozenTime"
-        label="Loading the cabinet"
-        @ready="onReady"
-        @pick="onPick"
-        @cue="onCue"
-      >
-        <template #fallback>
-          <div class="ex-stage">
-            <div class="ex-stage__board">
-              <Explosivo2D />
+        <GameStage
+          ref="stageRef"
+          :factory="factory"
+          :channel="game.channel"
+          :snapshot="game.snapshot"
+          :frozen-time="frozenTime"
+          label="Loading the cabinet"
+          @ready="onReady"
+          @pick="onPick"
+          @cue="onCue"
+        >
+          <template #fallback>
+            <div class="ex-stage">
+              <div class="ex-stage__board">
+                <Explosivo2D />
+              </div>
             </div>
+          </template>
+          <template #anchor="{ anchor }">
+            <span v-if="anchor.id === 'cluster' && popup" :key="popup.key" class="ex-popup tabular" aria-hidden="true">
+              +{{ format(popup.win) }}<small v-if="popup.multiplier > 1"> ×{{ popup.multiplier }}</small>
+            </span>
+          </template>
+        </GameStage>
+        <Transition name="ex-intro">
+          <div v-if="bonusIntro" class="ex-intro" aria-live="polite">
+            <span class="ex-intro__eyebrow">Feature buy</span>
+            <strong class="ex-intro__title">Bonus game</strong>
+            <span class="ex-intro__count tabular">{{ config.freeSpins.award }} or more free spins</span>
           </div>
-        </template>
-        <template #anchor="{ anchor }">
-          <span v-if="anchor.id === 'cluster' && popup" :key="popup.key" class="ex-popup tabular" aria-hidden="true">
-            +{{ format(popup.win) }}<small v-if="popup.multiplier > 1"> ×{{ popup.multiplier }}</small>
-          </span>
-        </template>
-      </GameStage>
-      <Transition name="ex-intro">
-        <div v-if="bonusIntro" class="ex-intro" aria-live="polite">
-          <span class="ex-intro__eyebrow">Feature buy</span>
-          <strong class="ex-intro__title">Bonus game</strong>
-          <span class="ex-intro__count tabular">{{ config.freeSpins.award }} or more free spins</span>
-        </div>
-      </Transition>
+        </Transition>
       </div>
     </template>
 
@@ -218,7 +237,9 @@ function buyBonus() {
         <span class="ex-status__mult" :class="{ 'is-up': meterIndex > 0 }">
           <span class="sr-only">Multiplier </span><strong class="tabular">×{{ ladder[meterIndex] }}</strong>
         </span>
-        <span>Win <strong class="tabular ex-status__win">{{ format(game.shown.roundWin) }}</strong></span>
+        <span
+          >Win <strong class="tabular ex-status__win">{{ format(game.shown.roundWin) }}</strong></span
+        >
       </span>
     </template>
 
@@ -249,25 +270,31 @@ function buyBonus() {
 
     <template #actions>
       <div class="ex-bet hud-plate" role="group" aria-label="Stake">
-        <button type="button" class="hud-icon-btn" :disabled="game.presenting || levelIndex <= 0" aria-label="Lower stake" @click="stepBet(-1)">
+        <button
+          type="button"
+          class="hud-icon-btn"
+          :disabled="game.presenting || levelIndex <= 0"
+          aria-label="Lower stake"
+          @click="stepBet(-1)"
+        >
           <Minus :size="18" />
         </button>
         <div class="ex-bet__value">
           <span class="ex-bet__label">Stake</span>
           <span class="tabular" aria-live="polite">{{ format(game.bet) }}</span>
         </div>
-        <button type="button" class="hud-icon-btn" :disabled="game.presenting || levelIndex >= levels.length - 1" aria-label="Raise stake" @click="stepBet(1)">
+        <button
+          type="button"
+          class="hud-icon-btn"
+          :disabled="game.presenting || levelIndex >= levels.length - 1"
+          aria-label="Raise stake"
+          @click="stepBet(1)"
+        >
           <Plus :size="18" />
         </button>
       </div>
 
-      <button
-        type="button"
-        class="ex-ante hud-plate"
-        :aria-pressed="game.ante"
-        :disabled="game.presenting"
-        @click="toggleAnte"
-      >
+      <button type="button" class="ex-ante hud-plate" :aria-pressed="game.ante" :disabled="game.presenting" @click="toggleAnte">
         <span class="ex-ante__switch" aria-hidden="true"><span /></span>
         <span class="ex-ante__text">
           <span>Ante bet</span>
@@ -279,12 +306,14 @@ function buyBonus() {
         type="button"
         class="ex-buy hud-plate"
         :disabled="!game.canBuyBonus"
-        :aria-label="`Buy the free spins bonus for ${format(game.bonusCost)} chips`"
+        :aria-label="`Buy bonus ${format(game.bonusCost)} chips: free spins`"
         :title="game.bonusCost > session.balance ? `The bonus costs ${format(game.bonusCost)} chips` : undefined"
         @click="buyBonus"
       >
         <Sparkles :size="16" :stroke-width="1.9" aria-hidden="true" />
-        <span class="ex-buy__text">Buy bonus <span class="ex-buy__cost tabular">{{ format(game.bonusCost) }}</span></span>
+        <span class="ex-buy__text"
+          >Buy bonus <span class="ex-buy__cost tabular">{{ format(game.bonusCost) }}</span></span
+        >
       </button>
 
       <ActionButton
@@ -309,9 +338,11 @@ function buyBonus() {
     <template #drawer>
       <h3>How it pays</h3>
       <p>
-        Five or more matching symbols touching edge to edge (not diagonally) pay. Wilds join any cluster. Winning tiles burst, the rest fall,
-        new tiles drop in, and the multiplier doubles with every avalanche:
-        <strong class="text-ink">{{ config.ladder.map((step) => `×${step}`).join(' → ') }}</strong>. Every spin starts again at ×{{ config.ladder[0] }}.
+        Five or more matching symbols touching edge to edge (not diagonally) pay. Wilds join any cluster. Winning tiles burst, the rest
+        fall, new tiles drop in, and the multiplier doubles with every avalanche:
+        <strong class="text-ink">{{ config.ladder.map((step) => `×${step}`).join(' → ') }}</strong>. Every spin starts again at ×{{
+          config.ladder[0]
+        }}.
       </p>
       <h3>Paytable (× stake)</h3>
       <table class="ex-paytable">
@@ -326,7 +357,15 @@ function buyBonus() {
         </thead>
         <tbody>
           <tr v-for="(size, band) in config.sizeBands" :key="size">
-            <th class="tabular">{{ band === config.sizeBands.length - 1 ? `${size}` : config.sizeBands[band + 1]! - size > 1 ? `${size}–${config.sizeBands[band + 1]! - 1}` : `${size}` }}</th>
+            <th class="tabular">
+              {{
+                band === config.sizeBands.length - 1
+                  ? `${size}`
+                  : config.sizeBands[band + 1]! - size > 1
+                    ? `${size}–${config.sizeBands[band + 1]! - 1}`
+                    : `${size}`
+              }}
+            </th>
             <td v-for="symbol in PAY_SYMBOLS" :key="symbol" class="tabular">{{ config.paytable[symbol][band] }}</td>
           </tr>
         </tbody>
@@ -341,22 +380,27 @@ function buyBonus() {
       <h3>Free spins</h3>
       <p>
         <span class="ex-inline"><ExplosivoSymbol symbol="scatter" /></span>
-        {{ [0, 1, 2].map((extra) => `${config.freeSpins.trigger + extra} piñatas award ${triggerAward(config.freeSpins.trigger + extra)}`).join(', ') }} free spins, and each one more adds
-        {{ config.freeSpins.awardPerExtra }}. During free spins, {{ config.freeSpins.retrigger }} or more add {{ config.freeSpins.retriggerAward }}, up to
-        {{ config.freeSpins.maxTotal }} in one round.
+        {{
+          [0, 1, 2]
+            .map((extra) => `${config.freeSpins.trigger + extra} piñatas award ${triggerAward(config.freeSpins.trigger + extra)}`)
+            .join(', ')
+        }}
+        free spins, and each one more adds {{ config.freeSpins.awardPerExtra }}. During free spins, {{ config.freeSpins.retrigger }} or more
+        add {{ config.freeSpins.retriggerAward }}, up to {{ config.freeSpins.maxTotal }} in one round.
       </p>
       <h3>Wild meter</h3>
       <p>
         In free spins, every {{ config.meter.wildsPerLevel }} Wilds that explode double all the multipliers from the next spin and add
         {{ config.meter.spinsPerLevel }} free spin. It fills up to {{ config.meter.levels }} times, taking the top multiplier to
-        <strong class="text-ink">×{{ format(topMultiplier) }}</strong>.
+        <strong class="text-ink">×{{ format(topMultiplier) }}</strong
+        >.
       </p>
       <h3>Buy the bonus</h3>
       <p>
         <span class="ex-inline"><Sparkles :size="14" /></span>
-        Pay {{ format(game.bonusCost) }} chips ({{ config.bonusBuy.costMultiplier }}× the stake) to land at least {{ config.freeSpins.trigger }} piñatas
-        and play the bonus, with the same awards, meter and cap as an earned one. The price comes from our own measured value of a bought round, so it
-        returns about {{ pct(CALIBRATION.buyValue / config.bonusBuy.costMultiplier) }}.
+        Pay {{ format(game.bonusCost) }} chips ({{ config.bonusBuy.costMultiplier }}× the stake) to land at least
+        {{ config.freeSpins.trigger }} piñatas and play the bonus, with the same awards, meter and cap as an earned one. The price comes
+        from our own measured value of a bought round, so it returns about {{ pct(CALIBRATION.buyValue / config.bonusBuy.costMultiplier) }}.
       </p>
       <h3>Ante bet and limits</h3>
       <ul>
@@ -373,24 +417,6 @@ function buyBonus() {
 
 <style scoped>
 /* ── Retrowave dress, scoped to this page: the shared tokens re-pointed at the neon. ── */
-.ex-neon {
-  --c-accent: var(--c-neon-pink);
-  --c-accent-hi: #ff86c4;
-  --c-accent-lo: #8a1552;
-  --c-on-accent: #1a0010;
-  --c-gold: var(--c-neon-amber);
-  --c-focus: var(--c-neon-cyan);
-  --c-overlay: rgb(8 2 20 / 0.7);
-  --c-overlay-ink: var(--c-neon-ink);
-  --c-line: rgb(167 123 255 / 0.28);
-  --c-line-strong: rgb(25 211 255 / 0.6);
-  --c-muted: #b7a8d6;
-  --c-scrim: 5, 1, 13;
-  --color-accent: var(--c-neon-pink);
-  --color-accent-hi: #ff86c4;
-  --color-on-accent: #1a0010;
-  background: #030008;
-}
 .ex-neon :deep(.hud-plate) {
   box-shadow:
     0 0 0 1px rgb(167 123 255 / 0.08),
@@ -437,12 +463,18 @@ function buyBonus() {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #1a0010;
-  background: linear-gradient(180deg, #fff1c8 0%, var(--c-neon-amber) 38%, var(--c-neon-pink) 82%, #b0127a 100%);
+  color: var(--c-on-neon-pink);
+  background: linear-gradient(
+    180deg,
+    var(--c-neon-amber-pale) 0%,
+    var(--c-neon-amber) 38%,
+    var(--c-neon-pink) 82%,
+    var(--c-neon-magenta) 100%
+  );
   border-color: transparent;
   text-shadow: none;
   box-shadow:
-    0 0 0 3px #030008,
+    0 0 0 3px var(--c-stage),
     0 0 0 5px var(--c-neon-cyan),
     0 0 26px 2px rgb(25 211 255 / 0.45),
     inset 0 2px 0 rgb(255 255 255 / 0.5),
@@ -464,9 +496,13 @@ function buyBonus() {
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: #030008;
+  background: var(--c-stage);
 }
-.ex-stage-wrap { position: relative; width: 100%; height: 100%; }
+.ex-stage-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
 .ex-intro {
   position: absolute;
   left: 50%;
@@ -481,7 +517,9 @@ function buyBonus() {
   pointer-events: none;
   text-align: center;
   background: radial-gradient(120% 140% at 50% 0%, rgb(58 8 56 / 0.92), rgb(8 2 20 / 0.94));
-  box-shadow: inset 0 0 0 1px var(--c-accent), 0 0 42px -10px var(--c-neon-pink);
+  box-shadow:
+    inset 0 0 0 1px var(--c-accent),
+    0 0 42px -10px var(--c-neon-pink);
 }
 .ex-intro__eyebrow {
   font-family: var(--font-sans);
@@ -505,20 +543,45 @@ function buyBonus() {
   font-weight: 600;
   color: var(--c-ink);
 }
-.ex-intro-enter-active, .ex-intro-leave-active { transition: opacity 220ms ease, transform 220ms ease; }
+.ex-intro-enter-active,
+.ex-intro-leave-active {
+  transition:
+    opacity 220ms ease,
+    transform 220ms ease;
+}
 /* Below the two rows of HUD buttons on narrow screens. */
-@media (max-width: 767px) { .ex-intro { top: 24%; white-space: nowrap; } }
+@media (max-width: 767px) {
+  .ex-intro {
+    top: 24%;
+    white-space: nowrap;
+  }
+}
 
 /* Phones: through free spins the counter takes the place of the bet controls (all
    disabled then), so it covers neither the band nor the multiplier ladder.
    116px clears the round spin button under them. */
 @media (max-width: 767px) {
-  .ex-neon.is-free :is(.ex-bet, .ex-ante, .ex-buy) { visibility: hidden; }
-  .ex-neon.is-free :deep(.game-shell__overlay) { z-index: 4; }
-  .ex-neon.is-free :deep([data-testid='free-spins']) { bottom: calc(124px - var(--hud-bottom, 0px)); }
+  .ex-neon.is-free :is(.ex-bet, .ex-ante, .ex-buy) {
+    visibility: hidden;
+  }
+  .ex-neon.is-free :deep(.game-shell__overlay) {
+    z-index: 4;
+  }
+  .ex-neon.is-free :deep([data-testid='free-spins']) {
+    bottom: calc(124px - var(--hud-bottom, 0px));
+  }
 }
-.ex-intro-enter-from, .ex-intro-leave-to { opacity: 0; transform: translate(-50%, -42%) scale(0.96); }
-@media (prefers-reduced-motion: reduce) { .ex-intro-enter-active, .ex-intro-leave-active { transition: none; } }
+.ex-intro-enter-from,
+.ex-intro-leave-to {
+  opacity: 0;
+  transform: translate(-50%, -42%) scale(0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-intro-enter-active,
+  .ex-intro-leave-active {
+    transition: none;
+  }
+}
 .ex-popup {
   display: inline-block;
   transform: translate(-50%, -50%);
@@ -567,7 +630,7 @@ function buyBonus() {
   padding: calc(var(--hud-top, 0px) + 0.75rem) 0.75rem calc(var(--hud-bottom, 0px) + 0.75rem);
   background:
     radial-gradient(70% 60% at 50% 45%, rgb(255 42 138 / 0.14), transparent 70%),
-    radial-gradient(120% 90% at 50% 100%, #1a0628, #030008 70%);
+    radial-gradient(120% 90% at 50% 100%, var(--c-stage-glow), var(--c-stage) 70%);
 }
 /* The square grid with the band's strip under it, in the proportions of the 3D window. */
 .ex-stage__board {
@@ -678,14 +741,37 @@ function buyBonus() {
   border-color: color-mix(in oklab, var(--c-accent) 45%, transparent);
   background: linear-gradient(180deg, color-mix(in oklab, var(--c-accent) 14%, var(--c-surface-2)), var(--c-surface-2));
 }
-.ex-buy svg { color: var(--c-accent); }
-.ex-buy__text { display: grid; line-height: 1.2; text-align: left; }
-.ex-buy__cost { font-size: 0.6875rem; font-weight: 500; color: var(--c-muted); }
-.ex-buy:hover:not(:disabled) { color: var(--c-ink); border-color: var(--c-accent); box-shadow: 0 0 18px -6px var(--c-accent); }
-.ex-buy:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
-.ex-buy:disabled { opacity: 0.45; cursor: default; }
+.ex-buy svg {
+  color: var(--c-accent);
+}
+.ex-buy__text {
+  display: grid;
+  line-height: 1.2;
+  text-align: left;
+}
+.ex-buy__cost {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--c-muted);
+}
+.ex-buy:hover:not(:disabled) {
+  color: var(--c-ink);
+  border-color: var(--c-accent);
+  box-shadow: 0 0 18px -6px var(--c-accent);
+}
+.ex-buy:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+.ex-buy:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 @media (max-width: 560px) {
-  .ex-buy { min-height: 44px; padding: 0.3rem 0.6rem; }
+  .ex-buy {
+    min-height: 44px;
+    padding: 0.3rem 0.6rem;
+  }
 }
 .ex-short {
   width: 100%;

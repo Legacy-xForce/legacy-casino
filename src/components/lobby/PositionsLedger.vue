@@ -48,7 +48,9 @@ const rows = computed(() =>
         <RouterLink :to="`/markets/${row.id}`" class="pos">
           <span class="pos__text">
             <span class="pos__q">{{ row.question }}</span>
-            <span class="text-sm text-muted tabular">Pays {{ format(row.pays) }} if “{{ row.option }}” · now {{ Math.round(row.price * 100) }}%</span>
+            <span class="text-sm text-muted tabular"
+              >Pays {{ format(row.pays) }} if “{{ row.option }}” · now {{ Math.round(row.price * 100) }}%</span
+            >
           </span>
           <span class="pos__spark" aria-hidden="true">
             <Sparkline :values="row.history" :color="row.pnl >= 0 ? 'var(--c-win)' : 'var(--c-lose)'" dot />

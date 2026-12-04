@@ -2,6 +2,7 @@
 import { onBeforeUnmount, ref, useId, watch } from 'vue'
 import { ChevronDown, Gift } from '@lucide/vue'
 import CasinoChip from '@/components/stage/hud/CasinoChip.vue'
+import { FAUCETS } from '@/shared/economy'
 import { useSessionStore } from '@/stores/session'
 
 /** Balance button with the wallet popover. `plate` styles it for use over the 3D stage. */
@@ -46,9 +47,9 @@ onBeforeUnmount(() => {
       :aria-label="`Balance ${format(session.visibleBalance)} chips. Open wallet`"
       @click="open = !open"
     >
-      <CasinoChip :value="1000" :size="22" class="-my-1 shrink-0" />
+      <CasinoChip :value="1000" :size="22" blank class="-my-1 shrink-0" />
       <span class="tabular text-[0.9375rem] font-semibold">{{ format(session.visibleBalance) }}</span>
-      <span v-if="!session.dailyClaimed" class="size-2 rounded-full bg-gold" aria-hidden="true" />
+      <span v-if="!session.dailyClaimed || session.bailoutAvailable" class="size-2 rounded-full bg-gold" aria-hidden="true" />
       <ChevronDown :size="15" class="text-muted transition-transform" :class="{ 'rotate-180': open }" />
     </button>
 
@@ -83,6 +84,10 @@ onBeforeUnmount(() => {
         >
           <Gift :size="17" />
           {{ session.dailyClaimed ? `Daily drop collected · ${session.loginStreak}-day streak` : 'Collect daily drop' }}
+        </button>
+
+        <button v-if="session.bailoutAvailable" type="button" class="btn btn-gold mt-2 w-full" @click="session.claimBailout()">
+          Out of chips: take a {{ FAUCETS.bailout }} chip bailout
         </button>
 
         <p class="label-neon mt-5">Recent moves</p>
@@ -121,9 +126,7 @@ onBeforeUnmount(() => {
   border-color: var(--c-accent);
 }
 .wallet-panel {
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 120px),
-    var(--c-surface);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 120px), var(--c-surface);
   border: 1px solid var(--c-line-strong);
   border-top: 2px solid var(--c-accent);
   border-radius: 6px;

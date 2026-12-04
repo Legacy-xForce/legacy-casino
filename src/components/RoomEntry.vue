@@ -10,10 +10,11 @@ type Room = 'slots' | 'blackjack' | 'poker' | 'crazy'
  * Lobby entry to a game room: a large picture of the room with its name.
  * Uses public/stills/<room>.webp or .png when present, else the drawn art.
  */
-const props = withDefaults(
-  defineProps<{ to: string; title: string; room: Room; line?: string; userIds?: string[]; live?: boolean }>(),
-  { line: '', userIds: () => [], live: false },
-)
+const props = withDefaults(defineProps<{ to: string; title: string; room: Room; line?: string; userIds?: string[]; live?: boolean }>(), {
+  line: '',
+  userIds: () => [],
+  live: false,
+})
 
 const still = ref<string | null>(null)
 const cache = (globalThis as { __lcStills?: Map<Room, Promise<string | null>> }).__lcStills ?? new Map()
@@ -30,10 +31,7 @@ function probe(url: string) {
 function findStill(room: Room) {
   if (!cache.has(room)) {
     const base = `${import.meta.env.BASE_URL}stills/${room}`
-    cache.set(
-      room,
-      (async () => ((await probe(`${base}.webp`)) ? `${base}.webp` : (await probe(`${base}.png`)) ? `${base}.png` : null))(),
-    )
+    cache.set(room, (async () => ((await probe(`${base}.webp`)) ? `${base}.webp` : (await probe(`${base}.png`)) ? `${base}.png` : null))())
   }
   return cache.get(room)!
 }
@@ -55,7 +53,9 @@ onMounted(async () => {
       <div class="min-w-0">
         <h3 class="room__title">{{ title }}</h3>
         <p v-if="line" class="room__line">
-          <span v-if="live" class="live-dot mr-1.5 inline-block size-1.5 translate-y-[-2px] rounded-full bg-lose" aria-hidden="true" />{{ line }}
+          <span v-if="live" class="live-dot mr-1.5 inline-block size-1.5 translate-y-[-2px] rounded-full bg-lose" aria-hidden="true" />{{
+            line
+          }}
         </p>
       </div>
       <div class="flex shrink-0 items-center gap-3">
@@ -73,14 +73,16 @@ onMounted(async () => {
   overflow: hidden;
   min-height: 15rem;
   border-radius: 4px;
-  background: #050403;
+  background: var(--c-entry);
   isolation: isolate;
   outline-offset: 3px;
 }
 .room__picture {
   position: absolute;
   inset: 0;
-  transition: transform 1.2s var(--ease-out-quint), filter 0.6s ease;
+  transition:
+    transform 1.2s var(--ease-out-quint),
+    filter 0.6s ease;
   filter: saturate(0.92) brightness(0.92);
 }
 .room:hover .room__picture,
@@ -121,13 +123,13 @@ onMounted(async () => {
   font-size: clamp(1.9rem, 3.2vw, 2.6rem);
   line-height: 1;
   letter-spacing: -0.02em;
-  color: #f6efe0;
+  color: var(--c-entry-ink);
   text-shadow: 0 2px 12px rgb(0 0 0 / 0.6);
 }
 .room__line {
   margin-top: 0.45rem;
   font-size: 0.9375rem;
-  color: #d9cfbb;
+  color: var(--c-entry-muted);
 }
 .room__go {
   display: grid;
@@ -136,14 +138,17 @@ onMounted(async () => {
   height: 44px;
   border-radius: 999px;
   border: 1px solid rgb(214 178 110 / 0.45);
-  color: #ecd08f;
+  color: var(--c-entry-brass-hi);
   background: rgb(0 0 0 / 0.35);
-  transition: background-color 0.25s ease, color 0.25s ease, transform 0.35s var(--ease-out-quint);
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    transform 0.35s var(--ease-out-quint);
 }
 .room:hover .room__go,
 .room:focus-visible .room__go {
-  background: #d0aa64;
-  color: #1a1207;
+  background: var(--c-entry-brass);
+  color: var(--c-entry-on-brass);
   transform: translateX(3px);
 }
 @media (prefers-reduced-motion: reduce) {

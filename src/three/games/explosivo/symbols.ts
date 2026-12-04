@@ -127,7 +127,18 @@ function scatter(g: Ctx) {
     g.translate(50, 50)
     g.rotate((i * 2 * Math.PI) / 5)
     g.translate(-50, -50)
-    fillPath(g, 'M41.5 34L50 3l8.5 31Z', lin(g, 41, 0, 59, 0, [[0, colour], [0.5, '#ffffff'], [0.56, colour], [1, colour]]), '#2a1a12', 1.4)
+    fillPath(
+      g,
+      'M41.5 34L50 3l8.5 31Z',
+      lin(g, 41, 0, 59, 0, [
+        [0, colour],
+        [0.5, '#ffffff'],
+        [0.56, colour],
+        [1, colour],
+      ]),
+      '#2a1a12',
+      1.4,
+    )
     // Paper fringe bands.
     g.strokeStyle = 'rgba(40,20,10,0.35)'
     g.lineWidth = 0.7
@@ -143,7 +154,24 @@ function scatter(g: Ctx) {
   })
   const ball = new Path2D()
   ball.arc(50, 50, 21, 0, Math.PI * 2)
-  fillPath(g, ball, rad(g, 50, 50, 21, [[0, '#fff2a8'], [0.55, '#ffd23e'], [1, '#d08a10']], 43, 42, 1))
+  fillPath(
+    g,
+    ball,
+    rad(
+      g,
+      50,
+      50,
+      21,
+      [
+        [0, '#fff2a8'],
+        [0.55, '#ffd23e'],
+        [1, '#d08a10'],
+      ],
+      43,
+      42,
+      1,
+    ),
+  )
   g.save()
   g.clip(ball)
   for (const [y, colour] of [
@@ -181,14 +209,34 @@ const paintSymbol = (g: Ctx, symbol: SymbolId) => (symbol === 'scatter' ? scatte
 /** Hot spots for the emissive layer (drawn over the self-lit symbol): lit eyes. */
 function glow(g: Ctx, symbol: SymbolId) {
   if (symbol === 'scatter') {
-    circle(g, 50, 50, 21, rad(g, 50, 50, 21, [[0, 'rgba(255,230,140,0.6)'], [1, 'rgba(255,180,40,0)']]))
+    circle(
+      g,
+      50,
+      50,
+      21,
+      rad(g, 50, 50, 21, [
+        [0, 'rgba(255,230,140,0.6)'],
+        [1, 'rgba(255,180,40,0)'],
+      ]),
+    )
     return
   }
   const art = SKULL_ART[symbol]
   g.globalCompositeOperation = 'lighter'
   g.globalAlpha = symbol === 'wild' ? 0.75 : 0.35
   const r = symbol === 'wild' ? 10 : 6
-  for (const [x, y] of art.eyes) circle(g, x, y, r, rad(g, x, y, r, [[0, art.glow], [0.35, art.glow], [1, 'rgba(0,0,0,0)']]))
+  for (const [x, y] of art.eyes)
+    circle(
+      g,
+      x,
+      y,
+      r,
+      rad(g, x, y, r, [
+        [0, art.glow],
+        [0.35, art.glow],
+        [1, 'rgba(0,0,0,0)'],
+      ]),
+    )
   g.globalAlpha = 1
   g.globalCompositeOperation = 'source-over'
 }

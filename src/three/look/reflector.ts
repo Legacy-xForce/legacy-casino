@@ -79,7 +79,12 @@ export class ReflectiveFloor extends Mesh<PlaneGeometry, MeshPhysicalMaterial> {
   private blurA: WebGLRenderTarget | null = null
   private blurB: WebGLRenderTarget | null = null
   private readonly blurQuad = new FullScreenQuad(
-    new ShaderMaterial({ uniforms: { tInput: { value: null }, direction: { value: new Vector2() } }, ...blurShader, depthTest: false, depthWrite: false }),
+    new ShaderMaterial({
+      uniforms: { tInput: { value: null }, direction: { value: new Vector2() } },
+      ...blurShader,
+      depthTest: false,
+      depthWrite: false,
+    }),
   )
   private readonly reflectionCamera = new PerspectiveCamera()
   private readonly textureMatrix = new Matrix4()

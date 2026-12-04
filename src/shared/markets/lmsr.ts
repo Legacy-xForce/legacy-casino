@@ -53,7 +53,15 @@ export function sharesForChips(q: number[], i: number, chips: number, b = LIQUID
 
 /** Whole chips paid out for selling the `held` shares (one entry per outcome) at once. */
 export function saleProceeds(q: number[], held: number[], b = LIQUIDITY): number {
-  const value = cost(q, b) - cost(shifted(q, held.map((n) => -n)), b)
+  const value =
+    cost(q, b) -
+    cost(
+      shifted(
+        q,
+        held.map((n) => -n),
+      ),
+      b,
+    )
   return Math.max(0, Math.floor(value))
 }
 

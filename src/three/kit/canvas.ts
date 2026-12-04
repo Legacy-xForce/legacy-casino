@@ -11,7 +11,12 @@ export type Ctx = CanvasRenderingContext2D
 const painted = new Map<string, HTMLCanvasElement>()
 
 /** Paint once per key, then reuse the same canvas. */
-export function paintOnce(key: string, width: number, height: number, paint: (g: Ctx, width: number, height: number) => void): HTMLCanvasElement {
+export function paintOnce(
+  key: string,
+  width: number,
+  height: number,
+  paint: (g: Ctx, width: number, height: number) => void,
+): HTMLCanvasElement {
   let canvas = painted.get(key)
   if (!canvas) {
     canvas = document.createElement('canvas')
@@ -71,7 +76,14 @@ export function speckle(g: Ctx, width: number, height: number, strength: number,
  * The house motif: an Art Deco fan (half sunburst) opening upward from (cx, cy).
  * Drawn as alternating long and short rays inside two arcs.
  */
-export function fan(g: Ctx, cx: number, cy: number, radius: number, colour: string, options: { rays?: number; line?: number; spread?: number } = {}): void {
+export function fan(
+  g: Ctx,
+  cx: number,
+  cy: number,
+  radius: number,
+  colour: string,
+  options: { rays?: number; line?: number; spread?: number } = {},
+): void {
   const { rays = 13, line = Math.max(1, radius * 0.02), spread = Math.PI } = options
   g.save()
   g.strokeStyle = colour

@@ -70,7 +70,8 @@ describe('blackjack store', () => {
   it('auto-stands your hand on timeout via tick()', async () => {
     const table = useBlackjackStore()
     table.start()
-    for (let i = 0; i < 40 && !table.canAct && !table.insuranceOffer && table.snapshot.phase !== 'PAYOUT'; i += 1) await vi.advanceTimersByTimeAsync(500)
+    for (let i = 0; i < 40 && !table.canAct && !table.insuranceOffer && table.snapshot.phase !== 'PAYOUT'; i += 1)
+      await vi.advanceTimersByTimeAsync(500)
     if (!table.canAct && !table.insuranceOffer) return // round ended on naturals; nothing to time out
     const turnSeat = table.snapshot.turn!.seat
     for (let i = 0; i < 16; i += 1) table.tick()
@@ -139,4 +140,39 @@ describe('poker store', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     expect(game.snapshot.tableId).toBe('p1')
   })
+})
+
+describe('poker seats', () => {
+  it('buys in between 40 and 200 big blinds, never more than the balance', async () => {
+    const game = usePokerStore()
+    const session = useSessionStore()
+    game.createTable()
+    game.buyIn = 50
+    expect(game.buyInAmount).toBe(400)
+    game.buyIn = 99_999
+    expect(game.buyInAmount).toBe(2000)
+    session.applyDelta(500 - session.balance, 'test')
+    expect(game.buyInAmount).toBe(500)
+    game.join(game.activeTableId)
+    expect(session.balance).toBe(0)
+    expect(game.yourSeat?.stack).toBe(500)
+    expect(game.canBuyIn).toBe(false)
+  })
+
+  it('sits you out after three hands run out of time, and deals you in again on return', async () => {
+    const game = usePokerStore()
+    game.channel.attach(async () => {})
+    game.createTable()
+    game.join(game.activeTableId)
+    for (let i = 0; i < 2000 && !game.yourSeat?.sittingOut; i += 1) await vi.advanceTimersByTimeAsync(500)
+    expect(game.yourSeat?.sittingOut).toBe(true)
+    const stack = game.yourSeat!.stack
+    expect(stack).toBeGreaterThan(0)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(game.yourSeat!.stack).toBe(stack)
+    expect(game.snapshot.seats.find((s) => s.isYou)!.inHand).toBe(false)
+    game.comeBack()
+    for (let i = 0; i < 200 && !game.snapshot.seats.find((s) => s.isYou)!.inHand; i += 1) await vi.advanceTimersByTimeAsync(500)
+    expect(game.snapshot.seats.find((s) => s.isYou)!.inHand).toBe(true)
+  }, 30_000)
 })

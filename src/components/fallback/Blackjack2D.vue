@@ -80,7 +80,9 @@ const phaseLabel: Record<string, string> = {
   >
     <div class="flex flex-col items-center">
       <p class="text-[10px] font-bold tracking-[0.2em] text-white/60">
-        DEALER<template v-if="table.snapshot.dealer.cards.length"> · {{ table.snapshot.dealer.visibleTotal }}{{ table.snapshot.dealer.holeRevealed ? '' : ' showing' }}</template>
+        DEALER<template v-if="table.snapshot.dealer.cards.length">
+          · {{ table.snapshot.dealer.visibleTotal }}{{ table.snapshot.dealer.holeRevealed ? '' : ' showing' }}</template
+        >
       </p>
       <div class="mt-2 flex min-h-16 gap-1.5">
         <PlayingCard v-for="card in table.snapshot.dealer.cards" :key="card.id" :card="card" :fresh="card.id === freshId" size="md" />
@@ -120,7 +122,11 @@ const phaseLabel: Record<string, string> = {
               {{ hand.cards.length ? (hand.soft && hand.total < 21 ? `soft ${hand.total}` : hand.total) : '' }}
               <span class="font-bold text-gold">· {{ hand.bet }}{{ hand.doubled ? ' (2×)' : '' }}</span>
             </p>
-            <p v-if="hand.outcome" class="text-[9px] font-extrabold" :class="(hand.paid ?? 0) > hand.bet ? 'text-win' : (hand.paid ?? 0) === hand.bet ? 'text-white/80' : 'text-lose'">
+            <p
+              v-if="hand.outcome"
+              class="text-[9px] font-extrabold"
+              :class="(hand.paid ?? 0) > hand.bet ? 'text-win' : (hand.paid ?? 0) === hand.bet ? 'text-white/80' : 'text-lose'"
+            >
               {{ outcomeLabel(hand) }}
             </p>
           </div>

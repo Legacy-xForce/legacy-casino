@@ -123,7 +123,9 @@ const faceTransform = computed(() => `rotate(${props.angle.toFixed(3)})`)
           :font-size="seg.label.length > 1 ? 16 : 20"
           font-weight="700"
           class="wheel__num"
-        >{{ seg.label }}</text>
+        >
+          {{ seg.label }}
+        </text>
         <!-- Bonus glyphs: our own marks, not the original show's -->
         <template v-else-if="seg.spot === 'COIN_FLIP'">
           <circle cy="-158" r="8" fill="none" :stroke="seg.ink" stroke-width="2" />
@@ -134,11 +136,32 @@ const faceTransform = computed(() => `rotate(${props.angle.toFixed(3)})`)
           <path d="M0 -170 V -146 M -12 -158 H 12" :stroke="seg.ink" stroke-width="1.8" />
         </template>
         <template v-else-if="seg.spot === 'PACHINKO'">
-          <circle v-for="(p, k) in [[0, -168], [-5, -159], [5, -159], [-10, -150], [0, -150], [10, -150]]" :key="k" :cx="p[0]" :cy="p[1]" r="2.2" :fill="seg.ink" />
+          <circle
+            v-for="(p, k) in [
+              [0, -168],
+              [-5, -159],
+              [5, -159],
+              [-10, -150],
+              [0, -150],
+              [10, -150],
+            ]"
+            :key="k"
+            :cx="p[0]"
+            :cy="p[1]"
+            r="2.2"
+            :fill="seg.ink"
+          />
         </template>
         <template v-else-if="seg.spot === 'CRAZY_TIME'">
           <g stroke="#ecd08f" stroke-width="1.6" stroke-linecap="round">
-            <line v-for="k in 7" :key="k" x1="0" y1="-136" :x2="Math.sin(rad(-42 + (k - 1) * 14)) * 30" :y2="-136 - Math.cos(rad(-42 + (k - 1) * 14)) * 30" />
+            <line
+              v-for="k in 7"
+              :key="k"
+              x1="0"
+              y1="-136"
+              :x2="Math.sin(rad(-42 + (k - 1) * 14)) * 30"
+              :y2="-136 - Math.cos(rad(-42 + (k - 1) * 14)) * 30"
+            />
           </g>
           <path d="M -7 -136 A 7 7 0 0 1 7 -136 Z" fill="#ecd08f" />
         </template>
@@ -159,7 +182,16 @@ const faceTransform = computed(() => `rotate(${props.angle.toFixed(3)})`)
     <circle r="66" :fill="`url(#${id('accent')})`" />
     <circle r="61" :fill="`url(#${id('hub')})`" />
     <g stroke="#d7a85a" stroke-linecap="round">
-      <line v-for="(r, i) in hubRays" :key="i" :x1="r.x0" :y1="r.y0 + 10" :x2="r.x1" :y2="r.y1 + 10" :stroke-width="r.long ? 2.2 : 1.4" :opacity="r.long ? 1 : 0.6" />
+      <line
+        v-for="(r, i) in hubRays"
+        :key="i"
+        :x1="r.x0"
+        :y1="r.y0 + 10"
+        :x2="r.x1"
+        :y2="r.y1 + 10"
+        :stroke-width="r.long ? 2.2 : 1.4"
+        :opacity="r.long ? 1 : 0.6"
+      />
     </g>
     <path d="M -15 10 A 15 15 0 0 1 15 10 Z" fill="#ecd08f" />
     <line x1="-46" y1="11" x2="46" y2="11" stroke="#d7a85a" stroke-width="1.6" />

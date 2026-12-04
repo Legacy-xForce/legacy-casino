@@ -25,9 +25,11 @@ function onKey(event: KeyboardEvent) {
     return
   }
   if (event.key !== 'Tab' || !panel.value) return
-  const focusable = [...panel.value.querySelectorAll<HTMLElement>(
-    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-  )].filter((el) => el.offsetParent !== null)
+  const focusable = [
+    ...panel.value.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ].filter((el) => el.offsetParent !== null)
   if (!focusable.length) return
   const first = focusable[0]!
   const last = focusable[focusable.length - 1]!
@@ -60,13 +62,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey, true))
     <Transition name="slide-over">
       <div v-if="open" class="slide-over fixed inset-0 z-[60]" :style="{ '--panel-w': `${props.width}px` }">
         <div class="slide-over__backdrop absolute inset-0" @click="close" />
-        <section
-          ref="panel"
-          class="slide-over__panel absolute flex flex-col"
-          role="dialog"
-          aria-modal="true"
-          :aria-labelledby="titleId"
-        >
+        <section ref="panel" class="slide-over__panel absolute flex flex-col" role="dialog" aria-modal="true" :aria-labelledby="titleId">
           <span class="slide-over__grip md:hidden" aria-hidden="true" />
           <header class="flex items-center gap-3 px-5 pb-3 pt-3 md:pt-5">
             <h2 :id="titleId" class="min-w-0 flex-1 truncate font-display text-[1.6rem] leading-tight font-medium">{{ title }}</h2>
@@ -100,9 +96,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey, true))
 .slide-over__panel {
   inset: auto 0 0 0;
   max-height: min(86dvh, 720px);
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 120px),
-    var(--c-surface);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 120px), var(--c-surface);
   border-top: 1px solid var(--c-line-strong);
   border-radius: 14px 14px 0 0;
   padding-bottom: env(safe-area-inset-bottom);

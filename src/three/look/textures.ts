@@ -64,7 +64,10 @@ function valueNoise(values: Float32Array, px: number, py: number, x: number, y: 
 }
 
 /** Tileable fractal noise over a size² image. Returns values ~[0,1]. */
-export function fbm(size: number, options: { frequency: number; octaves?: number; gain?: number; seed?: number; stretchX?: number }): Float32Array {
+export function fbm(
+  size: number,
+  options: { frequency: number; octaves?: number; gain?: number; seed?: number; stretchX?: number },
+): Float32Array {
   const { frequency, octaves = 5, gain = 0.5, seed = 1, stretchX = 1 } = options
   const out = new Float32Array(size * size)
   let amplitude = 1
@@ -193,7 +196,11 @@ export function feltMottle(): DataTexture {
   return cached('felt-mottle', () => {
     const size = 256
     const values = fbm(size, { frequency: 4, octaves: 5, seed: 13 })
-    return dataTexture(greyData(values, (v) => 0.82 + v * 0.3), size, { srgb: true })
+    return dataTexture(
+      greyData(values, (v) => 0.82 + v * 0.3),
+      size,
+      { srgb: true },
+    )
   })
 }
 
@@ -214,7 +221,10 @@ export function leatherRoughness(): DataTexture {
   return cached('leather-roughness', () => {
     const size = 256
     const { edge } = voronoi(size, 20, 21)
-    return dataTexture(greyData(edge, (v) => 0.85 - Math.min(v * 2.2, 1) * 0.3), size)
+    return dataTexture(
+      greyData(edge, (v) => 0.85 - Math.min(v * 2.2, 1) * 0.3),
+      size,
+    )
   })
 }
 
@@ -271,7 +281,11 @@ export function radialBrushRoughness(): DataTexture {
         values[y * size + x] = rings[k % 256]! * (1 - f) + rings[(k + 1) % 256]! * f
       }
     }
-    return dataTexture(greyData(values, (v) => 0.55 + (v - 0.5) * 0.45), size, { repeat: false })
+    return dataTexture(
+      greyData(values, (v) => 0.55 + (v - 0.5) * 0.45),
+      size,
+      { repeat: false },
+    )
   })
 }
 
@@ -363,7 +377,10 @@ export function floorRoughness(): DataTexture {
     const size = 512
     const broad = fbm(size, { frequency: 3, octaves: 5, seed: 61 })
     const fine = fbm(size, { frequency: 48, octaves: 2, seed: 62 })
-    return dataTexture(greyData(broad, (v, i) => 0.35 + (v - 0.5) * 0.7 + (fine[i]! - 0.5) * 0.15), size)
+    return dataTexture(
+      greyData(broad, (v, i) => 0.35 + (v - 0.5) * 0.7 + (fine[i]! - 0.5) * 0.15),
+      size,
+    )
   })
 }
 

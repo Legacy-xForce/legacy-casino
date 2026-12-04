@@ -43,7 +43,9 @@ const visible = computed(() => store.events.slice(0, props.limit ?? (props.compa
           <p class="truncate text-[0.8125rem] text-muted">{{ event.detail }}</p>
         </div>
         <div class="flex shrink-0 flex-col items-end gap-0.5">
-          <span v-if="event.multiplier" class="font-display text-base leading-none font-semibold text-gold">{{ event.multiplier }}<span class="ml-px font-sans text-[0.6em] font-medium">×</span></span>
+          <span v-if="event.multiplier" class="font-display text-base leading-none font-semibold text-gold"
+            >{{ event.multiplier }}<span class="ml-px font-sans text-[0.6em] font-medium">×</span></span
+          >
           <span class="text-xs text-muted tabular">{{ timeAgo(event.createdAt) }}</span>
         </div>
       </li>

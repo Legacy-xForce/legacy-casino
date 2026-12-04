@@ -58,7 +58,8 @@ function onReady(next: GameScene) {
   ready.setInsets(still ? { top: 0, bottom: 0 } : insets.value)
   if (still) ready.setShot('hero')
   stageRef.value?.sync()
-  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__poker = { stage: stageRef.value?.stage, scene: next, game, session }
+  if (import.meta.env.DEV)
+    (window as unknown as Record<string, unknown>).__poker = { stage: stageRef.value?.stage, scene: next, game, session }
 }
 
 // ---- Table state
@@ -74,10 +75,17 @@ const seats = computed(() => new Map(pinned.value.seats.map((s) => [s.seat, s]))
 const you = computed(() => pinned.value.seats.find((s) => s.isYou))
 const legal = computed(() => game.legal)
 const seated = computed(() => !!game.yourSeat)
-const canBuyIn = computed(() => session.balance >= POKER_RULES.buyIn)
+const canBuyIn = computed(() => game.canBuyIn)
 const inHandNow = computed(() => pinned.value.phase !== 'WAITING' && !!pinned.value.handId)
 
-const ACTION: Record<PokerActionType, string> = { fold: 'Fold', check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise', 'all-in': 'All in' }
+const ACTION: Record<PokerActionType, string> = {
+  fold: 'Fold',
+  check: 'Check',
+  call: 'Call',
+  bet: 'Bet',
+  raise: 'Raise',
+  'all-in': 'All in',
+}
 /** The second line of a nameplate: the most telling thing about this seat right now. */
 function badge(seat: PokerSeatView): { text: string; tone: string } | null {
   if (seat.won > 0) return { text: `+${format(seat.won)}`, tone: 'win' }
@@ -85,7 +93,8 @@ function badge(seat: PokerSeatView): { text: string; tone: string } | null {
   if (seat.folded) return { text: 'Fold', tone: 'fold' }
   if (seat.allIn) return { text: 'All in', tone: 'allin' }
   if (!seat.inHand && inHandNow.value) return { text: 'Next hand', tone: 'fold' }
-  if (seat.lastAction) return { text: ACTION[seat.lastAction], tone: seat.lastAction === 'raise' || seat.lastAction === 'bet' ? 'raise' : 'act' }
+  if (seat.lastAction)
+    return { text: ACTION[seat.lastAction], tone: seat.lastAction === 'raise' || seat.lastAction === 'bet' ? 'raise' : 'act' }
   return null
 }
 const toAct = computed(() => snap.value.toAct)
@@ -107,7 +116,9 @@ watch(
 
 // ---- Your hand
 const hole = computed(() => you.value?.cards ?? [])
-const handName = computed(() => describeHand(hole.value.filter((c) => !isHidden(c)) as Parameters<typeof describeHand>[0], pinned.value.board))
+const handName = computed(() =>
+  describeHand(hole.value.filter((c) => !isHidden(c)) as Parameters<typeof describeHand>[0], pinned.value.board),
+)
 const handNote = computed(() => {
   const mine = you.value
   if (!mine) return seated.value ? 'Next hand' : 'Watching'
@@ -178,7 +189,9 @@ const callLabel = computed(() => {
 // ---- Words
 const phaseLabel = computed(() => {
   if (game.yourTurn) return 'Your turn'
-  return ({ WAITING: 'Waiting', PREFLOP: 'Pre-flop', FLOP: 'Flop', TURN: 'Turn', RIVER: 'River', SHOWDOWN: 'Showdown' } as const)[pinned.value.phase]
+  return ({ WAITING: 'Waiting', PREFLOP: 'Pre-flop', FLOP: 'Flop', TURN: 'Turn', RIVER: 'River', SHOWDOWN: 'Showdown' } as const)[
+    pinned.value.phase
+  ]
 })
 /** The announced sentence; it never names a card or a result before it is shown. */
 const status = computed(() => {
@@ -208,7 +221,12 @@ const banner = computed(() => {
   const blinds = mine.won / pinned.value.bigBlind
   if (blinds < 40) return null
   const huge = blinds >= 100
-  return { tier: huge ? ('huge' as const) : ('big' as const), title: huge ? 'Huge pot' : 'Big pot', amount: mine.won, detail: mine.shown?.name ?? 'Everyone else folded' }
+  return {
+    tier: huge ? ('huge' as const) : ('big' as const),
+    title: huge ? 'Huge pot' : 'Big pot',
+    amount: mine.won,
+    detail: mine.shown?.name ?? 'Everyone else folded',
+  }
 })
 
 // ---- Tables and seats
@@ -244,12 +262,29 @@ onMounted(() => game.resume())
 
 <template>
   <div v-if="still" class="pk-still">
-    <GameStage ref="stageRef" :factory="factory" :channel="game.channel" :snapshot="game.snapshot" :frozen-time="frozenTime ?? 4" label="Loading the table" @ready="onReady" />
+    <GameStage
+      ref="stageRef"
+      :factory="factory"
+      :channel="game.channel"
+      :snapshot="game.snapshot"
+      :frozen-time="frozenTime ?? 4"
+      label="Loading the table"
+      @ready="onReady"
+    />
   </div>
-  <GameShell v-else v-model:drawer="drawer" class="pk-neon" title="Poker" drawer-title="Table rules" @insets="onInsets">
+  <GameShell v-else v-model:drawer="drawer" class="neon-dress pk-neon" title="Poker" drawer-title="Table rules" @insets="onInsets">
     <template #stage>
       <div class="pk-stage">
-        <GameStage ref="stageRef" :factory="factory" :channel="game.channel" :snapshot="game.snapshot" :frozen-time="frozenTime" label="Loading the table" @ready="onReady" @cue="onCue">
+        <GameStage
+          ref="stageRef"
+          :factory="factory"
+          :channel="game.channel"
+          :snapshot="game.snapshot"
+          :frozen-time="frozenTime"
+          label="Loading the table"
+          @ready="onReady"
+          @cue="onCue"
+        >
           <template #fallback>
             <div class="pk-fallback">
               <div class="pk-fallback__board">
@@ -268,15 +303,28 @@ onMounted(() => game.resume())
                 >
                   <Avatar :user="getUser(seat.playerId)" size="xs" class="pk-seat__avatar" />
                   <span class="pk-seat__text">
-                    <span class="pk-seat__name">{{ seat.isYou ? 'You' : seat.name }}<span v-if="seat.isButton" class="sr-only"> (dealer)</span></span>
+                    <span class="pk-seat__name"
+                      >{{ seat.isYou ? 'You' : seat.name }}<span v-if="seat.isButton" class="sr-only"> (dealer)</span></span
+                    >
                     <span class="pk-seat__stack tabular">{{ format(seat.stack) }}</span>
                   </span>
                   <template v-for="tag in [badge(seat)]" :key="tag?.text">
                     <span v-if="tag" class="pk-seat__badge tabular" :class="`is-${tag.tone}`">{{ tag.text }}</span>
                   </template>
-                  <span v-if="toAct?.seat === seat.seat" :key="toAct.deadline" class="pk-seat__timer" aria-hidden="true"><i :style="timer" /></span>
+                  <span v-if="toAct?.seat === seat.seat" :key="toAct.deadline" class="pk-seat__timer" aria-hidden="true"
+                    ><i :style="timer"
+                  /></span>
                 </div>
-                <button v-else-if="seat && !seated" type="button" class="pk-sit" :disabled="!canBuyIn" :aria-label="`Take seat ${seat.seat + 1}`" @click="sit(seat.seat)">Sit</button>
+                <button
+                  v-else-if="seat && !seated"
+                  type="button"
+                  class="pk-sit"
+                  :disabled="!canBuyIn"
+                  :aria-label="`Take seat ${seat.seat + 1}`"
+                  @click="sit(seat.seat)"
+                >
+                  Sit
+                </button>
                 <span v-else class="pk-empty" aria-hidden="true" />
               </template>
             </template>
@@ -290,7 +338,9 @@ onMounted(() => game.resume())
             <div v-else-if="anchor.id === 'pot' && pinned.potTotal > 0" class="pk-pot tabular" aria-hidden="true">
               <span class="pk-pot__main"><small>Pot</small>{{ format(pinned.potTotal) }}</span>
               <span v-if="pinned.pots.length > 1" class="pk-pot__sides">
-                <span v-for="(pot, index) in pinned.pots" :key="index">{{ index === 0 ? 'Main' : `Side ${index}` }} {{ format(pot.amount) }}</span>
+                <span v-for="(pot, index) in pinned.pots" :key="index"
+                  >{{ index === 0 ? 'Main' : `Side ${index}` }} {{ format(pot.amount) }}</span
+                >
               </span>
             </div>
           </template>
@@ -310,12 +360,21 @@ onMounted(() => game.resume())
     <template #status>
       <span class="pk-status">
         <span class="pk-status__phase" :class="{ 'is-live': game.yourTurn }">{{ phaseLabel }}</span>
-        <strong v-if="toAct" class="tabular pk-status__count" :class="{ 'is-low': game.countdown <= 5 && game.yourTurn }">{{ game.countdown }}s</strong>
+        <strong v-if="toAct" class="tabular pk-status__count" :class="{ 'is-low': game.countdown <= 5 && game.yourTurn }"
+          >{{ game.countdown }}s</strong
+        >
       </span>
     </template>
 
     <template #banner>
-      <ResultBanner v-if="banner" :tier="banner.tier" :title="banner.title" :amount="banner.amount" :detail="banner.detail" @dismiss="dismissed = true" />
+      <ResultBanner
+        v-if="banner"
+        :tier="banner.tier"
+        :title="banner.title"
+        :amount="banner.amount"
+        :detail="banner.detail"
+        @dismiss="dismissed = true"
+      />
     </template>
 
     <template #actions>
@@ -323,8 +382,27 @@ onMounted(() => game.resume())
         <p class="pk-line" :class="{ 'is-turn': game.yourTurn }" aria-live="polite">{{ status }}</p>
 
         <div v-if="!seated" class="pk-join">
-          <ActionButton variant="primary" size="lg" :disabled="!canBuyIn || !snap.seats.some((s) => !s.playerId)" :sub="`${format(POKER_RULES.buyIn)} chips`" @click="sit()">Take a seat</ActionButton>
+          <ActionButton
+            variant="primary"
+            size="lg"
+            :disabled="!canBuyIn || !snap.seats.some((s) => !s.playerId)"
+            :sub="`${format(game.buyInAmount)} chips`"
+            @click="sit()"
+            >Take a seat</ActionButton
+          >
           <ActionButton variant="secondary" size="lg" @click="tablesOpen = true">Other tables</ActionButton>
+          <label class="pk-buyin">
+            <span class="pk-buyin__label tabular">Buy-in {{ format(game.buyInAmount) }}</span>
+            <input
+              v-model.number="game.buyIn"
+              class="pk-slider"
+              type="range"
+              :min="POKER_RULES.minBuyIn"
+              :max="POKER_RULES.maxBuyIn"
+              :step="POKER_RULES.bigBlind * 5"
+              :disabled="!canBuyIn"
+            />
+          </label>
         </div>
 
         <div v-else class="pk-dock">
@@ -338,14 +416,32 @@ onMounted(() => game.resume())
             </div>
             <div class="pk-hand__text">
               <p class="pk-hand__name">{{ handNote }}</p>
-              <button type="button" class="pk-leave" :disabled="!!game.yourSeat?.leaving" @click="game.leave()">{{ game.yourSeat?.leaving ? 'Leaving after this hand' : 'Leave table' }}</button>
+              <button v-if="game.yourSeat?.sittingOut" type="button" class="pk-leave" @click="game.comeBack()">I'm back</button>
+              <button type="button" class="pk-leave" :disabled="!!game.yourSeat?.leaving" @click="game.leave()">
+                {{ game.yourSeat?.leaving ? 'Leaving after this hand' : 'Leave table' }}
+              </button>
             </div>
           </section>
 
           <section class="pk-moves" aria-label="Your move">
             <div class="pk-sizing" :class="{ 'is-off': !legal?.canRaise }" :inert="!legal?.canRaise">
               <div class="pk-presets" role="group" aria-label="Bet size">
-                <button v-for="preset in presets.length ? presets : [{ label: 'Min', to: 0 }, { label: '½ pot', to: 0 }, { label: '¾ pot', to: 0 }, { label: 'Pot', to: 0 }, { label: 'Max', to: 0 }]" :key="preset.label" type="button" class="pk-preset" :class="{ 'is-on': !!legal && raiseTo === preset.to }" @click="choose(preset.to)">
+                <button
+                  v-for="preset in presets.length
+                    ? presets
+                    : [
+                        { label: 'Min', to: 0 },
+                        { label: '½ pot', to: 0 },
+                        { label: '¾ pot', to: 0 },
+                        { label: 'Pot', to: 0 },
+                        { label: 'Max', to: 0 },
+                      ]"
+                  :key="preset.label"
+                  type="button"
+                  class="pk-preset"
+                  :class="{ 'is-on': !!legal && raiseTo === preset.to }"
+                  @click="choose(preset.to)"
+                >
                   {{ preset.label }}
                 </button>
               </div>
@@ -372,8 +468,21 @@ onMounted(() => game.resume())
             </div>
             <div class="pk-buttons">
               <ActionButton variant="danger" hotkey="f" :disabled="!legal" @click="fold()">Fold</ActionButton>
-              <ActionButton variant="secondary" hotkey="c" :disabled="!legal" :sub="legal && !legal.check ? format(legal.call) : undefined" @click="checkOrCall()">{{ callLabel }}</ActionButton>
-              <ActionButton variant="primary" hotkey="r" :disabled="!legal?.canRaise" :sub="legal?.canRaise ? format(clampRaise(raiseTo)) : undefined" @click="raise()">
+              <ActionButton
+                variant="secondary"
+                hotkey="c"
+                :disabled="!legal"
+                :sub="legal && !legal.check ? format(legal.call) : undefined"
+                @click="checkOrCall()"
+                >{{ callLabel }}</ActionButton
+              >
+              <ActionButton
+                variant="primary"
+                hotkey="r"
+                :disabled="!legal?.canRaise"
+                :sub="legal?.canRaise ? format(clampRaise(raiseTo)) : undefined"
+                @click="raise()"
+              >
                 {{ raiseIsAllIn ? 'All in' : legal?.raiseKind === 'bet' ? 'Bet' : 'Raise' }}
               </ActionButton>
               <ActionButton class="pk-allin" variant="secondary" :disabled="!legal?.allIn" @click="game.act('all-in')">All in</ActionButton>
@@ -385,16 +494,35 @@ onMounted(() => game.resume())
 
     <template #drawer>
       <h3>The game</h3>
-      <p>No-limit Texas Hold'em, ten seats, blinds {{ POKER_RULES.smallBlind }} / {{ POKER_RULES.bigBlind }}. Chips stay in the group: there is no rake.</p>
+      <p>
+        No-limit Texas Hold'em, ten seats, blinds {{ POKER_RULES.smallBlind }} / {{ POKER_RULES.bigBlind }}. Chips stay in the group: there
+        is no rake.
+      </p>
       <h3>Buying in</h3>
-      <p>A seat costs {{ format(POKER_RULES.buyIn) }} chips ({{ POKER_RULES.buyIn / POKER_RULES.bigBlind }} big blinds). Leaving returns your stack to your balance; mid-hand, you leave once it ends.</p>
+      <p>
+        Buy in for {{ format(POKER_RULES.minBuyIn) }} to {{ format(POKER_RULES.maxBuyIn) }} chips ({{
+          POKER_RULES.minBuyIn / POKER_RULES.bigBlind
+        }}
+        to {{ POKER_RULES.maxBuyIn / POKER_RULES.bigBlind }} big blinds). Leaving returns your stack to your balance; mid-hand, you leave
+        once it ends.
+      </p>
       <h3>Acting</h3>
       <ul>
-        <li><strong class="text-ink">F</strong> folds, <strong class="text-ink">C</strong> checks or calls, <strong class="text-ink">R</strong> bets or raises the amount shown.</li>
-        <li>You have {{ POKER_RULES.actionMs / 1000 }} seconds ({{ POKER_RULES.headsUpActionMs / 1000 }} heads-up); then your hand checks if it can, otherwise folds.</li>
+        <li>
+          <strong class="text-ink">F</strong> folds, <strong class="text-ink">C</strong> checks or calls,
+          <strong class="text-ink">R</strong> bets or raises the amount shown.
+        </li>
+        <li>
+          You have {{ POKER_RULES.actionMs / 1000 }} seconds ({{ POKER_RULES.headsUpActionMs / 1000 }} heads-up); then your hand checks if
+          it can, otherwise folds.
+        </li>
+        <li>Let the clock run out {{ POKER_RULES.missedHands }} hands in a row and you sit out until you come back.</li>
       </ul>
       <h3>Showdown</h3>
-      <p>Side pots are exact, and an odd chip goes to the first winner left of the button. Other hole cards stay hidden until shown; folded hands are never revealed.</p>
+      <p>
+        Side pots are exact, and an odd chip goes to the first winner left of the button. Other hole cards stay hidden until shown; folded
+        hands are never revealed.
+      </p>
     </template>
   </GameShell>
 
@@ -404,38 +532,34 @@ onMounted(() => game.resume())
         <li v-for="item in tableList" :key="item.id" class="pk-tables__row" :class="{ 'is-active': item.active }">
           <div class="min-w-0 flex-1">
             <p class="pk-tables__name">{{ item.name }}</p>
-            <p class="pk-tables__meta tabular">Blinds {{ item.blinds }} · {{ item.players }}/{{ POKER_RULES.seats }} seated<span v-if="item.mine"> · you're in</span></p>
+            <p class="pk-tables__meta tabular">
+              Blinds {{ item.blinds }} · {{ item.players }}/{{ POKER_RULES.seats }} seated<span v-if="item.mine"> · you're in</span>
+            </p>
           </div>
-          <button type="button" class="btn btn-ghost" :disabled="item.active" @click="watchTable(item.id)">{{ item.active ? 'Here' : item.mine ? 'Return' : 'Watch' }}</button>
-          <button v-if="!item.mine" type="button" class="btn btn-primary" :disabled="!canBuyIn || item.players >= POKER_RULES.seats" @click="sit(undefined, item.id)">Join</button>
+          <button type="button" class="btn btn-ghost" :disabled="item.active" @click="watchTable(item.id)">
+            {{ item.active ? 'Here' : item.mine ? 'Return' : 'Watch' }}
+          </button>
+          <button
+            v-if="!item.mine"
+            type="button"
+            class="btn btn-primary"
+            :disabled="!canBuyIn || item.players >= POKER_RULES.seats"
+            @click="sit(undefined, item.id)"
+          >
+            Join
+          </button>
         </li>
       </ul>
       <button type="button" class="btn btn-ghost w-full" @click="newTable()"><Plus :size="16" aria-hidden="true" /> New table</button>
-      <p class="pk-tables__note">Joining buys in for {{ format(POKER_RULES.buyIn) }} chips. You can sit at several tables; only the one on screen is in play.</p>
+      <p class="pk-tables__note">
+        Joining buys in for {{ format(game.buyInAmount) }} chips. You can sit at several tables; only the one on screen is in play.
+      </p>
     </div>
   </SlideOver>
 </template>
 
 <style scoped>
 /* ── Retrowave dress, scoped to this page (as on blackjack). ── */
-.pk-neon {
-  --c-accent: var(--c-neon-pink);
-  --c-accent-hi: #ff86c4;
-  --c-accent-lo: #8a1552;
-  --c-on-accent: #1a0010;
-  --c-gold: var(--c-neon-amber);
-  --c-focus: var(--c-neon-cyan);
-  --c-overlay: rgb(8 2 20 / 0.7);
-  --c-overlay-ink: var(--c-neon-ink);
-  --c-line: rgb(167 123 255 / 0.28);
-  --c-line-strong: rgb(25 211 255 / 0.6);
-  --c-muted: #b7a8d6;
-  --c-scrim: 5, 1, 13;
-  --color-accent: var(--c-neon-pink);
-  --color-accent-hi: #ff86c4;
-  --color-on-accent: #1a0010;
-  background: #030008;
-}
 .pk-neon :deep(.hud-plate) {
   box-shadow:
     0 0 0 1px rgb(167 123 255 / 0.08),
@@ -495,7 +619,7 @@ onMounted(() => game.resume())
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: #030008;
+  background: var(--c-stage);
 }
 .pk-stage {
   position: relative;
@@ -511,7 +635,7 @@ onMounted(() => game.resume())
   padding: calc(var(--hud-top, 0px) + 0.75rem) 0.75rem calc(var(--hud-bottom, 0px) + 0.75rem);
   background:
     radial-gradient(70% 60% at 50% 45%, rgb(25 211 255 / 0.12), transparent 70%),
-    radial-gradient(120% 90% at 50% 100%, #1a0628, #030008 70%);
+    radial-gradient(120% 90% at 50% 100%, var(--c-stage-glow), var(--c-stage) 70%);
 }
 .pk-fallback__board {
   width: min(100%, 940px);
@@ -580,7 +704,7 @@ onMounted(() => game.resume())
   transform: translateX(-50%);
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
-  background: #1c0c38;
+  background: var(--c-seat);
   box-shadow: inset 0 0 0 1px rgb(167 123 255 / 0.55);
   font-size: 0.625rem;
   font-weight: 700;
@@ -595,17 +719,17 @@ onMounted(() => game.resume())
 }
 .pk-seat__badge.is-raise,
 .pk-seat__badge.is-allin {
-  color: #1a0010;
+  color: var(--c-on-neon-pink);
   background: var(--c-neon-pink);
   box-shadow: 0 0 12px rgb(255 42 138 / 0.7);
 }
 .pk-seat__badge.is-shown {
   color: var(--c-neon-ink);
-  background: #34146a;
+  background: var(--c-seat-shown);
 }
 .pk-seat__badge.is-win {
-  color: #1a0b00;
-  background: linear-gradient(180deg, #ffe2a6, var(--c-neon-amber));
+  color: var(--c-on-neon-amber);
+  background: linear-gradient(180deg, var(--c-neon-amber-hi), var(--c-neon-amber));
   box-shadow: 0 0 14px rgb(255 179 71 / 0.8);
   font-size: 0.6875rem;
 }
@@ -657,7 +781,7 @@ onMounted(() => game.resume())
 .pk-sit:hover:not(:disabled),
 .pk-sit:focus-visible {
   background: var(--c-neon-cyan);
-  color: #00131a;
+  color: var(--c-on-neon-cyan);
   outline: none;
 }
 .pk-sit:disabled {
@@ -841,6 +965,19 @@ onMounted(() => game.resume())
   font-weight: 600;
   line-height: 1.2;
 }
+.pk-buyin {
+  display: grid;
+  gap: 0.25rem;
+  width: min(100%, 18rem);
+  justify-items: center;
+}
+.pk-buyin__label {
+  font-size: 0.8125rem;
+  color: var(--c-muted);
+}
+.pk-buyin .pk-slider {
+  width: 100%;
+}
 .pk-leave {
   justify-self: start;
   min-height: 24px;
@@ -894,7 +1031,7 @@ onMounted(() => game.resume())
 }
 .pk-preset.is-on {
   background: var(--c-neon-cyan);
-  color: #00131a;
+  color: var(--c-on-neon-cyan);
 }
 .pk-slider {
   appearance: none;
@@ -920,7 +1057,7 @@ onMounted(() => game.resume())
   margin-top: -7px;
   border-radius: 999px;
   border: 3px solid var(--c-neon-ink);
-  background: #1c0c38;
+  background: var(--c-seat);
   box-shadow: 0 0 12px rgb(25 211 255 / 0.8);
 }
 .pk-slider::-moz-range-thumb {
@@ -928,7 +1065,7 @@ onMounted(() => game.resume())
   height: 12px;
   border-radius: 999px;
   border: 3px solid var(--c-neon-ink);
-  background: #1c0c38;
+  background: var(--c-seat);
   box-shadow: 0 0 12px rgb(25 211 255 / 0.8);
 }
 .pk-amount {

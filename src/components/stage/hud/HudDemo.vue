@@ -25,13 +25,9 @@ const insets = ref({ top: 0, bottom: 0 })
       </div>
     </template>
 
-    <template #info>
-      <span class="text-muted">Table 2 ·</span> Hand <span class="tabular">#41</span>
-    </template>
+    <template #info> <span class="text-muted">Table 2 ·</span> Hand <span class="tabular">#41</span> </template>
 
-    <template #status>
-      <span class="text-accent">Your turn</span> <span class="tabular text-muted">· 0:12</span>
-    </template>
+    <template #status> <span class="text-accent">Your turn</span> <span class="tabular text-muted">· 0:12</span> </template>
 
     <template #banner>
       <ResultBanner
@@ -60,9 +56,18 @@ const insets = ref({ top: 0, bottom: 0 })
       <h3>Payouts</h3>
       <table>
         <tbody>
-          <tr><th>Blackjack</th><td>3 to 2</td></tr>
-          <tr><th>Win</th><td>1 to 1</td></tr>
-          <tr><th>Insurance</th><td>2 to 1</td></tr>
+          <tr>
+            <th>Blackjack</th>
+            <td>3 to 2</td>
+          </tr>
+          <tr>
+            <th>Win</th>
+            <td>1 to 1</td>
+          </tr>
+          <tr>
+            <th>Insurance</th>
+            <td>2 to 1</td>
+          </tr>
         </tbody>
       </table>
       <h3>Demo: result banners</h3>

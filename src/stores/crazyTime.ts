@@ -33,14 +33,24 @@ export interface SpotBets {
 /** Friends already on the felt when the mockup opens. */
 function openingBets(): CrazyBet[] {
   const rows: [CrazySpot, string, number][] = [
-    ['ONE', 'u-marco', 200], ['ONE', 'u-nora', 150], ['ONE', 'u-tom', 100],
-    ['TWO', 'u-giulia', 220], ['TWO', 'u-sofia', 100],
+    ['ONE', 'u-marco', 200],
+    ['ONE', 'u-nora', 150],
+    ['ONE', 'u-tom', 100],
+    ['TWO', 'u-giulia', 220],
+    ['TWO', 'u-sofia', 100],
     ['FIVE', 'u-luca', 180],
-    ['TEN', 'u-elia', 300], ['TEN', 'u-davide', 240], ['TEN', 'u-anna', 100],
-    ['COIN_FLIP', 'u-paolo', 160], ['COIN_FLIP', 'u-sara', 100],
+    ['TEN', 'u-elia', 300],
+    ['TEN', 'u-davide', 240],
+    ['TEN', 'u-anna', 100],
+    ['COIN_FLIP', 'u-paolo', 160],
+    ['COIN_FLIP', 'u-sara', 100],
     ['CASH_HUNT', 'u-anna', 140],
-    ['PACHINKO', 'u-marco', 150], ['PACHINKO', 'u-giulia', 140], ['PACHINKO', 'u-elia', 100],
-    ['CRAZY_TIME', 'u-luca', 250], ['CRAZY_TIME', 'u-nora', 160], ['CRAZY_TIME', 'u-sofia', 100],
+    ['PACHINKO', 'u-marco', 150],
+    ['PACHINKO', 'u-giulia', 140],
+    ['PACHINKO', 'u-elia', 100],
+    ['CRAZY_TIME', 'u-luca', 250],
+    ['CRAZY_TIME', 'u-nora', 160],
+    ['CRAZY_TIME', 'u-sofia', 100],
   ]
   return rows.map(([spot, userId, amount]) => ({ spot, userId, amount }))
 }
@@ -238,10 +248,7 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
     pick.value = { kind, deadline, windowMs, canPick, selection: null, open: true }
     // Only a backer holds the round open; the window runs even if nobody is watching.
     const held = canPick ? waitForPick(windowMs) : Promise.resolve()
-    await Promise.all([
-      channel.play({ type: 'bonus-pick', roundId: current.roundId, bonus: kind, windowMs, deadline, canPick }),
-      held,
-    ])
+    await Promise.all([channel.play({ type: 'bonus-pick', roundId: current.roundId, bonus: kind, windowMs, deadline, canPick }), held])
     const selection = pick.value?.selection ?? null
     pick.value = { ...pick.value!, open: false }
     return selection

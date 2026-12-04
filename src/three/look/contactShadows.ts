@@ -55,7 +55,12 @@ export class ContactShadows extends Group {
   private readonly camera: OrthographicCamera
   private readonly depthMaterial: MeshDepthMaterial
   private readonly blurQuad = new FullScreenQuad(
-    new ShaderMaterial({ uniforms: { tInput: { value: null }, direction: { value: new Vector2() } }, ...blurShader, depthTest: false, depthWrite: false }),
+    new ShaderMaterial({
+      uniforms: { tInput: { value: null }, direction: { value: new Vector2() } },
+      ...blurShader,
+      depthTest: false,
+      depthWrite: false,
+    }),
   )
   private rendering = false
   private readonly hidden: Object3D[] = []
@@ -116,7 +121,9 @@ export class ContactShadows extends Group {
     if (object.userData.noContactShadow) return true
     const material = (object as Mesh).material as Material | undefined
     if (material && !Array.isArray(material) && material.transparent && !material.depthWrite) return true
-    return (object as unknown as { isPoints?: boolean }).isPoints === true || (object as unknown as { isSprite?: boolean }).isSprite === true
+    return (
+      (object as unknown as { isPoints?: boolean }).isPoints === true || (object as unknown as { isSprite?: boolean }).isSprite === true
+    )
   }
 
   private render(renderer: WebGLRenderer, scene: Scene, camera: Camera): void {

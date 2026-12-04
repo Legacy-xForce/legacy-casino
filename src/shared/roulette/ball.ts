@@ -6,9 +6,11 @@
  * presenter only adds the wheel angle, so the two never drift apart.
  *
  * Deterministic and seekable: the run is sampled at a fixed rate from the round
- * id, so a late joiner reproduces the identical frame. The starting speed is
- * solved for the round's pocket, which is why the ball always settles on the
- * decided number while its bounces stay a product of the simulation.
+ * id, so a late joiner reproduces the identical frame. Once slow, the ball is
+ * held by the dip of its pocket and comes to rest in the middle of it. The frets
+ * repeat every pocket, so the finished run is then turned by whole pockets onto
+ * the decided number: nothing about the bounces changes, and nothing is nudged
+ * into place at the end.
  *
  * Pure: no Vue, no three.
  */
@@ -51,11 +53,18 @@ const HOP_SPEED = 2.6
 const RIM_DRAG = 0.55
 const POCKET_DRAG = 1
 const ROLL_FRICTION = 4
-/** Below this the ball is at rest. */
-const STOP_SPEED = 4
-
-/** How far the last fraction of the run is eased onto the exact pocket centre. */
-const SETTLE_MS = 320
+/** Slower than this (deg/s), on the floor, the ball can no longer leave its pocket. */
+const CAPTURE_SPEED = 20
+/** The pocket's dip as a damped spring: stiffness (1/s^2) and damping (1/s). */
+const CUP_STIFFNESS = 260
+const CUP_DAMPING = 24
+/** Closer than this to the centre and slower than this, the ball is at rest. */
+const REST_DEG = 0.02
+const REST_SPEED = 0.5
+/** The ball must be at rest this long before the wheel stops. */
+const STILL_MS = 100
+/** Launch speeds tried before giving up on a run that settles in time. */
+const ATTEMPTS = 12
 
 export interface BallFrame {
   /** Angle in the rotor's frame, degrees clockwise from the top (unwrapped). */
@@ -86,11 +95,13 @@ interface Hit {
 }
 
 interface Simulation {
-  /** Angle at the end of the window (already frozen if the ball stopped). */
+  /** Angle at the end of the window (a pocket centre if the ball stopped). */
   finalAngle: number
+  /** When the ball came to rest; `Infinity` if it was still moving. */
+  stopMs: number
   peak: number
   hits: Hit[]
-  samples?: {
+  samples: {
     angle: number[]
     y: number[]
     radius: number[]
@@ -107,19 +118,14 @@ function clamp01(value: number): number {
   return value < 0 ? 0 : value > 1 ? 1 : value
 }
 
-function smoothstep(value: number): number {
-  const t = clamp01(value)
-  return t * t * (3 - 2 * t)
-}
-
 /**
- * Integrate one ball run for a given launch speed (deg/s, sign ignored). When
- * `keep` is set it also records the frames the presenters will read.
+ * Integrate one ball run for a given launch speed (deg/s, sign ignored),
+ * recording the frames the presenters will read.
  */
-function simulate(seed: string, startAngle: number, launchSpeed: number, durationMs: number, keep: boolean): Simulation {
+function simulate(seed: string, startAngle: number, launchSpeed: number, durationMs: number): Simulation {
   const duration = durationMs / 1000
-  const frames = keep ? Math.floor(durationMs / SAMPLE_MS) + 1 : 0
-  const samples = keep ? { angle: [] as number[], y: [] as number[], radius: [] as number[], speed: [] as number[] } : undefined
+  const frames = Math.floor(durationMs / SAMPLE_MS) + 1
+  const samples = { angle: [] as number[], y: [] as number[], radius: [] as number[], speed: [] as number[] }
   /** One draw per actual collision: every wheel's frets are slightly different. */
   const fretRng = createSeededRng(`${seed}:roulette:fret`)
 
@@ -128,7 +134,9 @@ function simulate(seed: string, startAngle: number, launchSpeed: number, duratio
   let y = RIDE_HEIGHT
   let vy = 0
   let riding = true
-  let stopped = false
+  /** Centre of the pocket holding the ball, once it is too slow to leave it. */
+  let cup: number | null = null
+  let stopMs = Infinity
   let peak = y
   const hits: Hit[] = []
   let nextFrame = 0
@@ -140,7 +148,7 @@ function simulate(seed: string, startAngle: number, launchSpeed: number, duratio
     const magnitude = Math.abs(speed)
 
     // Sample the coarse frames the presenters read.
-    while (samples && nextFrame < frames && nextFrame * SAMPLE_MS <= tMs) {
+    while (nextFrame < frames && nextFrame * SAMPLE_MS <= tMs) {
       const k = magnitude
       samples.angle.push(angle)
       samples.y.push(y)
@@ -149,13 +157,14 @@ function simulate(seed: string, startAngle: number, launchSpeed: number, duratio
       nextFrame += 1
     }
 
-    if (stopped) continue
+    if (stopMs !== Infinity) continue
 
     // Rolling friction: a constant term plus drag proportional to speed.
-    if (magnitude > 0) {
+    if (cup !== null) {
+      speed += (CUP_STIFFNESS * (cup - angle) - CUP_DAMPING * speed) * DT
+    } else if (magnitude > 0) {
       const drag = riding ? RIM_DRAG : POCKET_DRAG
-      const next = magnitude - (ROLL_FRICTION + drag * magnitude) * DT
-      speed = next <= STOP_SPEED ? 0 : Math.sign(speed) * next
+      speed = Math.sign(speed) * Math.max(0, magnitude - (ROLL_FRICTION + drag * magnitude) * DT)
     }
 
     // Vertical: ride the rim until the ball slows, then fall into the ring.
@@ -201,95 +210,76 @@ function simulate(seed: string, startAngle: number, launchSpeed: number, duratio
       hits.push({ atMs: tMs, strength: clamp01(impact / RIDE_SPEED) })
     }
 
-    if (Math.abs(speed) === 0 && !riding && y === 0) {
-      stopped = true
+    if (cup === null && !riding && y === 0 && Math.abs(speed) <= CAPTURE_SPEED) {
+      cup = (Math.floor(angle / SEGMENT_DEG) + 0.5) * SEGMENT_DEG
+    }
+    if (cup !== null && y === 0 && Math.abs(cup - angle) < REST_DEG && Math.abs(speed) < REST_SPEED) {
+      angle = cup
+      speed = 0
+      stopMs = tMs
     }
   }
 
-  return { finalAngle: angle, peak, hits, samples }
-}
-
-/** How far from the target pocket centre a run ends, degrees. */
-function score(sim: Simulation, target: number): number {
-  return Math.abs(signedDiff(sim.finalAngle, target))
+  return { finalAngle: angle, stopMs, peak, hits, samples }
 }
 
 /**
- * Build the run for one spin. The launch speed is searched over a seeded window
- * so the ball settles on the pocket the wheel is about to stop on, while the
- * bounce path stays a genuine product of the collisions.
+ * Build the run for one spin: launch at a seeded speed, let the physics play out,
+ * then turn the whole run by the number of pockets between where it stopped and
+ * the decided one.
  */
 export function buildBallRun(seed: string, spin: WheelSpin): BallRun {
   // Rotor-frame angles: where the ball must end up (the middle of the winning
-  // pocket once the wheel has stopped) and where it is launched from.
+  // pocket once the wheel has stopped) and roughly where it is launched from.
   const rest = restingBallAngle(seed)
   const target = mod(rest - spin.toAngle, 360)
   const start = mod(rest - spin.fromAngle, 360)
-  const base = 2050 + createSeededRng(`${seed}:roulette:ball`).next() * 550
-
-  let best: { sim: Simulation; speed: number; score: number } | null = null
-  let lo = base * 0.78
-  let hi = base * 1.22
-  // Coarse sweep, then two refinements around the winner. The final pocket
-  // changes fast with launch speed, so a narrow zoom finds a near-exact match.
-  for (let pass = 0; pass < 3; pass += 1) {
-    const steps = pass === 0 ? 56 : 32
-    const step = (hi - lo) / (steps - 1)
-    for (let i = 0; i < steps; i += 1) {
-      const launch = lo + step * i
-      const sim = simulate(seed, start, launch, spin.durationMs, false)
-      const value = score(sim, target)
-      if (!best || value < best.score) best = { sim, speed: launch, score: value }
-    }
-    const winnerSoFar = best!
-    lo = winnerSoFar.speed - step
-    hi = winnerSoFar.speed + step
-  }
-
-  const winner = best!.sim
-  const solved = simulate(seed, start, best!.speed, spin.durationMs, true).samples!
-
-  // Where the run ends, expressed as the angle congruent to the target.
-  const restAngle = winner.finalAngle + signedDiff(target, winner.finalAngle)
-  const frames = solved.angle.length
+  const rng = createSeededRng(`${seed}:roulette:ball`)
   const durationMs = spin.durationMs
 
+  // A rare long rattle is still moving when the wheel stops: throw again.
+  let sim!: Simulation
+  for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+    sim = simulate(seed, start, 2050 + rng.next() * 550, durationMs)
+    if (sim.stopMs <= durationMs - STILL_MS) break
+  }
+
+  // Both angles are pocket centres, so the turn is a whole number of pockets and
+  // every fret strike happens exactly as simulated.
+  const turn = Math.round(signedDiff(target, sim.finalAngle) / SEGMENT_DEG) * SEGMENT_DEG
+  const restAngle = sim.finalAngle + turn
+  const samples = sim.samples
+  const frames = samples.angle.length
+  const settled: BallFrame = { angle: restAngle, y: 0, radius: BALL_REST_R, speed: 0 }
+
   function frameAt(index: number): BallFrame {
-    const raw = solved!
-    const angle = raw.angle[index] ?? restAngle
     return {
-      angle,
-      y: raw.y[index] ?? 0,
-      radius: raw.radius[index] ?? BALL_REST_R,
-      speed: raw.speed[index] ?? 0,
+      angle: samples.angle[index]! + turn,
+      y: samples.y[index]!,
+      radius: samples.radius[index]!,
+      speed: samples.speed[index]!,
     }
   }
 
   return {
     durationMs,
     restAngle: mod(restAngle, 360),
-    hits: winner.hits,
-    peak: winner.peak,
+    hits: sim.hits,
+    peak: sim.peak,
     at(elapsedMs: number): BallFrame {
       const t = Math.max(0, Math.min(durationMs, elapsedMs))
-      // Ease the last fraction onto the exact centre, so a rounding-level
-      // mismatch can never leave the ball touching a fret.
-      const settle = smoothstep((t - (durationMs - SETTLE_MS)) / SETTLE_MS)
-      if (settle >= 1 || frames < 2) {
-        return { angle: restAngle, y: 0, radius: BALL_REST_R, speed: 0 }
-      }
+      if (t >= sim.stopMs || t >= durationMs) return { ...settled }
       const position = Math.min(frames - 1, t / SAMPLE_MS)
       const index = Math.floor(position)
       const frac = position - index
       const a = frameAt(index)
       const b = frameAt(Math.min(frames - 1, index + 1))
       const lerp = (x: number, y: number) => x + (y - x) * frac
-      const angle = lerp(a.angle, b.angle)
       return {
-        angle: angle + (restAngle - angle) * settle,
-        y: lerp(a.y, b.y) * (1 - settle),
-        radius: lerp(a.radius, b.radius) + (BALL_REST_R - lerp(a.radius, b.radius)) * settle,
-        speed: lerp(a.speed, b.speed) * (1 - settle),
+        angle: lerp(a.angle, b.angle),
+        y: lerp(a.y, b.y),
+        radius: lerp(a.radius, b.radius),
+        speed: lerp(a.speed, b.speed),
       }
     },
   }

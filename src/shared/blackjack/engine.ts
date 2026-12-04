@@ -102,7 +102,15 @@ export class BlackjackRound {
   }
 
   private newHand(seat: number, serial: number, bet: number): HandState {
-    return { id: `${this.roundId}-s${seat}-h${serial}`, cards: [], bet, doubled: false, fromSplit: false, splitAces: false, status: 'waiting' }
+    return {
+      id: `${this.roundId}-s${seat}-h${serial}`,
+      cards: [],
+      bet,
+      doubled: false,
+      fromSplit: false,
+      splitAces: false,
+      status: 'waiting',
+    }
   }
 
   private emit(event: BlackjackEvent) {
@@ -213,7 +221,16 @@ export class BlackjackRound {
     const card = this.shoe.draw()
     hand.cards.push(card)
     const value = handValue(hand.cards)
-    this.emit({ type: 'card-dealt', to: 'seat', seat: round.seat, handId: hand.id, handIndex: round.hands.indexOf(hand), card: show(card), total: value.total, soft: value.soft })
+    this.emit({
+      type: 'card-dealt',
+      to: 'seat',
+      seat: round.seat,
+      handId: hand.id,
+      handIndex: round.hands.indexOf(hand),
+      card: show(card),
+      total: value.total,
+      soft: value.soft,
+    })
   }
 
   private dealDealer(hole: boolean) {
@@ -248,7 +265,14 @@ export class BlackjackRound {
     const round = this.seats[this.insuranceCursor]!
     const hand = round.hands[0]!
     round.insuranceDecided = true
-    this.emit({ type: 'insurance', seat, taken: take, amount: decision.evenMoney ? 0 : decision.amount, evenMoney: decision.evenMoney, auto })
+    this.emit({
+      type: 'insurance',
+      seat,
+      taken: take,
+      amount: decision.evenMoney ? 0 : decision.amount,
+      evenMoney: decision.evenMoney,
+      auto,
+    })
     if (take && decision.evenMoney) {
       hand.status = 'done'
       hand.endReason = 'even-money'
@@ -345,7 +369,14 @@ export class BlackjackRound {
       if (total > 21) this.finishHand(round, hand, 'bust', auto)
       else if (total === 21) this.finishHand(round, hand, 'twenty-one', auto)
       else {
-        this.emit({ type: 'turn', seat, handId: hand.id, handIndex: this.handCursor, timeoutMs: this.rules.turnMs, legal: this.legalFor(round, hand) })
+        this.emit({
+          type: 'turn',
+          seat,
+          handId: hand.id,
+          handIndex: this.handCursor,
+          timeoutMs: this.rules.turnMs,
+          legal: this.legalFor(round, hand),
+        })
         return true
       }
       this.handCursor += 1
@@ -413,7 +444,9 @@ export class BlackjackRound {
     this.seatCursor = this.seats.length
     this.revealHole()
     const live = this.seats.some((round) =>
-      round.hands.some((hand) => hand.status === 'done' && hand.endReason !== 'bust' && hand.endReason !== 'blackjack' && hand.endReason !== 'even-money'),
+      round.hands.some(
+        (hand) => hand.status === 'done' && hand.endReason !== 'bust' && hand.endReason !== 'blackjack' && hand.endReason !== 'even-money',
+      ),
     )
     if (live) {
       while (dealerShouldHit(this.dealer, this.rules.dealerHitsSoft17)) this.dealDealer(false)

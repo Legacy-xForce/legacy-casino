@@ -1,5 +1,13 @@
 /** Tiny full-screen pass helper for internal render-to-texture work (blur, bake). */
-import { BufferGeometry, Float32BufferAttribute, Mesh, OrthographicCamera, type ShaderMaterial, type WebGLRenderer, type WebGLRenderTarget } from 'three'
+import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  Mesh,
+  OrthographicCamera,
+  type ShaderMaterial,
+  type WebGLRenderer,
+  type WebGLRenderTarget,
+} from 'three'
 
 const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
 camera.userData.internal = true

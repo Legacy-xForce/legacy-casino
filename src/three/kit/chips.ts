@@ -203,7 +203,11 @@ export class ChipStacks extends InstancedMesh<BufferGeometry, MeshPhysicalMateri
       tint.copy(color(hex))
       for (let k = 0; k < stack.count && n < capacity; k += 1) {
         const jitter = 0.0009 * mess
-        p.set(stack.x + leanX * k + (rand() - 0.5) * jitter, stack.y + 0.0008 + k * CHIP.height, stack.z + leanZ * k + (rand() - 0.5) * jitter)
+        p.set(
+          stack.x + leanX * k + (rand() - 0.5) * jitter,
+          stack.y + 0.0008 + k * CHIP.height,
+          stack.z + leanZ * k + (rand() - 0.5) * jitter,
+        )
         q.setFromAxisAngle(axis, rand() * Math.PI * 2)
         m.compose(p, q, s)
         this.setMatrixAt(n, m)

@@ -100,8 +100,7 @@ export const useExplosivoStore = defineStore('slots', () => {
 
   /** Called as an event starts; `follow` is called once it has been presented. */
   function announce(event: SpinEvent) {
-    shown.award =
-      event.type === 'FREE_SPINS' ? { awarded: event.awarded, retrigger: event.retrigger, left: event.freeSpinsLeft } : null
+    shown.award = event.type === 'FREE_SPINS' ? { awarded: event.awarded, retrigger: event.retrigger, left: event.freeSpinsLeft } : null
     shown.upgrade = event.type === 'UPGRADE' ? { level: event.level, top: event.ladder.at(-1)!, awarded: event.awarded } : null
   }
 

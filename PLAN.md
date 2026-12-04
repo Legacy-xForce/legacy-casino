@@ -1,256 +1,341 @@
-# Legacy Casino — Project Implementation Plan
+# Legacy Casino — master plan (single source)
 
-## 1. Overview & Vision
+Audience: LLM coding agents. This file replaces the former `PLAN.md`,
+`PLAN-3D.md`, `PLAN-EXPLOSIVO.md`, `PLAN-ROULETTE.md` and `PLAN-LOBBY.md`.
+Status verified against the code on **2026-12-04**: `main` @ `07e9037` plus an
+uncommitted change to the roulette ball.
 
-**Legacy Casino** is a real-time, mobile-first social casino and prediction-market platform built exclusively for the Legacy friend group (~20 members). It integrates into the existing Legacy ecosystem alongside **Legacy Calendar** and **Legacy Tracker**, sharing identity via **Legacy Auth (OIDC)**.
+## 0. Agent protocol
 
-Everything is play money: no deposits, no purchases, no cash-out, no real-money value. Chips are granted daily and can only be won, lost, or traded inside the group.
+- Order of reading: §S (status) → §R (what to do next) → the spec section the
+  task points to.
+- Spec sections (§1–§11) say what the product **should** be. §S says what
+  **exists**. Where they disagree, do not silently pick one: see §D (known
+  conflicts).
+- Pure rules and config in `src/shared/` are the truth for numbers (weights,
+  tables, timings). Do not copy numbers back from this file into code without
+  checking the config.
+- When a task in §R is finished: update its row in §R and in §S in the same
+  change, with the evidence (test file or command).
+- Never mark something done because code exists; the row's "done when" must hold.
+- Status words: `DONE` (code + tests or measured), `PARTIAL`, `MISSING`,
+  `UNVERIFIED` (needs a human, a device or a measurement with no record),
+  `SUPERSEDED` (do not build).
 
-### Core pillars
+## S. Status snapshot
 
-- **Daily free-to-play economy:** a daily chip stipend on login plus a zero-balance bailout, wagerable across games and markets.
-- **Exact casino mathematics:** authentic house edges, payout tables, shoe penetration and RNG distributions, all generated server-side with Node's `crypto.randomInt()` / `crypto.randomBytes()` and verified by simulation tests — not by inspection.
-- **Real-time multiplayer & live presence:** friends share blackjack tables and 10-handed poker hands (with unlimited concurrent tables), watch the same Crazy Time wheel spin, see bets land live, and follow a group activity feed.
-- **Friend-group prediction markets:** an LMSR-backed binary/multi-choice exchange for group events, inside jokes and real-world matches.
-- **Zero-knowledge clients:** the client renders intent and animation; every outcome, balance change and settlement is decided and persisted by the server.
+One line: **the frontend mockup is largely built; nothing server-side exists.**
 
-### Non-goals (v1)
+Checks run on 2026-12-04 (including the uncommitted change):
 
-Real money, payment providers, cash-out, public sign-up, native mobile apps (the web app is a PWA), personal API tokens, and multi-server horizontal scaling (see §8 for the upgrade path).
-
----
-
-## 2. Ecosystem integration & prerequisites
-
-This is a new app in an existing ecosystem; several things must land in other repositories **before** the casino can ship. They are hard dependencies, not configuration footnotes.
-
-### 2.1 Legacy Auth changes (cross-repo, required)
-
-`legacy-auth` currently models only `calendar` and `tracker`. The following must be added there:
-
-- A boolean `scopes.casino` on `User`, exposed through the Admin API `PATCH /admin/users/:id` and embedded in access tokens (the legacy `{ calendar, tracker }` claim object is still what downstream apps read).
-- New OIDC scopes `casino.read` and `casino.write` in the single `entitledResourceScopes` map; the boolean app scope grants both today, as it does for the other apps.
-- A resource indicator `urn:legacy:casino` (RFC 8707); the access token's `aud` stays the plain app name `casino`.
-- A registered public client `casino-spa` (Authorization Code + PKCE, S256 only) with exact redirect URIs including Cloudflare Pages preview subdomains, a post-logout URI, `backchannel_logout_uri`, `primary_resource: urn:legacy:casino`, and `allowed_scopes` including `openid profile offline_access casino.read casino.write`. Seed it disabled, rotate the secret if needed, enable it in the same release as the app. Add `casino-mobile` only if a native client is ever built.
-- Back-channel logout delivery to `https://casino.legacy-group.tech/auth/backchannel-logout`.
-
-### 2.2 What the casino backend must enforce
-
-- Verify ES256 access tokens against the JWKS: `iss`, signature, `aud ∋ casino`, and `scope` containing `casino.read` for reads / `casino.write` for mutations (including the daily claim and every bet). No legacy ROPC tokens — this app has no pre-OIDC users.
-- Verify back-channel logout tokens (`typ: logout+jwt`, `iss`, `aud` = `casino-spa`, `events` back-channel-logout claim, no `nonce`) and delete the session whose `sid` matches.
-- Store refresh tokens server-side in `UserSession`; serialize all refreshes through one queue (same rule as tracker's web/app clients).
-- WebSocket authentication uses **single-use tickets** from `POST /api/v1/streams/ticket` (requires `casino.read`), matching tracker's proven pattern — never a raw JWT in the socket handshake.
-
-### 2.3 Conventions inherited from sibling projects
-
-| Convention | Source | Applied here |
-| :--- | :--- | :--- |
-| Prisma migrations, never hand-edit prod tables | calendar | §10.3 |
-| `/health` as container healthcheck | both | §8.3 |
-| Scalar/OpenAPI generated from routes | both | §8.3 |
-| Single shared token source, no hard-coded colours | tracker audit A-8 / F-1 | §3 |
-| CI builds, type-checks and tests on every PR | tracker audit A-1 | §10.2 |
-| Personal API tokens with `X-API-Token` | both | explicitly out of scope (§1) |
-| FCM push for user-relevant events | both | §8.4 |
-| Local dev must not use the production DB | both | §10.3 |
-
----
-
-## 3. Tech stack & architecture
-
-Decisions are made here, not deferred to implementation time.
-
-| Layer | Technology | Rationale |
-| :--- | :--- | :--- |
-| HTTP API | Node.js 22 + TypeScript + **Hono** | Lightweight REST, OIDC callback/back-channel handling, one middleware pipeline. |
-| Realtime | **Socket.IO** | Matches calendar's client/server stack; rooms, reconnects and acknowledgements beat raw `ws` for table play. Auth via single-use tickets (§2.2). |
-| Database | PostgreSQL 17 + Prisma | ACID transactions, `SELECT … FOR UPDATE` on user rows, append-only ledger, generated migrations. |
-| Cache / fan-out | Redis | **Required for multi-instance** (Socket.IO adapter + pub/sub). v1 runs a single server process and uses in-memory state for transient timers; the Redis adapter is the documented scale-out path (§8.2). |
-| Frontend | Vue 3 (Composition API) + Vite + Pinia + Tailwind CSS 4 | Same as both sibling web apps; reactive stores fed by socket events. |
-| Animation & audio | GSAP / Motion One + Canvas + Web Audio API | Wheel physics, card flips, reel stops, synthesized SFX. All animation is a *view* of server state. |
-| PWA & push | Vite PWA plugin, Firebase Cloud Messaging | Installable, offline shell, push for claims/markets/wins. |
-| Auth | Legacy Auth (OIDC, PKCE) | See §2. |
-
-### Server authority rule
-
-All randomness, game state, turn order, bet acceptance, timers, hand evaluation and settlement are server-side. The client sends intents (`BET`, `HIT`, `FOLD`, `PICK_TILE`, `TRADE`) tagged with `roundId` and a monotonic `seq`; the server rejects stale, duplicate, out-of-turn and post-deadline intents. Broadcast state is the only source of truth; a reconnecting client fetches a snapshot instead of guessing.
-
----
-
-## 4. UI & design system
-
-### 4.1 Theme tokens (single source)
-
-Keep a checked-in token source (`src/shared/tokens.json`) that generates the CSS custom properties, the Tailwind theme and any JS constants. **Do not hard-code hex values in components** — the sibling audit showed hard-coded colours break alternate themes. Ship the retrowave default (Synthwave) plus a true-black (Midnight) and a pastel (Vaporwave) variant, selectable by `data-theme`, and make every surface use tokens (`bg-surface`, `border-outline`, `text-on-surface`).
-
-- Background `#0B0E14` (Obsidian), elevated surfaces `#131822`, borders `rgba(255,255,255,0.08)`.
-- Primary accent `#10B981` (wins / CTAs), secondary `#F59E0B` (VIP / leaderboard / daily bonus), danger `#EF4444`.
-- Typography `Inter` / `Plus Jakarta Sans`; `font-variant-numeric: tabular-nums` enforced on all balances, odds, timers and multipliers.
-- A contrast test parses the generated CSS and asserts WCAG AA on token pairs.
-
-### 4.2 Navigation shell
-
-- **Mobile (`<768px`):** sticky 56px top bar (logo, wallet pill with balance + daily-claim badge, avatar); fixed 64px bottom nav: `Lobby`, `Markets`, `Leaderboard`, `Activity`.
-- **Desktop (`≥1024px`):** left nav rail, centred game stage, collapsible right sidebar with the live group win feed and table chat.
-- **Shared HUD:** bottom-anchored chip tray (`10`, `50`, `100`, `500`, `MAX`, `UNDO`, `REBET`) with scale micro-animations; `navigator.vibrate()` haptics on supported devices only (iOS Safari has no support — degrade silently). Live presence avatars on lobby cards and betting tiles.
-
-### 4.3 Accessibility (required, not polish)
-
-- Chip tray and all game actions are keyboard operable with visible focus rings and documented shortcuts.
-- Balances, odds and round results use `aria-live="polite"`; timers use text, not colour alone.
-- `prefers-reduced-motion` disables wheel spin-up, reel blur and card-flip motion while keeping the same outcomes and result announce.
-- Touch targets ≥44px; tabular numerals; never convey a bet spot by colour alone.
-
----
-
-## 5. Economy & double-entry ledger
-
-### 5.1 Ledger rules
-
-- No balance mutation without an immutable ledger row. Insert `LedgerTransaction` and update `User.balance` in the **same** DB transaction, storing `balanceAfter` on the row.
-- Every mutating request carries an idempotency key (`roundId + userId + action`, or `claimDate + type` for faucets); `LedgerTransaction.idempotencyKey` is unique, so retries are no-ops.
-- Lock user rows in **sorted id order** with `SELECT … FOR UPDATE` before any multi-user settlement (marker payouts, market settlement) to avoid deadlocks.
-- `User.balance` has `CHECK (balance >= 0)` in a migration. A reconciliation job can rebuild balances from the ledger and assert equality.
-- `LedgerType`: `DAILY_CLAIM`, `BAILOUT_CLAIM`, `BET_PLACED`, `GAME_PAYOUT`, `BET_REFUND`, `MARKET_BUY`, `MARKET_SELL`, `MARKET_SETTLEMENT`, `MARKET_CANCEL_REFUND` (signed: a refund, or a clawback of profit when negative), `MARKET_FEE` (unused in v1), `HOUSE_SUBSIDY`. `referenceType` + `referenceId` identify the source and are indexed.
-
-### 5.2 Faucet & ranking
-
-- **Daily claim:** 1,000 chips once per *Europe/Rome* calendar day. Uniqueness is enforced by `DailyClaim(userId, claimDate, type)` — never by a mutable timestamp check alone.
-- **Consecutive-day streak:** +100 per day up to +500, stored as `User.loginStreak`; a missed Rome day resets it.
-- **Bailout:** 100 chips once per Rome day when liquid balance is exactly 0, with its own `DailyClaim` row.
-- **Leaderboard:** ranked by **Total Net Worth** = `liquid_balance + Σ per market(chips received by selling every share held now)` (§7.5). Never mark shares at the latest price: a user's own purchase would raise their net worth. Also show biggest single multiplier hit and win rate. Define this formula once in `lib/net-worth.ts` and use it for bailout checks too.
-- **Chip supply policy:** new chips come from the stipend and from the market maker's subsidy (bounded by `b·ln n` per market, §7.5); the house edge of the casino games is the sink. A dashboard metric tracks daily chips in vs. out, with the market subsidy shown separately, so the group economy can be rebalanced deliberately.
-
----
-
-## 6. Security & randomness contract
-
-- All outcomes use a single server-side `Rng` abstraction backed by `crypto.randomInt()` / `crypto.randomBytes()`; tests inject a seeded deterministic implementation.
-- **Commit–reveal:** at round start persist `seedHash = sha256(seed + roundId)`; reveal `seed` at settlement. Clients can verify the outcome. `seed` is never sent before reveal.
-- `crypto.randomInt` is unbiased, so no modulo reduction is used for wheel segments, cards, reels or bonus picks.
-- Per-round payout ceilings are enforced in the ledger layer, not just in game code: no single settlement may exceed `MAX_PAYOUT` (default 2,000× stake, or 20,000× for Crazy Time bonuses). The LEDGER rejects anything above it and voids the round.
-- Rate-limit intents per socket and per user; cap rapid market trades to prevent rounding-arbitrage probing.
-
----
-
-## 7. Game specifications & casino math
-
-### 7.1 Multiplayer Blackjack (5-seat tables)
-
-- **Rules (~0.45–0.55% house edge, verified by simulation):** 6-deck shoe reshuffled at ~75% penetration; blackjack pays 3:2; dealer stands on all 17s (S17); double on any two cards, double-after-split allowed; split up to 4 hands total (three resplits), aces receive one card each and may be resplit once; a blackjack made after splitting pays 1:1; no surrender; dealer peeks for a natural after the initial deal; insurance pays 2:1 and even money is offered but never forced; dealer bust pushes nothing — remaining players win.
-- **State machine:** `WAITING_FOR_BETS` (15s) → `DEALING` (two cards per active seat, dealer up-card + hole card) → `PLAYER_TURNS` (sequential 15s timer: `HIT`/`STAND`/`DOUBLE`/`SPLIT`) → `DEALER_TURN` (peek resolution, reveal, draw to 17) → `PAYOUT` (atomic ledger settlement, reset).
-- **Timeouts & disconnects:** timeout auto-stands (never auto-hits). A disconnected seat is protected for the current hand, settled normally, then auto-sits-out after two missed hands; reconnect restores the seat from a snapshot.
-
-### 7.2 Crazy Time (24/7 synchronized game show)
-
-- **54-segment wheel (counts sum to 54):** 1 → 21, 2 → 13, 5 → 7, 10 → 4, Coin Flip → 4, Cash Hunt → 2, Pachinko → 2, Crazy Time → 1.
-- **Payout notation:** multipliers are **total return on stake** — 1× (stake back), 2× (1:1 net), 5× (4:1 net), 10× (9:1 net). Never write them as net odds in code or UI.
-- **Top slot:** a spot reel weighted by the wheel counts and a multiplier reel from `{2,3,4,5,7,10,15,20,25,50}`. It applies when the wheel result **matches the selected spot** — a server-side comparison, not client geometry (the old "aligned horizontally" wording was misleading). The multiplier applies to every backer of that spot, including bonus backers.
-- **Betting window:** 15s before the wheel spins (research: ~15s).
-- **Bonus rounds (all multiplier tables live in `src/shared/game-config.ts` and are asserted by the RTP test; these are the v1 calibration):**
-  - **Coin Flip:** two sides each drawn from a weighted table `{2:10, 3:8, 4:6, 5:5, 7:4, 10:3, 15:2, 20:2, 25:1, 50:1}`; server executes a 50/50 flip.
-  - **Cash Hunt:** 108 tiles `{1:20, 2:30, 5:20, 10:15, 25:10, 50:7, 100:4, 200:2}`. Each backer picks one tile within a 10s window; default pick is random server-side. Picks and reveal are broadcast together.
-  - **Pachinko:** buckets `{1, 2, 5, 10, 25, 50, 100, DOUBLE, BONUS}`; `DOUBLE` doubles all bucket values and re-drops, `BONUS` re-drops. Hard cap: 10 re-drops and 20,000× final multiplier, then settle at the cap.
-  - **Crazy Time:** 54-segment flapper wheel `{1:20, 2:13, 5:7, 10:4, 25:3, 50:2, 100:2, DOUBLE:2, TRIPLE:1}`; each backer picks one of Green/Blue/Yellow; `DOUBLE`/`TRIPLE` re-spin with the multiplier applied. Cap 20,000×.
-- **RTP contract:** each bet spot targets 96–97% RTP including top-slot and bonus EV. A test exhaustively enumerates wheel × top-slot × bonus outcomes with exact weights and asserts the computed RTP is inside the band. Adjusting a multiplier table requires updating this test in the same PR.
-- **Scheduling:** automated rounds every 2 minutes, 24/7, even with no players (no bets, no payouts). Round IDs are durable in `GameRound`; a restart resumes from the last settled round. Publish `{ roundId, seq, targetAngle, durationMs, revealAt, topSlot, serverNow }` so every client renders identical physics; clients correct for clock skew using `serverNow` and fetch a snapshot on late join.
-
-### 7.3 Slots — Esqueleto Explosivo (5×5 cluster/avalanche)
-
-Replaces the earlier 5×3 / 20-payline "Legacy Reels" spec. Full rules: [PLAN-EXPLOSIVO.md](PLAN-EXPLOSIVO.md) §2; code: `src/shared/explosivo/`.
-
-- 5×5 grid, per-column weighted symbol tables, clusters of 5+ orthogonally connected identical symbols (wilds substitute), paytable by cluster size.
-- Avalanche: winning tiles explode, survivors fall, new tiles drop; the multiplier doubles with each avalanche, `1,2,4,8,16,32`, and starts again at ×1 on every spin.
-- Explosivo Wilds substitute, then explode, clearing a 3×3 square (top skulls and scatters survive); winning calavera clusters leave one behind. 3/4/5 scatters → 10/12/14 free spins, 2+ during them → +5, at most 50. In free spins every 3 exploded wilds double the ladder (up to ×1,024) and add a spin. Ante bet +25% for more scatters.
-- 96.0–96.5% RTP for both stakes, `MAX_WIN = 2,000×` stake per round (paid spin plus its free spins). No exact enumeration is possible, so the band is set by a large stratified Monte Carlo calibration recorded in `src/shared/explosivo/calibration.ts` with its 95% interval; the committed test pins the config fingerprint and re-measures each component with a fixed seed.
-- The frontend animation is cosmetic; the whole round is decided before anything moves.
-
-### 7.4 No-Limit Texas Hold'em Poker
-
-- **Format (v1):** **10-handed cash tables**, 5/10 blinds, default buy-in 1,000 chips (100 BB), min 40 BB / max 200 BB, **zero rake** — chips stay in the group, so poker is chip-conserving and the daily stipend is the only inflation source.
-- **Unlimited players, 10 seats per hand:** a single hand is capped at 10 seats, but the platform has no player cap. The lobby lists open tables with free seats; joining auto-seats into the first available seat, and the server creates a new table when all existing tables are full. With ~20 members, everyone who shows up can play at once. More than 10 seats per hand is deliberately rejected: even at 10 seats a full hand takes minutes, and side-pot sets grow combinatorially. The group scales out through more tables, not bigger hands.
-- **Hand flow:** dealer button and blinds rotate each hand (heads-up: button is SB and acts first preflop). Streets: preflop → flop → turn → river → showdown. Actions: `FOLD`, `CHECK`, `CALL`, `BET`, `RAISE` (min-raise = size of the last complete raise), `ALL_IN`; bet sizes come from the chip tray.
-- **Timing:** 10s per action at 3+ players (15s heads-up) to keep 10-handed hands moving; timeout auto-checks when possible, otherwise auto-folds. Disconnected players keep their stack reserved and are auto-checked/folded for up to three hands, then sat out; reconnect restores the seat and any pending hole cards from a snapshot.
-- **All-ins & side pots:** correct capping algorithm — main pot from the shortest all-in stack, successive side pots for deeper stacks, exact change returned, no rounding leakage, even with all 10 players all-in. Odd-chip splits go to the first player left of the button.
-- **Showdown:** 7-card evaluator with full ranking and tie splitting; hole cards are hidden from spectators and table chat until showdown (anti-collusion), folded hands are mucked.
-- **Verification:** exhaustive tests over all 5-card hands, known 7-card edge cases, all tie categories, and a side-pot matrix (2–10 players, multiple all-ins). The evaluator is a pure function in `src/shared/poker/`, used by both the server and the tests.
-- **Later (post-v1):** sit-and-go tournaments, an ante experiment for 10-handed tables, and optional low-variance rake if the economy needs a stronger sink.
-
-### 7.5 Friend-group prediction markets (LMSR)
-
-Designed for **about 10 active traders**. With so few people there is rarely a counterparty, so an automated market maker always quotes a price. Pool (pari-mutuel) betting was rejected because the payout keeps moving after the bet and rewards waiting; an order book was rejected because it would sit empty. Shared code: `src/shared/markets/` (pure functions, used by the mockup today and the server later).
-
-**Pricing**
-
-- **AMM:** LMSR cost function $C(q) = b \cdot \ln\left(\sum_i e^{q_i / b}\right)$, where $q_i$ is outstanding shares of outcome $i$ and price $p_i = e^{q_i/b} / \sum_j e^{q_j/b}$. Buying $n$ shares of $i$ costs $C(q + n e_i) - C(q)$; selling refunds $C(q) - C(q - n e_i)$. A winning share pays **1 chip**.
-- **Bet in chips:** spending $c$ chips on outcome $i$ buys $n = b \ln\frac{e^{c/b} - 1 + p_i}{p_i}$ shares. The UI shows chips, the payout if right and the price move, not abstract shares.
-- **Liquidity `b = 700`**, the same for every market in v1. On a yes/no market from 50%, a 50-chip bet moves the price to 53%, 200 chips to 62% (paying 355), and 1,000 chips to 88% (paying 1,395). The earlier `b = 100` let a single 200-chip bet move it to 93%.
-- **Precision contract:** compute cost deltas with a log-sum-exp helper (never a naive `ln(sum)` that overflows); store shares as `Decimal(14,6)`, prices as `Decimal(8,6)`. Trade in whole chips. **Round against the trader:** shares bought round down to 6 decimals, sale proceeds and settlement payouts round down to whole chips. (Half-up rounding would let many tiny trades extract chips.) The 1–99% bound is a **display clamp**; trading always uses full precision.
-- **Funding:** the maker's worst-case loss per market is $b \ln n$: 485 chips for 2 outcomes, 769 for 3, 970 for 4, 1,254 for 6. It is covered by a `HOUSE_SUBSIDY` ledger entry from a system account. This **creates chips** and is the price of an always-available quote. At eight markets a week it is at most about 10,000 chips, against at least 70,000 from daily claims. No trading fees in v1.
-
-**Core mechanics**
-
-| Rule | Value |
+| Check | Result |
 | :--- | :--- |
-| Outcomes | 2–6, mutually exclusive, exactly one winner; offer "Other" where needed. All start at equal prices. |
-| Lock | Must be **before** the event starts. The resolver may close early. |
-| Open markets per creator | 2 |
-| Minimum trade | 10 chips |
-| Position limit | At most **1,000 net chips** (bought minus sold) per user per market, and **250** during the first 12 hours, so seeing a market first does not capture the easy value. |
-| Selling | Allowed until lock, at the maker's current price. |
-| Quorum | Fewer than **3 distinct bettors** at resolution cancels the market (limits farming the subsidy with obvious questions). |
-| Who may not trade | The resolver, and anyone the creator marks as able to control the outcome ("Will Marco be on time?" excludes Marco). An excluded person cannot be the resolver. |
+| `npm run typecheck` | passes |
+| `npm test` | 31 files, 417 tests pass |
+| `vite build` | passes; entry chunk 385 kB / 135 kB gzip; largest lazy chunk 741 kB / 267 kB gzip (post-processing); Vite warns above 500 kB |
+| CI | `.github/workflows/ci.yml`; not yet run on GitHub |
+| Latest run | `format:check`, typecheck, build, `budget`, `a11y`, `validate` pass locally; 40 files, 451 tests pass, 1 skipped (`calibrate`, on demand) |
 
-**Resolution & disputes**
+### S.1 Backend and ecosystem — all MISSING
 
-- After lock the resolver picks the winner and **must add a short note** (photo optional). This opens a **12-hour** `PENDING_SETTLEMENT` window, long enough for friends to see it.
-- Two distinct bettors (anyone who has traded in the market) flagging a dispute move it to `DISPUTED`.
-- **Jury:** members who never traded in the market, excluding the resolver. If fewer than 3 qualify, every member except the resolver. Voting lasts 24 hours or until every juror has voted. The outcome with most votes wins; a tie or fewer than 3 votes **cancels** the market.
-- If the resolver has not acted 48 hours after lock, the creator (only if they never traded), otherwise an admin, may resolve.
-- **Cancellation reverses cash flows, not cost basis:** each user is refunded their net spend. Someone who sold at a profit has it taken back, up to their current balance; the system absorbs any remainder. Refunding cost basis instead would let profits already taken stay while others are made whole, creating chips.
+Server package, Hono API, Socket.IO server, PostgreSQL/Prisma, ledger, claims
+with idempotency, OIDC sign-in, back-channel logout, socket tickets, server RNG
+with commit/reveal, ledger payout caps, OpenAPI, `/health`, FCM, admin tools,
+Dockerfile/deploy. The `legacy-auth` changes in §2.1 live in another repo and
+were **not checked**.
 
-**UI:** price sparkline backed by persisted `MarketPricePoint` rows, a quote before every trade (payout if right, price before → after, remaining limit), "sell half / sell all" with the proceeds shown, live position value, and a persisted comment thread.
+Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
+`socket.io-client` when `VITE_REALTIME_URL` is set; `.env.example` has
+`VITE_API_URL`.
 
-**Verification:** invariant tests for buy→sell round trips, price bounds and monotonicity, no profit from any trade sequence by a single trader, maker loss ≤ $b \ln n$ across random trade sequences, log-sum-exp stability at large $q$, cancellation sums and exact settlement sums.
+### S.2 Games (frontend, local mock)
 
-**Review:** after two weeks of use, revisit `b`, the position limits and the subsidy against the chips-in/out metric.
+| Game | Rules `src/shared/` | Store | 2D | 3D | Gaps against spec |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Esqueleto Explosivo | DONE, calibrated | DONE | DONE | DONE | validation (S.4) |
+| Roulette | DONE, exact RTP | DONE | DONE | DONE | none found in mock scope |
+| Blackjack | DONE; edge 0.363% ± 0.005% (320M rounds), checked by seeded 1M-round test | DONE | DONE | DONE | no disconnect / auto-sit-out handling |
+| Poker | DONE; exhaustive 5-card, side-pot matrix, redaction tests | DONE | DONE | DONE | real disconnect handling needs a server (T-21) |
+| Crazy Time | DONE; exact RTP enumeration, all 8 spots 96.36–96.66% | DONE | DONE | DONE: wheel, top slot, set, four bonus rooms | look approval and real-device pass (T-32) |
 
-### 7.6 American roulette (double zero)
+### S.3 Product features (frontend)
 
-38 pockets (1–36 plus green 0 and 00), standard wheel order and felt layout.
-Payouts are total return on stake: straight 36×, split 18×, street 12×, corner
-9×, six line 6×, dozen/column 3×, even money 2×, first five 7×. Exact RTP is
-36/38 (5.26% edge) on every bet except the first five at 35/38 (7.89%). Full
-rules, sources, config and tests: [PLAN-ROULETTE.md](PLAN-ROULETTE.md); code:
-`src/shared/roulette/`.
+| Feature | Status | Notes |
+| :--- | :--- | :--- |
+| LMSR markets: pricing, buy/sell, limits, quorum, exclusions, dispute, jury vote, cancellation, comments, sparkline | DONE (in memory) | `src/shared/markets/`, `src/stores/markets.ts` |
+| Markets: 48 h resolver fallback, admin resolve, resolution photo | DONE (mock) | `resolverAt` + tests; photo is a local object URL until the server stores it |
+| Leaderboard by sell-now net worth, best multiplier, win rate | PARTIAL | others come from `src/mock/standings.ts` |
+| Daily claim + streak | DONE (client mock) | Europe/Rome day, streak reset: `src/shared/economy.ts` + tests; claims are not persisted and the server must enforce them (T-13) |
+| Bailout (100 chips at balance 0) | DONE (client mock) | once per Rome day; `economy.test.ts`, `stores/session.test.ts` |
+| Activity feed, table chat | DONE (mock) | big-win limit tested (`stores/activity.test.ts`); server must enforce it |
+| Shell: desktop rail, mobile bottom nav, wallet pill, social drawer | DONE | |
+| Themes Synthwave / Midnight / Vaporwave | DONE | CSS blocks in `src/style.css`; contrast test `src/style.contrast.test.ts` |
+| Single token source `src/shared/tokens.json` | DONE | `npm run tokens` writes `src/tokens.css`; `tokens.test.ts` refuses hex literals outside artwork |
+| Accessibility: keyboard hotkeys, aria-live, reduced motion | PARTIAL | `npm run a11y` (axe, every route, desktop and phone) is clean and runs in CI; no manual screen-reader or open-panel audit |
+| Haptics (`navigator.vibrate`) | MISSING | |
+| PWA | MISSING | |
+| Audio: synthesised SFX, music, voices, mute | DONE | `src/audio/`; final mix UNVERIFIED |
+
+### S.4 3D engine and scenes
+
+| Item | Status | Notes |
+| :--- | :--- | :--- |
+| M0 data-layer fixes (shuffled shoe, real split/double, per-user Crazy bets, interleaved wheel, landing on `winningSegment`) | DONE | covered by shared and store tests |
+| M1 engine: stage, loop, quality tiers, look library, post, `/lab` | DONE | `src/three/README.md` |
+| M2 Explosivo scene (C0–C3: rules, 2D, scene, HUD, audio) | DONE | look approval: no record |
+| C4 validation: lab screenshots, budget assertions, leak test, three-device pass | PARTIAL | `scripts/validate.mjs`; three-device pass UNVERIFIED (T-32) |
+| M3 Blackjack, M4 Poker | DONE | budgets recorded in §11.5, §11.7 |
+| M5a Crazy Time wheel and top slot | DONE | two real clients UNVERIFIED |
+| M5b four 3D bonus rooms | DONE | |
+| M6 lobby hall | DONE | five stations incl. roulette |
+| M6 remaining pages restyle | DONE | retrowave |
+| M6 performance + a11y pass on real devices | UNVERIFIED | |
+| Entry bundle budget | DONE | 123 kB gzip, `scripts/budget.mjs` (the old ~71 kB target predates the game stores) |
+| Old `PLAN-LOBBY.md` neon arcade (fixed shot, 3 cabinets, 4-channel monitor, `src/shared/lobby/`, lobby synth pad) | SUPERSEDED | by the lobby hall, §11.3 |
+
+## R. Roadmap — ordered
+
+Work top to bottom inside a track. Tracks A → B are strictly ordered
+(**Phase 0 is a hard gate: no server game code before ledger, auth and CI**).
+Track F can run in parallel at any time. This ordering is a proposal made on
+2026-12-04 from the old phase plan and the verified status.
+
+### A. First: stabilise (small, unblocks everything)
+
+| ID | Task | Done when |
+| :--- | :--- | :--- |
+| T-01 | ~~Land the roulette ball change~~ | DONE: commit `eabd5a4` |
+| T-02 | CI on pull request | PARTIAL: `.github/workflows/ci.yml` (jobs `web` and `scenes`; Node from `.nvmrc`), first green run on PR #2. Left: a branch protection rule on `main` that requires it (repository owner) |
+| T-03 | ~~Resolve D1 (Crazy Time RTP)~~ | DONE: real-table payouts and retuned tables; `src/shared/crazytime/rtp.test.ts` asserts 96–97% on all 8 spots |
+| T-04 | ~~Resolve D2 (blackjack edge band)~~ | DONE: rules kept; `src/shared/blackjack/calibration.ts`, band 0.35–0.38% in `blackjack.test.ts` |
+
+### B. Backend (the main missing work)
+
+| ID | Task | Depends | Done when |
+| :--- | :--- | :--- | :--- |
+| T-10 | `legacy-auth`: casino scope, `casino.read/write`, resource, `casino-spa` client (§2.1) | — | a token with `aud ∋ casino` can be issued |
+| T-11 | Server scaffold: Hono, TypeScript, Prisma + migrations (§9), `/health`, OpenAPI, Docker; decide how `src/shared/` is shared with the server | T-02 | server builds and tests in CI against a throwaway DB |
+| T-12 | Auth: JWKS verification, sessions, serialized refresh, back-channel logout, socket tickets; SPA sign-in | T-10, T-11 | scope/aud rejection, single-use ticket and logout tests pass |
+| T-13 | Ledger, daily claim, streak, bailout, idempotency, `CHECK (balance >= 0)`, reconciliation, net worth | T-11 | §5 tests pass; **Phase 0 exit:** two users sign in, a second claim is a no-op, API and ledger agree |
+| T-14 | `Rng` + commit/reveal + ledger payout caps (§6) | T-13 | a round verifies from its revealed seed; over-cap settlement is voided |
+| T-15 | Socket.IO rooms, snapshot endpoint, intent `seq`/`roundId` rejection (§8) | T-12 | late join gets a snapshot; stale/duplicate intents rejected |
+| T-16 | Phase 1 — Slots server rounds | T-14, T-15 | round settles atomically and is verifiable; calibration test green |
+| T-17 | Phase 2 — Blackjack server tables, timers, disconnects | T-15 | two clients play one hand; timeout/disconnect settle correctly |
+| T-18 | Phase 3 — Markets server, persisted price points, 48 h/admin fallback | T-15 | disputed market resolves by vote; net worth matches leaderboard; two-week chips in/out review scheduled |
+| T-19 | Phase 4 — Crazy Time 24/7 scheduler (T-03 done) | T-15 | all clients render one spin; restart resumes safely |
+| T-20 | Roulette server rounds (not in the original phases; shares T-19's scheduler) | T-19 | `settleRound()` runs server-side with commit/reveal |
+| T-21 | Phase 5 — Poker server | T-15 | 10-player all-in splits exactly; no hole-card leak; second table opens without config change; hand history |
+| T-22 | Deploy to `casino.legacy-group.tech`, DB container, backups (§10.3) | T-16 | healthcheck gates the deploy |
+
+### F. Frontend track (parallel)
+
+| ID | Task | Priority | Done when |
+| :--- | :--- | :--- | :--- |
+| T-30 | 3D Crazy Time bonus rooms, one at a time: Coin Flip, Cash Hunt, Pachinko, Crazy Time (§11.6) | medium | each lands every possible result; tests per outcome. DONE (`rooms/*.test.ts` land every outcome; `validate` forces each bonus on every tier) |
+| T-31 | Validation harness | DONE: `npm run validate` (every 3D route at three tiers and every bonus room: budgets, console errors, screenshots; 20 route switches with GPU memory and canvas counts), `npm run a11y` and `npm run budget`, green in CI on PR #2. Budgets are measured at 1280×800 only; asset-size budget covers `public/` only |
+| T-32 | Real-device pass (desktop, iPhone, mid Android) and look approval | medium | results written into §S.4. Known: the slot at medium tier exceeds 150 draw calls in short landscape windows (156 at 844×390, 173 at 640×400; 138 at 1280×800) |
+| T-33 | Disconnect / sit-out; poker buy-in range | with T-17 / T-21 | PARTIAL: poker buy-in 40–200 BB and sit-out after three timed-out hands (`stores/tables.test.ts`). Blackjack auto-sit-out and real disconnects need server-run rounds (the mock deals only when you press Deal) |
+| T-34 | ~~Entry bundle~~ | DONE: 123 kB gzip (socket.io now loads only with `VITE_REALTIME_URL`); the rest is Vue, router, Pinia, and the game stores, engines and audio that must run outside their routes. `npm run budget` in CI (entry ≤130 kB, chunk ≤280 kB, `public/` ≤600 kB) |
+| T-35 | ~~Token source file, remove non-artwork hex literals~~ | low-medium | contrast test reads generated CSS. DONE |
+| T-36 | ~~axe pass, haptics~~ | low | axe clean. DONE (`scripts/a11y.mjs`, `lib/haptics.ts`) |
+| T-37 | ~~Housekeeping~~ | DONE: `troika-three-text` and `stats-gl` removed; stills are WebP (5.7 MB → 0.4 MB); README updated |
+
+### Z. Last
+
+| ID | Task | Done when |
+| :--- | :--- | :--- |
+| T-40 | PWA shell | installable |
+| T-41 | FCM: daily claim available, market resolved/disputed | works, can be disabled per device |
+| T-42 | Admin tools, big-win rate limit, audit rows (Phase 6) | admin can void/refund; one big-win event per user per 10 min |
+| T-43 | Post-v1: poker sit-and-go, ante experiment, optional rake; Redis when a second server process exists | — |
+
+## D. Known conflicts (do not resolve silently)
+
+| ID | Conflict |
+| :--- | :--- |
+| D1 | RESOLVED 2026-12-04 (owner): wins pay like the real table (multiplier:1, stake returned); the top slot spot reel got its own weights, Pachinko buckets and the Crazy Time wheel were retuned. See §7.2. |
+| D2 | RESOLVED 2026-12-04 (owner): rules kept, target fixed to the measured edge. See §7.1. |
+| D3 | Spec: one token source and no hex in components. README claims it holds; hex literals exist in `.vue` files. |
+| D4 | Crazy Time rounds: spec every 2 min; mock feed 32 s (mock pacing — the server must use the spec). |
 
 ---
 
-## 8. API, realtime & observability
+# Specification
 
-### 8.1 REST surface
+## 1. Overview
 
-Hono routes under `/api/v1`, typed request/response schemas, and an OpenAPI document generated from those schemas (Scalar at `/api`, mirrored in the SPA at `/docs`, as in the sibling apps). Every route carries its auth requirement and idempotency expectation. Mutating routes require `casino.write`.
+Real-time, mobile-first social casino and prediction-market app for the Legacy
+friend group (~20 members), beside Legacy Calendar and Legacy Tracker, with
+identity from **Legacy Auth (OIDC)**. **Play money only:** no deposits,
+purchases, cash-out or real value.
 
-### 8.2 Realtime rooms
+Pillars: daily free chips; exact casino maths verified by tests; live
+multiplayer and presence; LMSR prediction markets; clients render, the server
+decides.
 
-Rooms: `lobby`, `market:<id>`, `table:<id>`, `round:<id>`. Socket handshake consumes a single-use ticket; the server subscribes the socket to rooms for seats/positions it actually owns. Actions are ack'd with `{ ok, seq }`; invalid actions return a code the client can show. Broadcasts are serialized once per distinct payload (the sibling audit's B-3 lesson) and include `roundId`/`seq` for ordering. On reconnect the client calls `GET /api/v1/state/snapshot` and replaces local state entirely. In-memory round state is mirrored into `GameRound.result` at each transition so a restart can finish or void in-flight rounds; moving to multiple instances adds the Redis Socket.IO adapter and pub/sub, with no application change.
+Non-goals (v1): real money, public sign-up, native apps (PWA instead), personal
+API tokens, multi-server scaling.
 
-### 8.3 Health & diagnostics
+## 2. Ecosystem integration
 
-- `GET /health` checks the DB and returns `{ status, version, uptime, activeRounds }`; it is the container healthcheck and gates deployments.
-- Structured JSON logs with `requestId`, `userId`, `roundId`; no balance or seed values in logs. A minimal metrics endpoint exposes active sockets, rounds, and ledger-write latency.
-- Admin endpoints (guarded by `role: admin`): pause/resume market resolution, void and refund a round, inspect a user's ledger, and force a resolver fallback. Every admin action writes an audit row.
+### 2.1 `legacy-auth` changes (other repo)
 
-### 8.4 Push notifications
+- Boolean `scopes.casino` on `User`, editable via `PATCH /admin/users/:id`, embedded in access tokens.
+- OIDC scopes `casino.read`, `casino.write` in the `entitledResourceScopes` map (the app boolean grants both).
+- Resource indicator `urn:legacy:casino`; token `aud` is plain `casino`.
+- Public client `casino-spa` (code + PKCE S256), exact redirect URIs incl. Cloudflare Pages previews, post-logout URI, `backchannel_logout_uri` `https://casino.legacy-group.tech/auth/backchannel-logout`, `primary_resource: urn:legacy:casino`, `allowed_scopes: openid profile offline_access casino.read casino.write`. Seed disabled, enable with the app release.
 
-FCM in v1 with exactly two events enabled by default: **daily claim available** and **market resolved/disputed**. Chat tags and big wins are out of scope for v1 (big wins appear in the activity feed instead, rate-limited below). Users may disable either event locally per device; a missing `firebase.json` skips delivery gracefully (calendar pattern).
+### 2.2 Backend must enforce
 
----
+- ES256 access tokens against JWKS: signature, `iss`, `aud ∋ casino`, scope `casino.read` for reads, `casino.write` for mutations (incl. claim and every bet). No legacy password tokens.
+- Back-channel logout token: `typ: logout+jwt`, `iss`, `aud = casino-spa`, back-channel-logout `events` claim, no `nonce`; delete the session with that `sid`.
+- Refresh tokens stored server-side (`UserSession`), refreshes serialized through one queue.
+- WebSocket auth by single-use ticket from `POST /api/v1/streams/ticket`; never a JWT in the handshake.
+
+Inherited conventions: Prisma migrations only; `/health` healthcheck; generated
+OpenAPI/Scalar; one token source; CI on every PR; no personal API tokens; local
+dev never uses the production DB.
+
+## 3. Stack and architecture
+
+| Layer | Choice |
+| :--- | :--- |
+| API | Node 22, TypeScript, Hono |
+| Realtime | Socket.IO |
+| DB | PostgreSQL 17 + Prisma; `SELECT … FOR UPDATE`; append-only ledger |
+| Scale-out | single process in v1; Redis adapter only when a second process exists |
+| Web (exists) | Vue 3, Vite, Pinia, Tailwind 4 |
+| 3D (exists) | `three` 0.187 pinned (postprocessing peer range < 0.188), `postprocessing`, `n8ao`, `gsap` (its own licence, not MIT), `WebGLRenderer`; no physics engine; assets generated in TypeScript |
+| Audio (exists) | Web Audio synthesis |
+| Push / PWA | FCM, Vite PWA plugin |
+
+**Server authority:** randomness, state, turn order, bet acceptance, timers,
+hand evaluation and settlement are server-side. Clients send intents (`BET`,
+`HIT`, `FOLD`, `PICK_TILE`, `TRADE`) with `roundId` and monotonic `seq`; stale,
+duplicate, out-of-turn and late intents are rejected. A reconnecting client
+loads a snapshot.
+
+## 4. UI and design system
+
+- **Style:** retrowave across shell and pages ("the Legacy club after dark"). Jost only; wide capitals, chrome-sunset titles, sunset primary buttons, smoked panels with a neon top edge. (An earlier brass/Art Deco direction is SUPERSEDED.)
+- **Themes:** Synthwave (default), Midnight, Vaporwave via `data-theme`. Themes style the HUD; scene colours come from `src/three/look/palette.ts` and do not follow themes.
+- Single token source `src/shared/tokens.json`; `npm run tokens` writes `src/tokens.css` (themes, gradients, neon, `.neon-dress`). The contrast test reads that CSS and asserts WCAG AA. Hex literals belong only in artwork components.
+- Shell: mobile top bar (wallet pill, claim badge) + bottom nav; desktop rail + stage + drawer/sidebar. Game routes are immersive (`GameShell`, `src/components/stage/hud/README.md`).
+- Chip tray: chips add to the bet; Max, Undo, Clear, Rebet. Haptics only where supported.
+- **Accessibility (required):** keyboard-operable actions with visible focus; `aria-live="polite"` for balances and results; timers in text; `prefers-reduced-motion` shortens or removes motion with identical outcomes; targets ≥44px; tabular numerals; never colour alone; no flashing above 3 Hz; no emoji as game art; no third-party brand artwork.
+
+## 5. Economy and ledger
+
+### 5.1 Ledger
+
+- No balance change without an immutable `LedgerTransaction` written in the same DB transaction, storing `balanceAfter`.
+- Unique idempotency key on every mutation (`roundId+userId+action`, `claimDate+type`).
+- Multi-user settlement locks user rows in sorted id order.
+- `CHECK (balance >= 0)`; a reconciliation job rebuilds balances from the ledger.
+- Types: see `LedgerType` in §9. `MARKET_CANCEL_REFUND` is signed (negative = clawback). `MARKET_FEE` unused in v1.
+
+### 5.2 Faucets and ranking
+
+- Daily claim 1,000 chips once per Europe/Rome day, uniqueness by `DailyClaim`. Streak +100/day up to +500; a missed day resets.
+- Bailout 100 chips once per Rome day when liquid balance is exactly 0.
+- Leaderboard by net worth = balance + proceeds of selling every held market share now (never mark at last price). One definition, also used for bailout checks. Also biggest multiplier and win rate.
+- New chips: stipend + market subsidy; sink: house edge. Track chips in vs out, subsidy separately.
+
+## 6. Randomness and security
+
+- One server `Rng` over `crypto.randomInt()` / `randomBytes()`; tests inject a seeded one. Client-side interface already in `src/shared/rng.ts`.
+- Commit–reveal: persist `sha256(seed + roundId)` at start, reveal seed at settlement.
+- The **ledger layer** enforces per-round payout ceilings (default 2,000× stake; Crazy Time bonuses 20,000×) and voids violations.
+- Rate-limit intents per socket and user; cap rapid market trades.
+
+## 7. Games
+
+### 7.1 Blackjack — `src/shared/blackjack/rules.ts`
+
+6 decks, reshuffle at 75%; S17; blackjack 3:2; double any two; DAS; split to 4
+hands; split aces one card each, one resplit; post-split 21 pays 1:1; no
+surrender; dealer peeks; insurance 2:1; even money offered. 5 seats, bets
+10–5,000. Flow: betting 15 s → deal → turns (15 s; timeout stands, never hits) →
+dealer → payout. Disconnected seat is protected for the hand, auto-sits-out
+after two missed hands, restored from snapshot. House edge with basic strategy,
+insurance declined: **0.35–0.38%** of initial bets (measured 0.363%,
+`calibration.ts`; a rules change needs a new run).
+
+### 7.2 Crazy Time — `src/shared/crazytime/`
+
+- 54 segments: 1×21, 2×13, 5×7, 10×4, Coin Flip×4, Cash Hunt×2, Pachinko×2, Crazy Time×1; fixed interleaved order in config.
+- A winning stake pays `multiplier`:1 **and comes back** (`payoutFor`): a 5 returns 6× the stake. Number spots pay 1, 2, 5, 10. Bonus and top-slot multipliers follow the same rule.
+- Top slot: spot reel with its own weights (`TOP_SLOT_SPOTS`, solved per spot for the RTP target, not the wheel counts) + multiplier reel up to 50×; applies when the wheel result equals the top-slot spot (server comparison), to every backer, bonuses included.
+- Betting 15 s. Rounds every 2 min, 24/7, durable round ids.
+- Bonuses: Coin Flip (two weighted sides, 50/50); Cash Hunt (108 tiles, 10 s pick, random default); Pachinko (buckets with DOUBLE/BONUS re-drops, max 10); Crazy Time (54-segment wheel with DOUBLE/TRIPLE, pick one of 3 flappers, max 10 re-spins; wheel counts 10×20, 15×13, 20×7, 25×4, 50×3, 100×2, 200×2, DOUBLE×2, TRIPLE×1). Cap 20,000×. Tables: `config.ts`.
+- RTP target 96–97% per spot including top slot and bonus EV, asserted by exhaustive enumeration in `rtp.test.ts`. A table change must update it in the same PR.
+- Payload: `{ roundId, seq, targetAngle/winningSegment, startedAt, durationMs, revealAt, topSlot, serverNow }`; clients derive angles, correct clock skew, seek on late join.
+- A Pachinko "rescue drop" was prototyped and rejected (pushed return too high).
+- Own wheel, logo and set: the name is another company's product; consider an in-group name.
+
+### 7.3 Esqueleto Explosivo (slots) — `src/shared/explosivo/`
+
+Replaces the former "Legacy Reels". Route `/games/slots`, store id `slots`.
+
+**IP:** the name is shared with a Thunderkick AB game by group decision; every
+symbol, artwork, sound and line of code is ours. Rename before any publication
+beyond the group. Log provenance in `ASSETS.md`.
+
+1. **Grid:** 5×5; clusters of 5+ orthogonally connected identical symbols; wilds substitute; paytable by size (5,6,7,8,9,10,12,15,18,20,25; in-between pays lower). Pays are multiples of 0.1× stake; stakes multiples of 20.
+2. **Avalanche:** winners explode, tiles fall, new drawn from per-column weights; ladder 1,2,4,8,16,32; every spin (free ones too) starts at ×1.
+3. **Wild:** every visible wild then explodes a 3×3 even without a win; spares the top three skulls (`calavera`, `guitar`, `trumpet`), wilds and scatters; each winning calavera cluster leaves one new wild. (Surviving wilds was tried and rejected: ~360% RTP.)
+4. **Free spins:** 3/4/5 scatters → 10/12/14; 2+ during → +5; max 50. Every 3 exploded wilds in the feature = one meter level (max 5): ladder doubles (top ×1,024) and +1 spin; meter settles before retrigger. Ante +25% raises scatter weight. Round cap 2,000× (paid + free spins); hitting it ends the round.
+5. **Feature buy:** 79.1× stake (`buyValue / 0.963`, bought round averages 76.22×, ~96.35% return). Plays one spin guaranteed ≥3 scatters, then the feature. `buyBonus()` in `spin.ts`.
+6. **Calibration:** target 96.0–96.5% for both stakes. No exact enumeration; stratified Monte Carlo `RTP = (E[B] + P(T)·E[F]) / cost` (plain 200k runs are ±5 points, useless). Record in `calibration.ts`: fingerprint `8195c041`; base 96.27% (CI 96.20–96.34), ante 96.33% (96.24–96.41); trigger 1/196 and 1/121; hit rate ~29.5%; feature mean 78.2×, SD 147×, 0.085% hit cap. `spin.test.ts` checks fingerprint, recorded CI, seeded component re-measure and the cap. **Changing config or rules in `evaluate.ts`/`spin.ts` requires recalibration** (fingerprint covers config only). The calibration script was a scratchpad script and is not in the repo.
+7. **Event grammar:** `(SPIN_START ((CASCADE BLAST? WILD? | BLAST) DROP)* UPGRADE? FREE_SPINS? RESULT)+`; last `RESULT` has `roundComplete`. One `spin()` decides the whole round; debit at once, win deferred via `applyDelta(…, { defer: 'explosivo' })`, `revealPending` in `finally`.
+8. **Presentation:** Día de Muertos night skin in the retrowave hall; `tileGrid.ts`; five headless skeleton musicians on barrels; original ranchera and synthesised voices (`src/audio/`); music toggle separate from sound; free-spin alert, counter and meter banner; skip button; announce the win after presentation.
+- Deliberately unlike the source game: our RTP, 2,000× cap, single ante option, own buy price.
+- Open: keep `/games/slots` or add `/games/explosivo` alias.
+- Research refs: thunderkick.com/games/esqueleto-explosivo-3, olbg.com and correctcasinos.com reviews.
+
+### 7.4 No-Limit Hold'em — `src/shared/poker/`
+
+10-handed cash tables, blinds 5/10, buy-in default 1,000 (min 40 BB, max 200 BB),
+zero rake. Unlimited tables; auto-seat, create when all full; never more than 10
+per hand. Standard streets; min-raise = last full raise; incomplete all-in does
+not reopen; heads-up button = SB. Timer 10 s (15 s heads-up); auto check else
+fold. Disconnected: stack reserved, auto-act up to three hands, then sit out.
+Exact side pots; odd chip left of button. Hole cards never leave the server
+before showdown; folded cards mucked. Post-v1: sit-and-go, ante, rake.
+
+### 7.5 Prediction markets (LMSR) — `src/shared/markets/`
+
+- Designed for ~10 traders, so an automated maker always quotes (pari-mutuel and order book rejected).
+- `C(q) = b·ln Σ e^{q_i/b}`; winning share pays 1 chip; spending `c` on `i` buys `b·ln((e^{c/b} − 1 + p_i)/p_i)` shares. `b = 700` (`lmsr.ts`). Yes/no from 50%: 50 chips → 53%, 200 → 62% (pays 355), 1,000 → 88% (pays 1,395).
+- Log-sum-exp; shares `Decimal(14,6)`, prices `Decimal(8,6)`; whole-chip trades; **round against the trader**; 1–99% is a display clamp only.
+- Maker loss ≤ `b·ln n`, funded by `HOUSE_SUBSIDY`. No fees.
+- 2–6 outcomes; lock before the event; 2 open markets per creator; min trade 10; net position ≤1,000 (≤250 first 12 h); selling until lock; quorum 3 distinct bettors else cancel; resolver and excluded users cannot trade; excluded users cannot resolve.
+- Resolution: winner + required note (photo optional) → 12 h pending; 2 bettor flags → disputed; jury = never traded, minus resolver (if <3, everyone but resolver); 24 h vote; tie or <3 votes cancels. Resolver idle 48 h → creator (if never traded) else admin.
+- Cancel refunds **net spend**, clawing back profit up to current balance.
+- UI: sparkline from persisted `MarketPricePoint`, quote before every trade, sell half/all, position value, comments.
+- Tests: round trips, bounds, monotonicity, no single-trader profit, maker loss bound, large-q stability, settlement sums. Review `b`, limits, subsidy after two weeks live.
+
+### 7.6 American roulette — `src/shared/roulette/`
+
+- 38 pockets, order from 0: `0,28,9,26,30,11,7,20,32,17,5,22,34,15,3,24,36,13,1,00,27,10,25,29,12,8,19,31,18,6,21,33,16,4,23,35,14,2`. Red = odd in 1–10 and 19–28, even in 11–18 and 29–36.
+- Total return: straight 36, split 18, street 12, corner 9, six line 6, dozen/column 3, even money 2, first five 7. RTP 36/38 on all except first five 35/38. 158 legal bets, pinned by `rtp.test.ts` (change bets/pays only with that test). Integer chips; `settleRound()` applies the cap.
+- Sources: wizardofodds.com roulette basics; Wikipedia wheel sequence.
+- Files: `config.ts`, `wheel.ts`, `resolve.ts`, `events.ts`, `feed.ts`, `ball.ts`; `src/stores/roulette.ts`; `RouletteView.vue`; `Roulette2D.vue`; `src/three/games/roulette/`.
+- Presentation: winning pocket is named only at `payout`; no looping `wheel-spin` sound (quiet ticks + landing coin); felt folds away during the spin and the camera (~60°) moves in; felt horizontal on wide, vertical on phones.
+- Ball (`ball.ts`): deterministic fixed-step simulation in the rotor frame, launched against rotation; rim run, then frets take speed and bounce it with seeded restitution (can go backwards); once slow, a damped spring settles it in the pocket centre; the finished run is rotated by whole pockets onto the decided number (nothing solved or nudged at the end); a run still moving at wheel stop is re-thrown from the same seeded sequence. Seeded rim landing position (`pointerFor`) within ~75° of top. 2D and 3D read the same samples.
+- Server: `crypto.randomInt(38)` + commit/reveal, publish `roulette:round:start`; client already validates payloads, rejects duplicate ids, accepts `startAngle`.
+
+## 8. API, realtime, observability
+
+- Hono under `/api/v1`, typed schemas, OpenAPI from schemas (Scalar at `/api`, SPA `/docs`). Mutations need `casino.write`.
+- Rooms `lobby`, `market:<id>`, `table:<id>`, `round:<id>`; only owned seats/positions; ack `{ ok, seq }` or error code; broadcasts serialized once per payload; `GET /api/v1/state/snapshot` replaces client state; round state mirrored into `GameRound.result` so restarts finish or void.
+- `GET /health` → `{ status, version, uptime, activeRounds }` with DB check. JSON logs with `requestId`/`userId`/`roundId`, no balances or seeds. Minimal metrics.
+- Admin (`role: admin`): pause resolution, void/refund round, inspect ledger, resolver fallback; each writes an audit row.
+- FCM: only daily-claim-available and market-resolved/disputed; per-device opt-out; missing credentials skip silently.
 
 ## 9. Database schema blueprint (Prisma)
 
-`CHECK` constraints and partial/unique indexes that Prisma cannot express go into generated migrations. All money is `Decimal`, never floating point.
+Constraints Prisma cannot express go into migrations. Money is `Decimal`.
 
 ```prisma
 enum UserRole { USER ADMIN }
@@ -563,88 +648,135 @@ model PushToken {
 }
 ```
 
----
+## 10. Testing, CI, operations
 
-## 10. Testing, CI & operations
+### 10.1 Tests
 
-### 10.1 Test strategy
-
-| Layer | What is tested |
-| :--- | :--- |
-| RNG | Seeded deterministic RNG; commit/reveal hash verification; no modulo bias. |
-| Casino math | Exhaustive/Monte Carlo RTP for every game and market bet; blackjack rule-edge simulation; poker evaluator + side-pot matrix; Crazy Time bonus and top-slot enumeration; slot paytable enumeration. |
-| Ledger | Double claim, double spend, concurrent `FOR UPDATE` settlements, idempotent retries, refund paths, balance rebuild from ledger, payout caps. |
-| LMSR | Buy/sell round trips, price bounds/monotonicity, log-sum-exp stability, no single-trader profit, maker loss ≤ b·ln n, position limits, quorum, jury and vote tallies, cancellation and settlement sums (`src/shared/markets/*.test.ts`). |
-| State machines | Blackjack and poker turns, 15s timeouts, disconnects, reconnects, round restarts/voids. |
-| Realtime | Two clients see identical round animation and result; late join gets a snapshot; stale/duplicate intents rejected. |
-| Auth | `aud`/scope rejection, ticket single-use, back-channel logout deletes the right session. |
-| Frontend | Vitest stores/components, axe accessibility checks, reduced-motion path, formatters against shared fixtures. |
-
-CI runs all of these on every PR; RTP and evaluator suites are non-negotiable gates.
+RNG (seeded, commit/reveal, no modulo bias); casino maths (RTP per game, BJ sim,
+poker evaluator + side pots, Crazy enumeration, slot calibration); ledger (double
+claim/spend, concurrency, retries, refunds, rebuild, caps); LMSR invariants;
+state machines (timeouts, disconnects, restarts); realtime (identical result on
+two clients, late join, stale intents); auth; frontend (stores, axe, reduced
+motion); scenes (landing for every segment/outcome, director seek/abort,
+screenshots, budgets, leaks, real devices).
 
 ### 10.2 CI/CD
 
-- On `pull_request`: `npm ci` → Prisma generate → `npm run build` (typecheck) → `npm test` → `npm run format:check` for both packages. Publish a single coverage artifact.
-- On push to `main`: same checks, then build and publish the container image as `ghcr:latest` (a red PR can never reach production).
-- Node version pinned in one place and consumed by CI, Docker and `README`/`CLAUDE.md` — the sibling audit's A-2/A-14 lesson.
-- Add `CLAUDE.md` (architecture, commands, gotchas) and `README.md` (install, dev, docs links) to the repo from day one.
+PR: `npm ci` → Prisma generate → build/typecheck → test → format check. Push to
+`main`: same, then publish `ghcr:latest`. Node version pinned once.
 
-### 10.3 Database & local development
+### 10.3 Database and deploy
 
-- Production: `legacy-casino-db` (`postgres:17-alpine`) in the VPS `~/legacy` compose project, volume `legacy_casino_pgdata`, reachable only inside the Docker network (`casino-db:5432`, database `legacy_casino`). **No published port.**
-- Credentials live only on the VPS (`~/legacy/.env`, `~/legacy/casino/.env`), never in the repo. `DATABASE_URL` ends in `?schema=public`.
-- Schema changes are Prisma migrations only; never hand-edit production tables. `pg_dump -Fc` backup before any risky change; never `docker compose down -v`.
-- **Local development must not use the production DB.** Use PGlite or a throwaway local container via `DATABASE_URL`, and leave FCM credentials unset so pushes are skipped.
-- Deploy domain `casino.legacy-group.tech` with HTTPS; OIDC redirect URIs registered exactly (plus preview subdomains).
+`legacy-casino-db` (`postgres:17-alpine`) in VPS `~/legacy` compose, volume
+`legacy_casino_pgdata`, no published port, `casino-db:5432/legacy_casino`,
+`DATABASE_URL` ends `?schema=public`. Secrets only on the VPS. Migrations only;
+`pg_dump -Fc` before risky changes; never `docker compose down -v`. Local dev:
+PGlite or throwaway container, no FCM credentials. Domain
+`casino.legacy-group.tech`, HTTPS.
 
----
+## 11. 3D scenes
 
-## 11. Phased roadmap & definition of done
+### 11.1 Art direction and limits
 
-| Phase | Scope | Done when |
-| :--- | :--- | :--- |
-| **0 — Foundation** | Repo scaffold, CLAUDE.md/README, auth scope + client registration, `/health`, OpenAPI, CI, Prisma migrations, ledger + claims with idempotency, PWA shell, theme tokens | Two seeded users can sign in, claim twice (second is a no-op), and see the same balance in the API and ledger; CI green on a PR. |
-| **1 — Slots** | Esqueleto Explosivo (PLAN-EXPLOSIVO.md): single-player rounds, RNG commit/reveal, calibration + RTP regression test, stake/ante controls, animation/reduction settings | Cluster, avalanche, wild, free-spin, ante and cap tests pass; the recorded calibration interval lies inside 96.0–96.5% for both stakes; a full round settles atomically and is verifiable from its seed. |
-| **2 — Blackjack** | Tables, seats, 5-state machine, timers, disconnect handling, simulation test | Two clients play the same hand; timeout/disconnect settle correctly; simulated edge in 0.45–0.55%. |
-| **3 — Markets** | Creation, LMSR trading, positions, disputes/votes, comments, price history, sparkline, settlement | Invariant tests pass; a disputed market resolves by vote; net worth matches the leaderboard; a two-week chips-in/out review is scheduled from launch. |
-| **4 — Crazy Time** | 24/7 scheduler, wheel, top slot, all four bonuses, synchronized animation, caps | All clients render one identical spin; bonus EV and caps asserted; restart resumes safely. |
-| **5 — Poker** | 10-handed NLHE, unlimited concurrent tables with auto-seating, side pots, evaluator, timers, anti-collusion, hand history | Evaluator and side-pot suites pass; a 10-player all-in hand splits exactly; no hole cards leak; a full lobby can open a second table without config changes. |
-| **6 — Social & polish** | Activity feed with big-win rate limit, table chat, FCM (claim + market only), leaderboard stats, admin tools, a11y pass, contrast test | axe-clean, `prefers-reduced-motion` honoured, admin can void/refund, push works and can be disabled locally, big wins are capped at one event per user per 10 minutes. |
+One venue, retrowave. Station colours: slots magenta, blackjack cyan, wheel
+amber, poker violet. No 3D humans/dealer: cards leave the shoe, players are DOM
+nameplates. One bright focal point per shot; only emissives bloom.
 
-Phase 0 is a hard gate: no game code lands before the ledger, auth and CI are in place.
+### 11.2 Architecture contract
 
----
+`Pinia store (truth) → director/stage channel → GameScene (pictures)`, DOM HUD
+beside it. Interface and rules: `src/three/core/types.ts`, `src/three/README.md`.
 
-## 12. Decisions & open questions
+1. Scenes never decide outcomes; cosmetic randomness seeded from round id.
+2. Outcome first: ledger moves at once, only the visible balance waits (`defer` / `revealPending`).
+3. Every state reachable by `sync()`; `play()` ends equal to `sync()`.
+4. Late join seeks with `startOffsetMs = serverNow − startedAt`.
+5. One renderer for the app; scenes are lazy chunks and dispose everything.
+6. Controls and text in the DOM; canvas `aria-hidden`; clickable meshes have a DOM equivalent.
 
-**Decided:** Hono + Socket.IO; single server process for v1, Redis adopted when a **second server process** is introduced; Prisma migrations; OIDC access tokens with single-use socket tickets; PWA (no native app in v1); no API tokens; no rake; LMSR losses paid by a house subsidy; no real money.
+Targets (measure; not all verified):
 
-**Decided from the design review:**
+| | High | Medium | Low |
+| :--- | :--- | :--- | :--- |
+| fps | 60 | 45–60 | 30 |
+| pixel ratio | 2 | 1.5 | 1.15 |
+| triangles / draw calls | 800k / 200 | 450k / 150 | 250k / 100 |
 
-1. **Poker:** Texas Hold'em, 10 seats per hand, unlimited concurrent players via auto-seating and on-demand table creation. S&Gs / 9-max deferred.
-2. **Economy:** ship 1,000 chips/day and `b = 700` with the limits in §7.5, then measure chips-in/out for two weeks and tune only from that data (scheduled after Phase 3).
-3. **Push:** only daily-claim-available and market-resolved/disputed are on by default; chat tags and big wins are out of scope for v1.
-4. **Redis:** add the Socket.IO adapter and pub/sub when running a second server process, not on a load guess.
-5. **Big wins:** at most one activity event per user per 10 minutes (deduped by `roundId`), threshold >100× unchanged.
+Per-scene download ≤4 MB; idle 30 fps; stop when hidden; rebuild on context
+loss; 2D fallback without WebGL2; record third-party assets in `ASSETS.md`
+(CC0 textures only).
 
-**Still open — resolve in the named phase:**
+### 11.3 Lobby hall (built)
 
-1. Whether 10-handed cash needs an ante to open action (start without one; review in Phase 5).
-2. Whether chat-tag or big-win pushes are wanted after v1 (Phase 6+).
-3. Whether sit-and-go tournaments are worth building after the cash game has settled in (Phase 5+).
+Landing page, `meta.stage`. 26 m LED wall (sun, mountains, grid), neon columns,
+mirror floor; stations: Explosivo cabinet, blackjack table, money wheel,
+roulette, poker table. Two hanging monitors (two busiest markets; top 3 + your
+rank) painted by `monitorScreen.ts` with DOM links (`LobbyMonitors.vue`,
+`lib/quad.ts`). Name plates are DOM links; click flies in then routes; drag or
+arrows walk stations, Enter opens, Escape returns; narrow screens show one
+station with a swipe card; 2D lobby without WebGL2. Code:
+`src/three/games/lobby/`, `LobbyView.vue`, `components/lobby/`. Measured 2026-12-04
+(`npm run validate`): high 197 calls / 497k tris, medium 136 / 336k, low
+88 / 214k. High has little headroom: surfaces facing up and flat dark panels are
+kept out of the floor mirror.
 
----
+### 11.4 Explosivo scene (built)
 
-## 13. Risks & mitigations
+`ExplosivoScene.ts` + `cabinet.ts`, `band.ts`, `backdrop.ts`, `tileGrid.ts`.
+Owns reduced motion (still pictures, no travel). Timelines: drop, cluster burst,
+3×3 blast, wild creation, meter upgrade, free-spin takeover, result roll-up.
+Self-lit symbols stay below bloom threshold. 2D fallback `Explosivo2D.vue`
+consumes the same outcome.
+
+### 11.5 Blackjack scene (built)
+
+Presenter model: rest state `layout(snapshot)`, `play` animates toward it.
+Hidden card is `{ id, hidden }` with blank face. Reusable cards
+`kit/heroCards.ts`. Budgets measured: high 116 calls / 145k, medium 106 / 157k,
+low 46 / 67k. Open polish: typographic courts, stacks move as one, felt print is
+one bitmap.
+
+### 11.6 Crazy Time scene
+
+Built: 54-segment wheel, sprung flapper with ticks, top slot, hall. Landing:
+`θ ≡ −(k + 0.5 + j)·s (mod 360)`, `s = 360/54`, seeded `j ∈ [−0.35, 0.35]`,
+time-based easing so any client seeks.
+
+Bonus rooms live in `three/games/crazytime/rooms/` (`BonusRoom` in `types.ts`):
+the wheel set is hidden and the camera frames the room behind an exposure "door".
+Built: Coin Flip (heavy coin on a cradle, two value plaques), Cash Hunt (108
+instanced tiles, deal, shuffle, column flip; DOM picker `CashHuntPicker.vue` laid
+over a level camera), Pachinko (peg wall; path computed back from the bucket,
+DOUBLE repaints the buckets) and Crazy Time (doors part on a second wheel with
+three flappers; picks and readings are the DOM bar). A room is registered in the
+scene's `rooms` map, `STAGED_ROOMS` in `CrazyTimeView.vue` (its DOM board becomes
+screen-reader text) and `BONUS_ROOMS` in `scripts/validate.mjs`.
+
+### 11.7 Poker scene (built)
+
+Ten-seat oval, your seat always bottom, phone turns the table, owns reduced
+motion. Hidden cards carry no rank/suit in scene data. Budgets measured: high
+95–102 calls / 317–346k, medium 94 / 317k, low 40 / 131k.
+
+## 12. Decisions
+
+Decided: Hono + Socket.IO; one server process in v1; Prisma; OIDC + socket
+tickets; PWA; no API tokens; no rake; LMSR subsidy; Hold'em 10-max with unlimited
+tables; 1,000 chips/day and `b = 700`, tune only after two weeks of data; two push
+events; big wins ≤1 activity event per user per 10 min above 100×.
+
+Open: poker ante (Phase 5);
+chat-tag/big-win pushes (after v1); sit-and-go (after cash game settles); slots
+route alias.
+
+## 13. Risks
 
 | Risk | Mitigation |
 | :--- | :--- |
-| Rounding arbitrage in LMSR drains the house subsidy | Round against the trader, minimum trade, invariant tests, rate limit. |
-| Friends farm the market subsidy with obvious questions or inside knowledge | Three-bettor quorum, position and early limits, two open markets per creator, excluded participants, admin void. |
-| Double settlement on retry/reconnect | Idempotency keys, unique constraints, transaction-order locks. |
-| A multiplier hit exceeds the chip supply | Ledger-level payout caps and round voiding. |
-| Math documentation drifts from code | Config lives in one file and is consumed by both the engine and the RTP test; changing it without the test fails CI. |
-| Friends' real relationships strained by market disputes or poker losses | Play money only, transparent rules, dispute vote with admin fallback, opt-in chat. |
-| 10-handed poker hands drag or stall the table | 10s action timer (15s heads-up), auto-check/fold on timeout, auto-sit-out after three missed hands, and more tables instead of more seats. |
-| Big-win feed drowns out other activity | One event per user per 10 minutes, deduped by `roundId`. |
-| Auth scope change breaks other apps | Additive scope/resource change in auth; keep existing clients untouched; enable `casino-spa` only with the app. |
+| LMSR rounding arbitrage / subsidy farming | round against trader, min trade, quorum, limits, 2 markets per creator, exclusions, admin void |
+| Double settlement | idempotency keys, unique constraints, lock order |
+| Payout exceeds supply | ledger caps, void |
+| Maths drifts from docs | config is truth, tests pin it |
+| Phones overheat | quality tiers, real-device pass (T-32) |
+| IP | own art/sound/code, `ASSETS.md`, rename slot before any wider release |
+| Auth change breaks sibling apps | additive only, enable client with release |

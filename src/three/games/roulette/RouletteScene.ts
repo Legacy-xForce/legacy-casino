@@ -125,7 +125,17 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     scene.environmentIntensity = 0.55
     scene.add(new HemisphereLight(0x8a7cff, 0x2a0e30, 0.85))
 
-    const floor = bag.track(new ReflectiveFloor({ size: [24, 24], resolution: s.reflectionSize, roughness: 0.14, blur: 0.26, minReflectance: 0.05, specular: 0.08, color: 0x050309 }))
+    const floor = bag.track(
+      new ReflectiveFloor({
+        size: [24, 24],
+        resolution: s.reflectionSize,
+        roughness: 0.14,
+        blur: 0.26,
+        minReflectance: 0.05,
+        specular: 0.08,
+        color: 0x050309,
+      }),
+    )
     scene.add(floor)
 
     hall = buildHall(bag, { envMap: env })
@@ -186,7 +196,10 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     scene.add(ball)
 
     // Neon: the room's own tubes, a magenta halo under the rim, a cyan line on the foot.
-    const room: NeonStroke[] = hall.strokes.map((stroke) => ({ ...stroke, points: stroke.points?.map((p) => (Array.isArray(p) ? ([p[0], p[1], p[2] + 0.6] as const) : p)) }))
+    const room: NeonStroke[] = hall.strokes.map((stroke) => ({
+      ...stroke,
+      points: stroke.points?.map((p) => (Array.isArray(p) ? ([p[0], p[1], p[2] + 0.6] as const) : p)),
+    }))
     neon = new NeonSet(bag, [
       ...room,
       { points: ring(1.34, HUB_Y - 0.09), closed: true, smooth: true, radius: 0.014, color: palette.studioMagenta, intensity: 5, group: 1 },
@@ -197,7 +210,16 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     scene.add(neon)
 
     // Light: a cool key from above, magenta and cyan rims.
-    const key = keyLight(s, { position: [1.4, 6.2, 4.2], target: [0, 0.8, 0], intensity: 70, angle: 0.48, penumbra: 0.85, near: 2, far: 15, color: 0xe2d8ff })
+    const key = keyLight(s, {
+      position: [1.4, 6.2, 4.2],
+      target: [0, 0.8, 0],
+      intensity: 70,
+      angle: 0.48,
+      penumbra: 0.85,
+      near: 2,
+      far: 15,
+      color: 0xe2d8ff,
+    })
     scene.add(key, key.target)
     bag.track(key)
     scene.add(
@@ -205,7 +227,9 @@ export function createRouletteScene(context: StageContext): RouletteScene {
       areaLight({ position: [2.8, 2.2, -0.6], target: [0, 0.9, 0], width: 0.35, height: 2.4, color: palette.studioCyan, intensity: 5 }),
     )
 
-    shadows = bag.track(new ContactShadows({ size: [3.6, 3.6], resolution: s.contactShadowSize, height: 1.2, blur: 3, darkness: 1.3, opacity: 0.85 }))
+    shadows = bag.track(
+      new ContactShadows({ size: [3.6, 3.6], resolution: s.contactShadowSize, height: 1.2, blur: 3, darkness: 1.3, opacity: 0.85 }),
+    )
     shadows.position.y = 0.004
     scene.add(shadows)
 
@@ -252,11 +276,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     }
     for (const hit of ballRun.hits) {
       const strength = Math.min(1, hit.strength)
-      tl.call(
-        () => sfx.play('wheel-tick', { volume: 0.06 + 0.22 * strength, rate: 0.86 + 0.16 * strength }),
-        [],
-        hit.atMs / 1000,
-      )
+      tl.call(() => sfx.play('wheel-tick', { volume: 0.06 + 0.22 * strength, rate: 0.86 + 0.16 * strength }), [], hit.atMs / 1000)
     }
     tl.call(() => sfx.play('coin', { volume: 0.4 }), [], duration - 0.04)
     return tl
@@ -322,7 +342,9 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     post,
     load: async () => {
       // Jost paints the pocket numbers and the hub; load it before drawing them.
-      await Promise.all(['600 60px "Jost Variable"', 'italic 700 60px "Jost Variable"'].map((font) => document.fonts?.load(font).catch(() => undefined)))
+      await Promise.all(
+        ['600 60px "Jost Variable"', 'italic 700 60px "Jost Variable"'].map((font) => document.fonts?.load(font).catch(() => undefined)),
+      )
       build()
     },
     sync,

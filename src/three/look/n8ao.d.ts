@@ -26,15 +26,7 @@ declare module 'n8ao' {
   }
 
   export type N8AOQualityMode =
-    | 'Performance'
-    | 'Low'
-    | 'Medium'
-    | 'High'
-    | 'Ultra'
-    | 'Neural-Performance'
-    | 'Neural-Low'
-    | 'Neural-Medium'
-    | 'Neural-High'
+    'Performance' | 'Low' | 'Medium' | 'High' | 'Ultra' | 'Neural-Performance' | 'Neural-Low' | 'Neural-Medium' | 'Neural-High'
 
   export class N8AOPostPass extends Pass {
     constructor(scene: Scene, camera: Camera, width?: number, height?: number)

@@ -14,6 +14,7 @@ import {
   SEGMENT_COUNT,
   spotConfig,
   TOP_SLOT_MULTIPLIERS,
+  TOP_SLOT_SPOTS,
   WHEEL_ORDER,
   type CrazySpot,
   type PachinkoPocket,
@@ -110,14 +111,15 @@ export function spotReturns(): SpotReturn[] {
   const boost = fromWeights(TOP_SLOT_MULTIPLIERS)
   return CRAZY_SPOTS.map(({ spot }) => {
     const hit = WHEEL_ORDER.filter((segment) => segment === spot).length / SEGMENT_COUNT
-    // The top slot's spot reel is weighted by the same segment counts.
-    const match = hit
+    const reel = TOP_SLOT_SPOTS.reduce((sum, [, weight]) => sum + weight, 0)
+    const match = TOP_SLOT_SPOTS.find(([item]) => item === spot)![1] / reel
     let expected = 0
     for (const [base, p] of baseDistribution(spot)) {
       let boosted = 0
       for (const [multiplier, q] of boost) boosted += q * Math.min(MAX_MULTIPLIER, base * multiplier)
       expected += p * (match * boosted + (1 - match) * Math.min(MAX_MULTIPLIER, base))
     }
-    return { spot, hit, rtp: hit * expected }
+    // A winning stake also comes back.
+    return { spot, hit, rtp: hit * (expected + 1) }
   })
 }

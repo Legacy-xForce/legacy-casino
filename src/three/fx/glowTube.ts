@@ -40,7 +40,15 @@ export class GlowTube extends Mesh<TubeGeometry, ShaderMaterial> {
 
   constructor(options: GlowTubeOptions = {}) {
     const { radius = 0.015, color = palette.gold, intensity = 4, segments = 128, closed = false, progress = 1, additive = true } = options
-    const curve = options.curve ?? curveFrom(options.points ?? [[0, 0, 0], [1, 0, 0]], closed)
+    const curve =
+      options.curve ??
+      curveFrom(
+        options.points ?? [
+          [0, 0, 0],
+          [1, 0, 0],
+        ],
+        closed,
+      )
     const material = new ShaderMaterial({
       name: 'glow-tube',
       transparent: additive,
@@ -116,7 +124,13 @@ export class GlowTube extends Mesh<TubeGeometry, ShaderMaterial> {
 
   setPoints(points: Vec3Like[]): void {
     this.geometry.dispose()
-    this.geometry = new TubeGeometry(curveFrom(points, this.options.closed), this.options.segments, this.options.radius, 10, this.options.closed)
+    this.geometry = new TubeGeometry(
+      curveFrom(points, this.options.closed),
+      this.options.segments,
+      this.options.radius,
+      10,
+      this.options.closed,
+    )
   }
 
   update(elapsed: number): void {

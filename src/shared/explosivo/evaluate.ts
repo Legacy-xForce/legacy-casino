@@ -98,7 +98,8 @@ export function createEngine(config: ExplosivoConfig = EXPLOSIVO_CONFIG): Engine
       })
       if (band < 0) continue
       const units = Math.round(pays[band]! * PAY_UNITS_PER_STAKE)
-      if (Math.abs(units - pays[band]! * PAY_UNITS_PER_STAKE) > 1e-9) throw new RangeError(`Pay ${pays[band]} of ${id} is not a multiple of 0.1`)
+      if (Math.abs(units - pays[band]! * PAY_UNITS_PER_STAKE) > 1e-9)
+        throw new RangeError(`Pay ${pays[band]} of ${id} is not a multiple of 0.1`)
       payTable[code * (cells + 1) + size] = units
     }
   }

@@ -3,7 +3,20 @@ import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import '@fontsource-variable/jost/wght.css'
 import '@fontsource-variable/jost/wght-italic.css'
-import { Activity, ChevronLeft, CircleDot, Dices, Flame, LayoutGrid, LineChart, MessagesSquare, Palette, Spade, Trophy, Users } from '@lucide/vue'
+import {
+  Activity,
+  ChevronLeft,
+  CircleDot,
+  Dices,
+  Flame,
+  LayoutGrid,
+  LineChart,
+  MessagesSquare,
+  Palette,
+  Spade,
+  Trophy,
+  Users,
+} from '@lucide/vue'
 import AppSwitcher from '@/components/AppSwitcher.vue'
 import Avatar from '@/components/Avatar.vue'
 import BrandMark from '@/components/BrandMark.vue'
@@ -61,7 +74,12 @@ const THEMES: { id: Theme; name: string }[] = [
   { id: 'midnight', name: 'Midnight' },
   { id: 'vaporwave', name: 'Vaporwave' },
 ]
-const themeIndex = computed(() => Math.max(0, THEMES.findIndex((theme) => theme.id === session.theme)))
+const themeIndex = computed(() =>
+  Math.max(
+    0,
+    THEMES.findIndex((theme) => theme.id === session.theme),
+  ),
+)
 const nextTheme = computed(() => THEMES[(themeIndex.value + 1) % THEMES.length]!)
 function cycleTheme() {
   session.setTheme(nextTheme.value.id)
@@ -80,6 +98,7 @@ onMounted(() => {
   registerRealtime()
   installAudioUnlock()
   ticker = window.setInterval(() => {
+    session.tick()
     blackjack.tick()
     crazy.tick()
     roulette.tick()
@@ -89,9 +108,14 @@ onUnmounted(() => window.clearInterval(ticker))
 </script>
 
 <template>
-  <a href="#main" class="sr-only-focusable fixed left-3 top-3 z-[80] rounded-md bg-accent px-4 py-2 font-semibold text-on-accent">Skip to content</a>
+  <a href="#main" class="sr-only-focusable fixed left-3 top-3 z-[80] rounded-md bg-accent px-4 py-2 font-semibold text-on-accent"
+    >Skip to content</a
+  >
 
-  <div class="app min-h-dvh lg:grid" :class="compact ? 'lg:grid-cols-[76px_minmax(0,1fr)]' : 'app--page lg:grid-cols-[256px_minmax(0,1fr)]'">
+  <div
+    class="app min-h-dvh lg:grid"
+    :class="compact ? 'lg:grid-cols-[76px_minmax(0,1fr)]' : 'app--page lg:grid-cols-[256px_minmax(0,1fr)]'"
+  >
     <SynthBackdrop v-if="!compact" />
 
     <!-- Desktop rail: full in pages, an icon strip in games -->
@@ -159,7 +183,9 @@ onUnmounted(() => window.clearInterval(ticker))
         <RouterLink to="/" class="lg:hidden" aria-label="Legacy, lobby"><BrandMark variant="inline" /></RouterLink>
         <div class="hidden items-center gap-3 lg:flex">
           <LivePresence :user-ids="presence.onlineUsers.map((user) => user.id)" :max="6" />
-          <span class="text-sm text-muted"><span class="tabular text-ink">{{ presence.onlineUsers.length }}</span> at the club</span>
+          <span class="text-sm text-muted"
+            ><span class="tabular text-ink">{{ presence.onlineUsers.length }}</span> at the club</span
+          >
         </div>
 
         <div class="ml-auto flex items-center gap-1.5">
@@ -189,7 +215,12 @@ onUnmounted(() => window.clearInterval(ticker))
         </div>
       </header>
 
-      <main id="main" tabindex="-1" class="flex-1 outline-none" :class="immersive ? 'relative h-dvh overflow-y-auto' : stage ? 'relative' : 'page'">
+      <main
+        id="main"
+        tabindex="-1"
+        class="flex-1 outline-none"
+        :class="immersive ? 'relative h-dvh overflow-y-auto' : stage ? 'relative' : 'page'"
+      >
         <RouterView />
       </main>
 
@@ -205,7 +236,12 @@ onUnmounted(() => window.clearInterval(ticker))
 
   <!-- Games that do not use GameShell yet still get balance, sound, chat and a way back. -->
   <template v-if="(immersive && shell.gameShells === 0) || stage">
-    <RouterLink v-if="immersive" to="/" class="hud-icon-btn hud-plate fixed left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-40 lg:hidden" aria-label="Back to lobby">
+    <RouterLink
+      v-if="immersive"
+      to="/"
+      class="hud-icon-btn hud-plate fixed left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-40 lg:hidden"
+      aria-label="Back to lobby"
+    >
       <ChevronLeft :size="22" />
     </RouterLink>
     <ShellControls class="fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-40" />
@@ -233,7 +269,7 @@ onUnmounted(() => window.clearInterval(ticker))
   position: absolute;
   inset: 0 -1px 0 auto;
   width: 1px;
-  background: linear-gradient(180deg, var(--c-accent), #a77bff 45%, var(--c-accent-2) 80%, transparent);
+  background: linear-gradient(180deg, var(--c-accent), var(--c-neon-violet) 45%, var(--c-accent-2) 80%, transparent);
   opacity: 0.75;
 }
 .rail__brand {
@@ -265,7 +301,9 @@ onUnmounted(() => window.clearInterval(ticker))
   letter-spacing: 0.03em;
   color: var(--c-muted);
   cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
 }
 .rail__link:hover {
   color: var(--c-ink);
@@ -274,7 +312,11 @@ onUnmounted(() => window.clearInterval(ticker))
 .rail__link.router-link-exact-active,
 .rail__link.router-link-active:not([href='/']) {
   color: var(--c-ink);
-  background: linear-gradient(90deg, color-mix(in oklab, var(--c-accent) 26%, transparent), color-mix(in oklab, var(--c-accent) 4%, transparent) 90%);
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--c-accent) 26%, transparent),
+    color-mix(in oklab, var(--c-accent) 4%, transparent) 90%
+  );
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c-accent) 28%, transparent);
 }
 .rail__link.router-link-exact-active::before,

@@ -38,7 +38,23 @@ import type { DisposeBag } from '@/three/core'
 import { color, materials, palette } from '@/three/look'
 import { canvasTexture, paintOnce, paintRng, SANS_FONT, type Ctx } from '@/three/kit/canvas'
 import type { NeonStroke } from '@/three/kit/neon'
-import { boardCard, CARD_H, CARD_W, deckSpot, FELT_Y, HALF, perimeter, PERIMETER, R, RAIL_AT, RAIL_R, SIZES, SLOTS, TRACK, type Orientation } from './layout'
+import {
+  boardCard,
+  CARD_H,
+  CARD_W,
+  deckSpot,
+  FELT_Y,
+  HALF,
+  perimeter,
+  PERIMETER,
+  R,
+  RAIL_AT,
+  RAIL_R,
+  SIZES,
+  SLOTS,
+  TRACK,
+  type Orientation,
+} from './layout'
 
 const MAGENTA = '#ff2a8a'
 const CYAN = '#19d3ff'
@@ -152,7 +168,8 @@ function paintDecal(g: Ctx, o: Orientation, k: number) {
   g.fillStyle = heat
   g.fillRect(X(0) - radius, sunY - radius, radius * 2, radius)
   g.globalCompositeOperation = 'destination-out'
-  for (let i = 0; i < 7; i += 1) g.fillRect(X(0) - radius, sunY - radius * 0.56 * (1 - i / 7) - radius * 0.02, radius * 2, radius * (0.016 + 0.006 * i))
+  for (let i = 0; i < 7; i += 1)
+    g.fillRect(X(0) - radius, sunY - radius * 0.56 * (1 - i / 7) - radius * 0.02, radius * 2, radius * (0.016 + 0.006 * i))
   g.restore()
   // Five board outlines.
   g.strokeStyle = 'rgba(214,246,255,0.26)'
@@ -206,7 +223,14 @@ function flatFelt(): BufferGeometry {
 
 /** A flat extruded slab whose top face sits at y = 0. */
 function slab(shape: Shape, depth: number, bevel: number): BufferGeometry {
-  const geometry = new ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 72 })
+  const geometry = new ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 3,
+    curveSegments: 72,
+  })
   geometry.rotateX(-Math.PI / 2)
   geometry.translate(0, -depth - bevel, 0)
   return geometry
@@ -317,7 +341,9 @@ export function buildPokerHeroTable(bag: DisposeBag, options: { envMap: Texture;
     [0.002, 0.012, 0.0045],
     [TRACK + 0.002, 0.014, 0.004],
   ] as const) {
-    const bead = add(new Mesh(track(new TubeGeometry(new CatmullRomCurve3(loop(offset, 0), true, 'centripetal'), 320, radius, 8, true)), satin))
+    const bead = add(
+      new Mesh(track(new TubeGeometry(new CatmullRomCurve3(loop(offset, 0), true, 'centripetal'), 320, radius, 8, true)), satin),
+    )
     bead.position.y = FELT_Y + y
   }
 
@@ -341,7 +367,12 @@ export function buildPokerHeroTable(bag: DisposeBag, options: { envMap: Texture;
   stitch.repeat.set(1100, 1)
   const thread = track(new MeshStandardMaterial({ color: 0xc9b8f2, map: stitch, alphaTest: 0.5, roughness: 0.7 }))
   for (const radial of [-0.043, 0.043]) {
-    const seam = add(new Mesh(track(new TubeGeometry(new CatmullRomCurve3(loop(RAIL_AT - R + radial, 0), true, 'centripetal'), 640, 0.0013, 4, true)), thread))
+    const seam = add(
+      new Mesh(
+        track(new TubeGeometry(new CatmullRomCurve3(loop(RAIL_AT - R + radial, 0), true, 'centripetal'), 640, 0.0013, 4, true)),
+        thread,
+      ),
+    )
     seam.position.y = FELT_Y + 0.02 + 0.0365
   }
 
@@ -380,7 +411,17 @@ export function buildPokerHeroTable(bag: DisposeBag, options: { envMap: Texture;
   }
 
   // ---- Decal: house mark and board outlines, always facing the viewer.
-  const decalMaterial = track(new MeshStandardMaterial({ name: 'poker-decal', transparent: true, depthWrite: false, roughness: 0.9, color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.3 }))
+  const decalMaterial = track(
+    new MeshStandardMaterial({
+      name: 'poker-decal',
+      transparent: true,
+      depthWrite: false,
+      roughness: 0.9,
+      color: 0xffffff,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.3,
+    }),
+  )
   const decal = add(new Mesh(track(new PlaneGeometry(DECAL.w, DECAL.h)), decalMaterial), group)
   decal.rotation.x = -Math.PI / 2
   decal.position.y = FELT_Y + 0.0006
@@ -390,7 +431,12 @@ export function buildPokerHeroTable(bag: DisposeBag, options: { envMap: Texture;
     let texture = decals.get(o)
     if (!texture) {
       const k = detail
-      const canvas = paintOnce(`poker:decal:v3:${o}:${Math.round(k * 100)}`, Math.round(DECAL.w * PX * k), Math.round(DECAL.h * PX * k), (g) => paintDecal(g, o, k))
+      const canvas = paintOnce(
+        `poker:decal:v3:${o}:${Math.round(k * 100)}`,
+        Math.round(DECAL.w * PX * k),
+        Math.round(DECAL.h * PX * k),
+        (g) => paintDecal(g, o, k),
+      )
       texture = track(canvasTexture(canvas, { anisotropy: 16 }))
       decals.set(o, texture)
     }
@@ -406,13 +452,25 @@ export function buildPokerHeroTable(bag: DisposeBag, options: { envMap: Texture;
 
   // ---- Dealer button.
   const puck = new Group()
-  const puckBody = new Mesh(track(new CylinderGeometry(0.034, 0.036, 0.012, 40)), env(track(materials.lacquer({ color: 0xd9d0f5, clearcoatRoughness: 0.1 })), 0.8))
+  const puckBody = new Mesh(
+    track(new CylinderGeometry(0.034, 0.036, 0.012, 40)),
+    env(track(materials.lacquer({ color: 0xd9d0f5, clearcoatRoughness: 0.1 })), 0.8),
+  )
   puckBody.position.y = 0.006
   puckBody.castShadow = true
   const puckPrint = track(canvasTexture(puckCanvas()))
   const puckFace = new Mesh(
     track(new CircleGeometry(0.0335, 40)),
-    track(new MeshStandardMaterial({ name: 'puck-face', map: puckPrint, roughness: 0.4, emissive: 0xffffff, emissiveMap: puckPrint, emissiveIntensity: 0.25 })),
+    track(
+      new MeshStandardMaterial({
+        name: 'puck-face',
+        map: puckPrint,
+        roughness: 0.4,
+        emissive: 0xffffff,
+        emissiveMap: puckPrint,
+        emissiveIntensity: 0.25,
+      }),
+    ),
   )
   puckFace.rotation.x = -Math.PI / 2
   puckFace.position.y = 0.0123
@@ -422,22 +480,36 @@ export function buildPokerHeroTable(bag: DisposeBag, options: { envMap: Texture;
   // ---- Neon: under the rail, a ledge line, and a ring round each pedestal.
   const closed = (offset: number, y: number) => loop(offset, y, 72).map((p) => [p.x, p.y, p.z] as [number, number, number])
   const strokes: NeonStroke[] = [
-    { points: closed(OUTER - R + 0.018, FELT_Y - 0.082), smooth: true, closed: true, radius: 0.007, color: palette.studioMagenta, intensity: 4.2, group: 1 },
-    { points: closed(OUTER - R - 0.03, FELT_Y - 0.135), smooth: true, closed: true, radius: 0.0045, color: palette.studioCyan, intensity: 3.4, group: 1 },
-    ...[-0.55, 0.55].map(
-      (x): NeonStroke => ({
-        points: Array.from({ length: 49 }, (_, i) => {
-          const a = (i / 48) * Math.PI * 2
-          return [x + Math.cos(a) * 0.39, 0.006, Math.sin(a) * 0.39] as [number, number, number]
-        }),
-        smooth: true,
-        closed: true,
-        radius: 0.006,
-        color: palette.studioCyan,
-        intensity: 3,
-        group: 2,
+    {
+      points: closed(OUTER - R + 0.018, FELT_Y - 0.082),
+      smooth: true,
+      closed: true,
+      radius: 0.007,
+      color: palette.studioMagenta,
+      intensity: 4.2,
+      group: 1,
+    },
+    {
+      points: closed(OUTER - R - 0.03, FELT_Y - 0.135),
+      smooth: true,
+      closed: true,
+      radius: 0.0045,
+      color: palette.studioCyan,
+      intensity: 3.4,
+      group: 1,
+    },
+    ...[-0.55, 0.55].map((x): NeonStroke => ({
+      points: Array.from({ length: 49 }, (_, i) => {
+        const a = (i / 48) * Math.PI * 2
+        return [x + Math.cos(a) * 0.39, 0.006, Math.sin(a) * 0.39] as [number, number, number]
       }),
-    ),
+      smooth: true,
+      closed: true,
+      radius: 0.006,
+      color: palette.studioCyan,
+      intensity: 3,
+      group: 2,
+    })),
   ]
 
   let orientation: Orientation = 'wide'

@@ -105,10 +105,24 @@ const format = (value: number) => value.toLocaleString('en-US')
       <button type="button" class="tool" :disabled="disabled || amount === 0" aria-label="Clear bet" title="Clear" @click="clear">
         <X :size="18" />
       </button>
-      <button type="button" class="tool" :disabled="disabled || !canRebet" :aria-label="`Rebet ${format(rebetValue)}`" title="Rebet" @click="rebet">
+      <button
+        type="button"
+        class="tool"
+        :disabled="disabled || !canRebet"
+        :aria-label="`Rebet ${format(rebetValue)}`"
+        title="Rebet"
+        @click="rebet"
+      >
         <Repeat2 :size="18" />
       </button>
-      <button type="button" class="tool tool--text" :disabled="disabled || amount >= max" :aria-label="`Max bet ${format(max)}`" title="Max" @click="maxOut">
+      <button
+        type="button"
+        class="tool tool--text"
+        :disabled="disabled || amount >= max"
+        :aria-label="`Max bet ${format(max)}`"
+        title="Max"
+        @click="maxOut"
+      >
         Max
       </button>
     </div>
@@ -171,7 +185,9 @@ const format = (value: number) => value.toLocaleString('en-US')
   border-radius: 999px;
   cursor: pointer;
   filter: drop-shadow(0 6px 6px rgb(0 0 0 / 0.55));
-  transition: transform 0.16s var(--ease-out-quint), filter 0.16s ease;
+  transition:
+    transform 0.16s var(--ease-out-quint),
+    filter 0.16s ease;
 }
 .chip-btn:hover:not(:disabled) {
   transform: translateY(-3px);

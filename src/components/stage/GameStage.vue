@@ -116,6 +116,8 @@ function attachDirector(scene: GameScene | null) {
   })
   contextLost.value = false
   mode.value = 'ready'
+  // scripts/validate.mjs reads the budgets and memory counters from here.
+  if (import.meta.env.DEV) (window as unknown as { __stage?: unknown }).__stage = current
   emit('ready', scene)
 }
 
@@ -211,6 +213,10 @@ onBeforeUnmount(() => {
   motionQuery?.removeEventListener('change', onMotionChange)
   director?.dispose()
   director = null
+  if (import.meta.env.DEV) {
+    const global = window as unknown as { __stage?: unknown }
+    if (global.__stage === stage.value) delete global.__stage
+  }
   stage.value?.dispose()
   stage.value = null
 })
@@ -266,7 +272,7 @@ defineExpose({
 
 <style scoped>
 .game-stage {
-  background: radial-gradient(120% 90% at 50% 35%, #1d0b3a 0%, #0a0418 60%, #030008 100%);
+  background: radial-gradient(120% 90% at 50% 35%, var(--c-stage-sky) 0%, var(--c-stage-dusk) 60%, var(--c-stage) 100%);
   isolation: isolate;
 }
 .game-stage__canvas {
@@ -284,7 +290,7 @@ defineExpose({
   cursor: pointer;
 }
 .game-stage__loader {
-  color: var(--c-accent, #ff6ab5);
+  color: var(--c-accent);
   pointer-events: none;
 }
 .game-stage__mark {

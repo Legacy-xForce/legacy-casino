@@ -76,11 +76,33 @@ export function useStations() {
     })
 
     return {
-      crazy: entry('crazy', live ? 'The wheel is turning' : `Next spin in ${seconds} s`, `Round ${crazy.roundId} · ${crazy.totalBets.toLocaleString('en-US')} chips on the felt`, who(occ.crazy, 'Nobody at the wheel yet'), true),
-      roulette: entry('roulette', roulette.spinning ? 'The ball is rolling' : `Next spin in ${Math.max(0, roulette.countdown)} s`, `Pocket ${String(roulette.history[0] ?? '—')} last · 38 pockets`, who(occ.roulette, 'Nobody at the table yet'), true),
+      crazy: entry(
+        'crazy',
+        live ? 'The wheel is turning' : `Next spin in ${seconds} s`,
+        `Round ${crazy.roundId} · ${crazy.totalBets.toLocaleString('en-US')} chips on the felt`,
+        who(occ.crazy, 'Nobody at the wheel yet'),
+        true,
+      ),
+      roulette: entry(
+        'roulette',
+        roulette.spinning ? 'The ball is rolling' : `Next spin in ${Math.max(0, roulette.countdown)} s`,
+        `Pocket ${String(roulette.history[0] ?? '—')} last · 38 pockets`,
+        who(occ.roulette, 'Nobody at the table yet'),
+        true,
+      ),
       slots: entry('slots', 'The new machine', `5×5 clusters · up to ${maxWin}×`, who(occ.slots, 'Every machine is free')),
-      blackjack: entry('blackjack', `${bjTaken} of ${BLACKJACK_RULES.seats} seats taken`, `3:2 naturals · ${BLACKJACK_RULES.dealerHitsSoft17 ? 'H17' : 'S17'}`, who(occ.blackjack, 'The dealer is waiting')),
-      poker: entry('poker', `${running.length} ${running.length === 1 ? 'table' : 'tables'} · ${seated} seated`, `Hold'em · blinds ${blinds}`, who(occ.poker, 'Seats open')),
+      blackjack: entry(
+        'blackjack',
+        `${bjTaken} of ${BLACKJACK_RULES.seats} seats taken`,
+        `3:2 naturals · ${BLACKJACK_RULES.dealerHitsSoft17 ? 'H17' : 'S17'}`,
+        who(occ.blackjack, 'The dealer is waiting'),
+      ),
+      poker: entry(
+        'poker',
+        `${running.length} ${running.length === 1 ? 'table' : 'tables'} · ${seated} seated`,
+        `Hold'em · blinds ${blinds}`,
+        who(occ.poker, 'Seats open'),
+      ),
     }
   })
 

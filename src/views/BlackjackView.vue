@@ -53,7 +53,8 @@ function onReady(next: GameScene) {
   ready.setInsets(still ? { top: 0, bottom: 0 } : insets.value)
   if (still) ready.setShot('hero')
   stageRef.value?.sync()
-  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__bj = { stage: stageRef.value?.stage, scene: next, table, session }
+  if (import.meta.env.DEV)
+    (window as unknown as Record<string, unknown>).__bj = { stage: stageRef.value?.stage, scene: next, table, session }
 }
 
 // ---- Table state
@@ -80,7 +81,14 @@ const turnSeat = computed(() => (snap.value.turn ? seatsByIndex.value.get(snap.v
 function totalText(total: number, soft: boolean) {
   return soft && total < 21 ? `${total - 10}/${total}` : String(total)
 }
-const OUTCOME: Record<string, string> = { blackjack: 'Blackjack', win: 'Win', push: 'Push', lose: 'Lose', bust: 'Bust', 'even-money': 'Even money' }
+const OUTCOME: Record<string, string> = {
+  blackjack: 'Blackjack',
+  win: 'Win',
+  push: 'Push',
+  lose: 'Lose',
+  bust: 'Bust',
+  'even-money': 'Even money',
+}
 function handLabel(hand: BlackjackHandView) {
   if (hand.outcome) {
     const net = (hand.paid ?? 0) - hand.bet
@@ -129,11 +137,15 @@ const status = computed(() => {
   }
   if (table.canAct) {
     const hand = s.seats.find((x) => x.isYou)?.hands.find((h) => isTurn(h.id))
-    return hand ? `Your hand: ${totalText(hand.total, hand.soft)} against the dealer's ${s.dealer.visibleTotal}. ${table.countdown}s to act.` : 'Your turn.'
+    return hand
+      ? `Your hand: ${totalText(hand.total, hand.soft)} against the dealer's ${s.dealer.visibleTotal}. ${table.countdown}s to act.`
+      : 'Your turn.'
   }
   if (s.phase === 'WAITING_FOR_BETS') {
     if (table.result && !table.animating) return table.result
-    return table.bet < BLACKJACK_RULES.minBet ? `Add chips: minimum bet ${BLACKJACK_RULES.minBet}.` : `Bet ${format(table.bet)}. Press Deal.`
+    return table.bet < BLACKJACK_RULES.minBet
+      ? `Add chips: minimum bet ${BLACKJACK_RULES.minBet}.`
+      : `Bet ${format(table.bet)}. Press Deal.`
   }
   if (s.phase === 'PAYOUT' && table.result && !table.animating) return table.result
   if (turnSeat.value && !table.animating) return `Waiting for ${turnSeat.value.name}…`
@@ -153,8 +165,15 @@ const banner = computed(() => {
   if (!settled.length) return null
   const net = settled.reduce((sum, h) => sum + (h.paid ?? 0) - h.bet, 0)
   const blackjack = settled.some((h) => h.outcome === 'blackjack')
-  if (net > 0) return { tier: blackjack ? ('big' as const) : ('small' as const), title: blackjack ? 'Blackjack' : 'Win', amount: net, detail: settled.map((h) => OUTCOME[h.outcome!]).join(' · ') }
-  if (net === 0 && settled.every((h) => h.outcome === 'push')) return { tier: 'push' as const, title: 'Push', amount: undefined, detail: 'Your stake is returned.' }
+  if (net > 0)
+    return {
+      tier: blackjack ? ('big' as const) : ('small' as const),
+      title: blackjack ? 'Blackjack' : 'Win',
+      amount: net,
+      detail: settled.map((h) => OUTCOME[h.outcome!]).join(' · '),
+    }
+  if (net === 0 && settled.every((h) => h.outcome === 'push'))
+    return { tier: 'push' as const, title: 'Push', amount: undefined, detail: 'Your stake is returned.' }
   return null
 })
 
@@ -178,12 +197,29 @@ function sit(index: number) {
 
 <template>
   <div v-if="still" class="bj-still">
-    <GameStage ref="stageRef" :factory="factory" :channel="table.channel" :snapshot="table.snapshot" :frozen-time="frozenTime ?? 4" label="Loading the table" @ready="onReady" />
+    <GameStage
+      ref="stageRef"
+      :factory="factory"
+      :channel="table.channel"
+      :snapshot="table.snapshot"
+      :frozen-time="frozenTime ?? 4"
+      label="Loading the table"
+      @ready="onReady"
+    />
   </div>
-  <GameShell v-else v-model:drawer="drawer" class="bj-neon" title="Blackjack" drawer-title="Table rules" @insets="onInsets">
+  <GameShell v-else v-model:drawer="drawer" class="neon-dress bj-neon" title="Blackjack" drawer-title="Table rules" @insets="onInsets">
     <template #stage>
       <div class="bj-stage">
-        <GameStage ref="stageRef" :factory="factory" :channel="table.channel" :snapshot="table.snapshot" :frozen-time="frozenTime" label="Loading the table" @ready="onReady" @cue="onCue">
+        <GameStage
+          ref="stageRef"
+          :factory="factory"
+          :channel="table.channel"
+          :snapshot="table.snapshot"
+          :frozen-time="frozenTime"
+          label="Loading the table"
+          @ready="onReady"
+          @cue="onCue"
+        >
           <template #fallback>
             <div class="bj-fallback">
               <div class="bj-fallback__board">
@@ -195,14 +231,20 @@ function sit(index: number) {
             <!-- Seat plates -->
             <template v-if="anchor.id.startsWith('seat:')">
               <template v-for="seat in [seatsByIndex.get(Number(anchor.id.slice(5)))]" :key="anchor.id">
-                <div v-if="seat?.playerId" class="bj-seat" :class="{ 'is-you': seat.isYou, 'is-turn': turnSeat?.seat === seat.seat, 'is-away': !seat.connected }">
+                <div
+                  v-if="seat?.playerId"
+                  class="bj-seat"
+                  :class="{ 'is-you': seat.isYou, 'is-turn': turnSeat?.seat === seat.seat, 'is-away': !seat.connected }"
+                >
                   <Avatar :user="getUser(seat.playerId)" size="xs" class="bj-seat__avatar" />
                   <span class="bj-seat__text">
                     <span class="bj-seat__name">{{ seat.isYou ? 'You' : seat.name }}</span>
                     <span class="bj-seat__stack tabular">{{ format(seat.stack) }}</span>
                   </span>
                 </div>
-                <button v-else-if="seat && !table.yourSeat && waiting" type="button" class="bj-seat bj-seat--empty" @click="sit(seat.seat)">Sit here</button>
+                <button v-else-if="seat && !table.yourSeat && waiting" type="button" class="bj-seat bj-seat--empty" @click="sit(seat.seat)">
+                  Sit here
+                </button>
               </template>
             </template>
             <!-- Hand totals -->
@@ -223,7 +265,12 @@ function sit(index: number) {
                 </span>
               </template>
             </template>
-            <span v-else-if="anchor.id === 'dealer' && dealerText" class="bj-total bj-total--dealer tabular" :class="{ 'is-lose': pinned.dealer.bust }" aria-hidden="true">
+            <span
+              v-else-if="anchor.id === 'dealer' && dealerText"
+              class="bj-total bj-total--dealer tabular"
+              :class="{ 'is-lose': pinned.dealer.bust }"
+              aria-hidden="true"
+            >
               <small>Dealer</small>{{ dealerText }}<small v-if="pinned.dealer.bust">Bust</small>
             </span>
           </template>
@@ -241,12 +288,21 @@ function sit(index: number) {
     <template #status>
       <span class="bj-status">
         <span class="bj-status__phase" :class="{ 'is-live': table.canAct || !!table.insuranceOffer || waiting }">{{ phaseLabel }}</span>
-        <strong v-if="showTimer" class="tabular bj-status__count" :class="{ 'is-low': table.countdown <= 5 }">{{ table.countdown }}s</strong>
+        <strong v-if="showTimer" class="tabular bj-status__count" :class="{ 'is-low': table.countdown <= 5 }"
+          >{{ table.countdown }}s</strong
+        >
       </span>
     </template>
 
     <template #banner>
-      <ResultBanner v-if="banner" :tier="banner.tier" :title="banner.title" :amount="banner.amount" :detail="banner.detail" @dismiss="dismissed = true" />
+      <ResultBanner
+        v-if="banner"
+        :tier="banner.tier"
+        :title="banner.title"
+        :amount="banner.amount"
+        :detail="banner.detail"
+        @dismiss="dismissed = true"
+      />
     </template>
 
     <template #actions>
@@ -255,7 +311,9 @@ function sit(index: number) {
 
         <!-- Insurance -->
         <div v-if="table.insuranceOffer" class="bj-row" role="group" aria-label="Insurance">
-          <ActionButton variant="primary" hotkey="i" @click="table.insure(true)">{{ table.insuranceOffer.evenMoney ? 'Even money' : 'Insure' }}</ActionButton>
+          <ActionButton variant="primary" hotkey="i" @click="table.insure(true)">{{
+            table.insuranceOffer.evenMoney ? 'Even money' : 'Insure'
+          }}</ActionButton>
           <ActionButton variant="secondary" hotkey="n" @click="table.insure(false)">No thanks</ActionButton>
         </div>
 
@@ -275,7 +333,7 @@ function sit(index: number) {
               :key="value"
               type="button"
               class="bj-chip"
-              :aria-label="`Add ${value} chips`"
+              :aria-label="`Add ${value >= 1000 ? `${value / 1000}K` : value} chips`"
               :disabled="!waiting || table.bet + value > BLACKJACK_RULES.maxBet || table.bet + value > session.balance"
               @click="addChip(value)"
             >
@@ -292,7 +350,12 @@ function sit(index: number) {
         </div>
 
         <div v-else-if="!table.yourSeat" class="bj-row">
-          <ActionButton variant="primary" :disabled="!waiting || !table.seats.some((s) => !s.userId)" @click="sit(table.seats.find((s) => !s.userId)?.seat ?? 0)">Take a seat</ActionButton>
+          <ActionButton
+            variant="primary"
+            :disabled="!waiting || !table.seats.some((s) => !s.userId)"
+            @click="sit(table.seats.find((s) => !s.userId)?.seat ?? 0)"
+            >Take a seat</ActionButton
+          >
         </div>
       </div>
     </template>
@@ -306,10 +369,18 @@ function sit(index: number) {
       <ul>
         <li><strong class="text-ink">Hit (H)</strong> takes a card; <strong class="text-ink">Stand (S)</strong> keeps your total.</li>
         <li><strong class="text-ink">Double (D)</strong> doubles the bet for exactly one more card, on any two cards and after a split.</li>
-        <li><strong class="text-ink">Split (P)</strong> a pair into two hands, up to {{ BLACKJACK_RULES.maxHands }}. Split aces get one card each.</li>
+        <li>
+          <strong class="text-ink">Split (P)</strong> a pair into two hands, up to {{ BLACKJACK_RULES.maxHands }}. Split aces get one card
+          each.
+        </li>
       </ul>
       <h3>Time</h3>
-      <p>You have {{ BLACKJACK_RULES.turnMs / 1000 }} seconds per decision; then the hand stands. Limits {{ BLACKJACK_RULES.minBet }}–{{ format(BLACKJACK_RULES.maxBet) }} chips.</p>
+      <p>
+        You have {{ BLACKJACK_RULES.turnMs / 1000 }} seconds per decision; then the hand stands. Limits {{ BLACKJACK_RULES.minBet }}–{{
+          format(BLACKJACK_RULES.maxBet)
+        }}
+        chips.
+      </p>
       <h3>Journal</h3>
       <p v-if="!table.log.length">No hands yet.</p>
       <ul v-else>
@@ -321,24 +392,6 @@ function sit(index: number) {
 
 <style scoped>
 /* ── Retrowave dress, scoped to this page (as on the slot and Crazy Time). ── */
-.bj-neon {
-  --c-accent: var(--c-neon-pink);
-  --c-accent-hi: #ff86c4;
-  --c-accent-lo: #8a1552;
-  --c-on-accent: #1a0010;
-  --c-gold: var(--c-neon-amber);
-  --c-focus: var(--c-neon-cyan);
-  --c-overlay: rgb(8 2 20 / 0.7);
-  --c-overlay-ink: var(--c-neon-ink);
-  --c-line: rgb(167 123 255 / 0.28);
-  --c-line-strong: rgb(25 211 255 / 0.6);
-  --c-muted: #b7a8d6;
-  --c-scrim: 5, 1, 13;
-  --color-accent: var(--c-neon-pink);
-  --color-accent-hi: #ff86c4;
-  --color-on-accent: #1a0010;
-  background: #030008;
-}
 .bj-neon :deep(.hud-plate) {
   box-shadow:
     0 0 0 1px rgb(167 123 255 / 0.08),
@@ -390,12 +443,18 @@ function sit(index: number) {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #1a0010;
-  background: linear-gradient(180deg, #fff1c8 0%, var(--c-neon-amber) 38%, var(--c-neon-pink) 82%, #b0127a 100%);
+  color: var(--c-on-neon-pink);
+  background: linear-gradient(
+    180deg,
+    var(--c-neon-amber-pale) 0%,
+    var(--c-neon-amber) 38%,
+    var(--c-neon-pink) 82%,
+    var(--c-neon-magenta) 100%
+  );
   border-color: transparent;
   text-shadow: none;
   box-shadow:
-    0 0 0 3px #030008,
+    0 0 0 3px var(--c-stage),
     0 0 0 5px var(--c-neon-cyan),
     0 0 26px 2px rgb(25 211 255 / 0.45),
     inset 0 2px 0 rgb(255 255 255 / 0.5),
@@ -404,7 +463,7 @@ function sit(index: number) {
 .bj-neon :deep(.action-btn--round:disabled) {
   filter: saturate(0.3) brightness(0.6);
   box-shadow:
-    0 0 0 3px #030008,
+    0 0 0 3px var(--c-stage),
     0 0 0 5px rgb(25 211 255 / 0.35);
 }
 .bj-neon :deep(.action-btn--round .action-btn__key) {
@@ -420,7 +479,7 @@ function sit(index: number) {
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: #030008;
+  background: var(--c-stage);
 }
 .bj-stage {
   position: relative;
@@ -435,7 +494,7 @@ function sit(index: number) {
   padding: calc(var(--hud-top, 0px) + 0.75rem) 0.75rem calc(var(--hud-bottom, 0px) + 0.75rem);
   background:
     radial-gradient(70% 60% at 50% 45%, rgb(25 211 255 / 0.12), transparent 70%),
-    radial-gradient(120% 90% at 50% 100%, #1a0628, #030008 70%);
+    radial-gradient(120% 90% at 50% 100%, var(--c-stage-glow), var(--c-stage) 70%);
 }
 .bj-fallback__board {
   width: min(100%, 760px);

@@ -28,7 +28,10 @@ export function buildPots(contributions: readonly Contribution[]): Pot[] {
   for (const level of levels) {
     let amount = 0
     for (const c of contributions) amount += Math.max(0, Math.min(c.amount, level) - previous)
-    const eligible = live.filter((c) => c.amount >= level).map((c) => c.seat).sort((a, b) => a - b)
+    const eligible = live
+      .filter((c) => c.amount >= level)
+      .map((c) => c.seat)
+      .sort((a, b) => a - b)
     const last = pots[pots.length - 1]
     if (last && last.eligible.length === eligible.length && last.eligible.every((s, i) => s === eligible[i])) last.amount += amount
     else if (amount > 0) pots.push({ amount, eligible })
@@ -62,9 +65,7 @@ export function awardPots(pots: readonly Pot[], scores: ReadonlyMap<number, numb
     const contenders = pot.eligible.filter((seat) => scores.has(seat))
     if (!contenders.length) return { potIndex, amount: pot.amount, eligible: pot.eligible, winners: [] }
     const top = Math.max(...contenders.map((seat) => scores.get(seat)!))
-    const winners = contenders
-      .filter((seat) => scores.get(seat) === top)
-      .sort((a, b) => rank(order, a) - rank(order, b))
+    const winners = contenders.filter((seat) => scores.get(seat) === top).sort((a, b) => rank(order, a) - rank(order, b))
     const share = Math.floor(pot.amount / winners.length)
     let odd = pot.amount - share * winners.length
     return {

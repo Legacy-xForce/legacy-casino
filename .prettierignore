@@ -1,0 +1,8 @@
+dist
+shots
+node_modules
+mockups
+public
+package-lock.json
+*.md
+src/tokens.css

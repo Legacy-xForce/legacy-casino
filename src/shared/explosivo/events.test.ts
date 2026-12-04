@@ -10,7 +10,10 @@ describe('round events', () => {
       const round = spin(createSeededRng(`events-${i}`), { bet: 200 })
       const events = roundEvents(round, 1234)
       const grammar = events
-        .map((event) => ({ SPIN_START: 'S', CASCADE: 'C', BLAST: 'B', WILD: 'W', DROP: 'D', UPGRADE: 'U', FREE_SPINS: 'F', RESULT: 'R' })[event.type])
+        .map(
+          (event) =>
+            ({ SPIN_START: 'S', CASCADE: 'C', BLAST: 'B', WILD: 'W', DROP: 'D', UPGRADE: 'U', FREE_SPINS: 'F', RESULT: 'R' })[event.type],
+        )
         .join('')
       expect(grammar).toMatch(/^(S((CB?W?|B)D)*U?F?R)+$/)
       // What the cascade and the blast clear adds up to the holes the drop fills.

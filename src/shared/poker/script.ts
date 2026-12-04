@@ -45,7 +45,16 @@ export const TABLE_ONE_OPENING: OpeningScript = {
  */
 export function playOpening(
   script: OpeningScript,
-  options: { handId: string; handNo: number; seats: { seat: number; stack: number }[]; smallBlind: number; bigBlind: number; emit: (event: PokerEvent) => void; rng?: Rng; timeoutMs?: number },
+  options: {
+    handId: string
+    handNo: number
+    seats: { seat: number; stack: number }[]
+    smallBlind: number
+    bigBlind: number
+    emit: (event: PokerEvent) => void
+    rng?: Rng
+    timeoutMs?: number
+  },
 ): PokerHand {
   // Deal order: two passes clockwise from the small blind.
   const seats = options.seats.map((s) => s.seat).sort((a, b) => a - b)

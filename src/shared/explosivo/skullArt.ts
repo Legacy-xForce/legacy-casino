@@ -49,7 +49,16 @@ function ellipse(cx: number, cy: number, rx: number, ry: number, degrees = 0): s
 const circle = (cx: number, cy: number, r: number) => ellipse(cx, cy, r, r)
 
 /** A ring of petals around a point. */
-function petals(cx: number, cy: number, radius: number, count: number, rx: number, ry: number, colours: readonly string[], stroke?: string): ArtShape[] {
+function petals(
+  cx: number,
+  cy: number,
+  radius: number,
+  count: number,
+  rx: number,
+  ry: number,
+  colours: readonly string[],
+  stroke?: string,
+): ArtShape[] {
   return Array.from({ length: count }, (_, i) => {
     const angle = (i / count) * Math.PI * 2 - Math.PI / 2
     return {
@@ -74,7 +83,8 @@ const heart = (x: number, y: number, s: number) =>
 const INK = '#1c0d12'
 
 /** The shared skull: round crown, a notch under each cheek, a broad jaw. */
-const SKULL = 'M50 3C25 3 9 21 9 43C9 54 13 61 20.5 65C21.5 68 22.5 70 22.5 73L24 83C26 93 36 97.5 50 97.5S74 93 76 83L77.5 73C77.5 70 78.5 68 79.5 65C87 61 91 54 91 43C91 21 75 3 50 3Z'
+const SKULL =
+  'M50 3C25 3 9 21 9 43C9 54 13 61 20.5 65C21.5 68 22.5 70 22.5 73L24 83C26 93 36 97.5 50 97.5S74 93 76 83L77.5 73C77.5 70 78.5 68 79.5 65C87 61 91 54 91 43C91 21 75 3 50 3Z'
 
 interface Tones {
   light: string
@@ -87,12 +97,39 @@ interface Tones {
 /** Glazed bone: lit from above, a shaded rim, reflected light and a wet highlight. */
 function glaze(d: string, { light, mid, dark }: Tones): ArtShape[] {
   return [
-    { d, fill: { cx: 47, cy: 28, r: 74, stops: [[0, light], [0.42, mid], [0.86, mid], [1, dark]] }, stroke: dark, width: 1.8 },
+    {
+      d,
+      fill: {
+        cx: 47,
+        cy: 28,
+        r: 74,
+        stops: [
+          [0, light],
+          [0.42, mid],
+          [0.86, mid],
+          [1, dark],
+        ],
+      },
+      stroke: dark,
+      width: 1.8,
+    },
     // Shade under the cheek bones.
     { d: 'M21 65q9 5 15 3M79 65q-9 5-15 3', stroke: dark, width: 2.6, opacity: 0.5 },
     // Light bounced up into the chin.
     { d: 'M32 93q18 6 36 0', stroke: '#ffffff', width: 2.2, opacity: 0.5 },
-    { d: ellipse(40, 13, 23, 9.5, -12), fill: { cx: 38, cy: 10, r: 22, stops: [[0, 'rgba(255,255,255,0.95)'], [0.55, 'rgba(255,255,255,0.45)'], [1, 'rgba(255,255,255,0)']] } },
+    {
+      d: ellipse(40, 13, 23, 9.5, -12),
+      fill: {
+        cx: 38,
+        cy: 10,
+        r: 22,
+        stops: [
+          [0, 'rgba(255,255,255,0.95)'],
+          [0.55, 'rgba(255,255,255,0.45)'],
+          [1, 'rgba(255,255,255,0)'],
+        ],
+      },
+    },
     { d: 'M14 40C15 27 22 17 31 12', stroke: '#ffffff', width: 2.6, opacity: 0.75 },
   ]
 }
@@ -102,12 +139,39 @@ function eye(cx: number, cy: number, ring: string, pupil: string, r = 12.4): Art
   return [
     ...petals(cx, cy, r + 3.3, 15, 1.9, 1.9, [ring]),
     { d: circle(cx, cy, r + 0.8), fill: ring },
-    { d: ellipse(cx, cy, r - 0.6, r), fill: { cx, cy: cy + r * 0.35, r: r * 1.5, stops: [[0, '#3a1c22'], [0.55, '#150709'], [1, '#050102']] } },
-    { d: circle(cx, cy + 1, 3.5), fill: { cx, cy: cy + 0.4, r: 3.6, stops: [[0, '#ffffff'], [0.6, pupil], [1, pupil]] } },
+    {
+      d: ellipse(cx, cy, r - 0.6, r),
+      fill: {
+        cx,
+        cy: cy + r * 0.35,
+        r: r * 1.5,
+        stops: [
+          [0, '#3a1c22'],
+          [0.55, '#150709'],
+          [1, '#050102'],
+        ],
+      },
+    },
+    {
+      d: circle(cx, cy + 1, 3.5),
+      fill: {
+        cx,
+        cy: cy + 0.4,
+        r: 3.6,
+        stops: [
+          [0, '#ffffff'],
+          [0.6, pupil],
+          [1, pupil],
+        ],
+      },
+    },
   ]
 }
 
-const nose = (): ArtShape => ({ d: 'M50 60C47.6 60 43.6 65.2 43.8 68.2C44 71.6 48 71.6 50 68.8C52 71.6 56 71.6 56.2 68.2C56.4 65.2 52.4 60 50 60Z', fill: INK })
+const nose = (): ArtShape => ({
+  d: 'M50 60C47.6 60 43.6 65.2 43.8 68.2C44 71.6 48 71.6 50 68.8C52 71.6 56 71.6 56.2 68.2C56.4 65.2 52.4 60 50 60Z',
+  fill: INK,
+})
 
 /** A wide grin of two rows of teeth; `gaps` are the indexes of missing ones (upper 0–5, lower 6–11). */
 function grin(gaps: readonly number[] = []): ArtShape[] {
@@ -124,20 +188,51 @@ function grin(gaps: readonly number[] = []): ArtShape[] {
     const upper = i < 6
     const x = upper ? 27.2 + column * 7.65 : 30.4 + column * 6.6
     const y = upper ? 74.6 + smile(column) * 0.75 : 83.4 + smile(column)
-    teeth.push({ d: tooth(x, y, upper ? 6.9 : 5.9, upper ? 7.6 : 6.2), fill: { cx: x + 3, cy: y + 1.5, r: 8, stops: [[0, '#ffffff'], [0.65, '#fff6e4'], [1, '#e4cdb0']] } })
+    teeth.push({
+      d: tooth(x, y, upper ? 6.9 : 5.9, upper ? 7.6 : 6.2),
+      fill: {
+        cx: x + 3,
+        cy: y + 1.5,
+        r: 8,
+        stops: [
+          [0, '#ffffff'],
+          [0.65, '#fff6e4'],
+          [1, '#e4cdb0'],
+        ],
+      },
+    })
   }
   return [{ d: 'M24.5 73.5Q50 77 75.5 73.5Q76 84 68 89.5Q60 94.5 50 94.5T32 89.5Q24 84 24.5 73.5Z', fill: INK }, ...teeth]
 }
 
-const dots = (points: readonly (readonly [number, number])[], r: number, fill: string): ArtShape[] => points.map(([x, y]) => ({ d: circle(x, y, r), fill }))
+const dots = (points: readonly (readonly [number, number])[], r: number, fill: string): ArtShape[] =>
+  points.map(([x, y]) => ({ d: circle(x, y, r), fill }))
 
 /** The painting every pay skull carries: a brow of dots, cheek flowers, a chin mark. */
 function trim({ paint }: Tones): ArtShape[] {
   return [
-    ...dots([[24, 24], [29.5, 21], [35.5, 20.5], [76, 24], [70.5, 21], [64.5, 20.5]], 1.7, paint),
+    ...dots(
+      [
+        [24, 24],
+        [29.5, 21],
+        [35.5, 20.5],
+        [76, 24],
+        [70.5, 21],
+        [64.5, 20.5],
+      ],
+      1.7,
+      paint,
+    ),
     ...petals(17.5, 55, 3, 5, 1.9, 1.5, [paint]),
     ...petals(82.5, 55, 3, 5, 1.9, 1.5, [paint]),
-    ...dots([[25, 68.5], [75, 68.5]], 1.5, paint),
+    ...dots(
+      [
+        [25, 68.5],
+        [75, 68.5],
+      ],
+      1.5,
+      paint,
+    ),
     { d: 'M44 96q6-4 12 0', stroke: paint, width: 1.8 },
   ]
 }
@@ -145,8 +240,19 @@ function trim({ paint }: Tones): ArtShape[] {
 function skull(tones: Tones, pupil: string, extra: readonly ArtShape[], gaps: readonly number[] = []): SkullArt {
   return {
     glow: pupil,
-    eyes: [[31, 46], [69, 46]],
-    shapes: [...glaze(SKULL, tones), ...trim(tones), ...eye(31, 46, tones.paint, pupil), ...eye(69, 46, tones.paint, pupil), nose(), ...grin(gaps), ...extra],
+    eyes: [
+      [31, 46],
+      [69, 46],
+    ],
+    shapes: [
+      ...glaze(SKULL, tones),
+      ...trim(tones),
+      ...eye(31, 46, tones.paint, pupil),
+      ...eye(69, 46, tones.paint, pupil),
+      nose(),
+      ...grin(gaps),
+      ...extra,
+    ],
   }
 }
 
@@ -160,7 +266,16 @@ function moustache(): SkullArt {
     ...flower(50, 19, 8.5, '#2f6ae6', '#d9f0ff', 6),
     {
       d: 'M50 70.5C44 66.5 33 68 26 74C19 80 9 80 6.5 73.5C5 69 8 65.5 11.5 67C9 61.5 1 64 1 73C1 85 15 90 27 85C36 81.5 42 77.5 50 79C58 77.5 64 81.5 73 85C85 90 99 85 99 73C99 64 91 61.5 88.5 67C92 65.5 95 69 93.5 73.5C91 80 81 80 74 74C67 68 56 66.5 50 70.5Z',
-      fill: { cx: 50, cy: 72, r: 46, stops: [[0, '#3566b4'], [0.55, '#17336e'], [1, '#0a1638']] },
+      fill: {
+        cx: 50,
+        cy: 72,
+        r: 46,
+        stops: [
+          [0, '#3566b4'],
+          [0.55, '#17336e'],
+          [1, '#0a1638'],
+        ],
+      },
       stroke: '#071030',
       width: 1.2,
     },
@@ -178,9 +293,32 @@ function rose(): SkullArt {
     // Stem across the grin, leaves, then the bloom.
     { d: 'M5 77Q45 89 84 85', stroke: '#14401c', width: 3.2 },
     { d: 'M5 77Q45 89 84 85', stroke: '#3f9a3a', width: 1.4 },
-    { d: 'M17 80.5C13 73 6 74 5.5 71C12 68 18 72 17 80.5ZM70 86.5C70 94 77 96 78 99C84 94 79 86 70 86.5Z', fill: '#2f8a34', stroke: '#14401c', width: 0.8 },
-    { d: circle(88, 82.5, 10.5), fill: { cx: 85, cy: 79, r: 15, stops: [[0, '#ff5468'], [0.55, '#d30f33'], [1, '#70041c']] }, stroke: '#4a0212', width: 1.2 },
-    { d: 'M83 81c1-5 9-6 11-1M86 84c-3-4 3-8 6-5 3 4-2 9-7 6M80 84c2 7 12 9 17 2M89 81.5c1.5 0 2 1.8.5 2.4', stroke: '#6a0420', width: 1.3 },
+    {
+      d: 'M17 80.5C13 73 6 74 5.5 71C12 68 18 72 17 80.5ZM70 86.5C70 94 77 96 78 99C84 94 79 86 70 86.5Z',
+      fill: '#2f8a34',
+      stroke: '#14401c',
+      width: 0.8,
+    },
+    {
+      d: circle(88, 82.5, 10.5),
+      fill: {
+        cx: 85,
+        cy: 79,
+        r: 15,
+        stops: [
+          [0, '#ff5468'],
+          [0.55, '#d30f33'],
+          [1, '#70041c'],
+        ],
+      },
+      stroke: '#4a0212',
+      width: 1.2,
+    },
+    {
+      d: 'M83 81c1-5 9-6 11-1M86 84c-3-4 3-8 6-5 3 4-2 9-7 6M80 84c2 7 12 9 17 2M89 81.5c1.5 0 2 1.8.5 2.4',
+      stroke: '#6a0420',
+      width: 1.3,
+    },
   ])
 }
 
@@ -192,8 +330,20 @@ function gap(): SkullArt {
     '#dcfff4',
     [
       { d: 'M50 28C50 20 50 15 50 11C46 15 45.5 19 50 23C54.5 19 54 15 50 11', fill: tones.paint, stroke: tones.paint, width: 1.4 },
-      { d: 'M44 27C36 29 32 21 38 18.5C42.5 17 44 22.5 40 23M56 27C64 29 68 21 62 18.5C57.5 17 56 22.5 60 23', stroke: tones.paint, width: 2.4 },
-      ...dots([[42, 12], [58, 12], [50, 33]], 1.8, tones.paint),
+      {
+        d: 'M44 27C36 29 32 21 38 18.5C42.5 17 44 22.5 40 23M56 27C64 29 68 21 62 18.5C57.5 17 56 22.5 60 23',
+        stroke: tones.paint,
+        width: 2.4,
+      },
+      ...dots(
+        [
+          [42, 12],
+          [58, 12],
+          [50, 33],
+        ],
+        1.8,
+        tones.paint,
+      ),
     ],
     [2, 8],
   )
@@ -225,7 +375,11 @@ function marigold(): SkullArt {
 function spider(): SkullArt {
   const tones: Tones = { light: '#f8efff', mid: '#b98cff', dark: '#5524b0', paint: '#4f1aa8' }
   return skull(tones, '#eeddff', [
-    { d: 'M50 5V27M50 5L30 21M50 5L40 26M50 5L60 26M50 5L70 21M36 16q4 4 7 .5 3 5 7 2 4 3 7-2 3 3.5 7-.5M42.5 11q2 2.5 4 .5 1.5 3 3.5 1.5 2 1.5 3.5-1.5 2 2 4-.5', stroke: tones.paint, width: 1.3 },
+    {
+      d: 'M50 5V27M50 5L30 21M50 5L40 26M50 5L60 26M50 5L70 21M36 16q4 4 7 .5 3 5 7 2 4 3 7-2 3 3.5 7-.5M42.5 11q2 2.5 4 .5 1.5 3 3.5 1.5 2 1.5 3.5-1.5 2 2 4-.5',
+      stroke: tones.paint,
+      width: 1.3,
+    },
     { d: 'M50 27v4', stroke: INK, width: 0.9 },
     { d: circle(50, 34, 3.4), fill: INK },
     { d: 'M47 33l-5-3M47 35.5l-5 1.5M53 33l5-3M53 35.5l5 1.5', stroke: INK, width: 1.2 },
@@ -235,36 +389,105 @@ function spider(): SkullArt {
 /** Explosivo Wild: the lady, with honey-gold hair, blooms, gold earrings and lit eyes. */
 function lady(): SkullArt {
   const tones: Tones = { light: '#ffffff', mid: '#f4e4fb', dark: '#a874c4', paint: '#c3178f' }
-  const hair = { cx: 40, cy: 16, r: 66, stops: [[0, '#ffe08a'], [0.5, '#ffa319'], [1, '#c05604']] } as const
-  const face = 'M50 18C31 18 18 32 18 50C18 59 21.5 65 28 69L30.5 83C32.5 92.5 40 97 50 97S67.5 92.5 69.5 83L72 69C78.5 65 82 59 82 50C82 32 69 18 50 18Z'
+  const hair = {
+    cx: 40,
+    cy: 16,
+    r: 66,
+    stops: [
+      [0, '#ffe08a'],
+      [0.5, '#ffa319'],
+      [1, '#c05604'],
+    ],
+  } as const
+  const face =
+    'M50 18C31 18 18 32 18 50C18 59 21.5 65 28 69L30.5 83C32.5 92.5 40 97 50 97S67.5 92.5 69.5 83L72 69C78.5 65 82 59 82 50C82 32 69 18 50 18Z'
   const lashes = 'M24.5 41l-6.5-5M28 36l-4.5-7M33.5 34l-1.5-7M75.5 41l6.5-5M72 36l4.5-7M66.5 34l1.5-7'
   return {
     glow: '#ffd04a',
-    eyes: [[34.5, 49], [65.5, 49]],
+    eyes: [
+      [34.5, 49],
+      [65.5, 49],
+    ],
     shapes: [
       // Hair behind: a high swept crown with a bun to one side.
       { d: circle(21, 20, 16), fill: hair, stroke: '#8a3a02', width: 1.4 },
-      { d: 'M50 2C22 2 5 22 6 47C6.5 58 11 66 19 70L24 45L50 20L76 45L81 70C89 66 93.5 58 94 47C95 22 78 2 50 2Z', fill: hair, stroke: '#8a3a02', width: 1.4 },
+      {
+        d: 'M50 2C22 2 5 22 6 47C6.5 58 11 66 19 70L24 45L50 20L76 45L81 70C89 66 93.5 58 94 47C95 22 78 2 50 2Z',
+        fill: hair,
+        stroke: '#8a3a02',
+        width: 1.4,
+      },
       // Earrings.
       { d: 'M16 66v8M84 66v8', stroke: '#ffd45a', width: 1.8 },
       { d: 'M16 73L7 93H25ZM84 73L75 93H93Z', stroke: '#8a5a04', width: 5 },
       { d: 'M16 73L7 93H25ZM84 73L75 93H93Z', stroke: '#ffd23e', width: 2.8 },
       ...glaze(face, tones),
       // Hairline over the brow.
-      { d: 'M19 45C20 26 33 16.5 50 18C45 27 32 30 26 36C22.5 39 20.5 42 19 45ZM81 45C80 28 68 18.5 50 18C57 24.5 68 27 74 34C78 37.5 80 41 81 45Z', fill: hair, stroke: '#8a3a02', width: 1 },
+      {
+        d: 'M19 45C20 26 33 16.5 50 18C45 27 32 30 26 36C22.5 39 20.5 42 19 45ZM81 45C80 28 68 18.5 50 18C57 24.5 68 27 74 34C78 37.5 80 41 81 45Z',
+        fill: hair,
+        stroke: '#8a3a02',
+        width: 1,
+      },
       { d: 'M15 40C17 22 30 9 47 7M30 11q-14 8-17 24', stroke: '#fff0b8', width: 1.8, opacity: 0.8 },
       ...petals(34.5, 49, 13.6, 11, 3.4, 2.8, ['#e0249c', '#8a2ac8']),
       ...petals(65.5, 49, 13.6, 11, 3.4, 2.8, ['#e0249c', '#8a2ac8']),
       ...[34.5, 65.5].flatMap((cx): ArtShape[] => [
-        { d: circle(cx, 49, 10.6), fill: { cx, cy: 52, r: 16, stops: [[0, '#4a1a2a'], [0.6, '#17040c'], [1, '#050102']] } },
-        { d: circle(cx, 49.5, 5), fill: { cx: cx - 1, cy: 48, r: 5.4, stops: [[0, '#ffffff'], [0.4, '#ffe66a'], [1, '#ff9a0a']] } },
+        {
+          d: circle(cx, 49, 10.6),
+          fill: {
+            cx,
+            cy: 52,
+            r: 16,
+            stops: [
+              [0, '#4a1a2a'],
+              [0.6, '#17040c'],
+              [1, '#050102'],
+            ],
+          },
+        },
+        {
+          d: circle(cx, 49.5, 5),
+          fill: {
+            cx: cx - 1,
+            cy: 48,
+            r: 5.4,
+            stops: [
+              [0, '#ffffff'],
+              [0.4, '#ffe66a'],
+              [1, '#ff9a0a'],
+            ],
+          },
+        },
       ]),
       { d: lashes, stroke: INK, width: 2.2 },
       { d: 'M50 25l3 5-3 5-3-5Z', fill: tones.paint },
-      ...dots([[42, 30], [58, 30], [24.5, 62], [75.5, 62]], 1.9, tones.paint),
+      ...dots(
+        [
+          [42, 30],
+          [58, 30],
+          [24.5, 62],
+          [75.5, 62],
+        ],
+        1.9,
+        tones.paint,
+      ),
       { d: 'M50 62.5c-2 0-4.6 3.8-4.5 6 .2 2.4 3 2.4 4.5.4 1.5 2 4.3 2 4.5-.4.1-2.2-2.5-6-4.5-6Z', fill: INK },
       // Painted lips over the teeth.
-      { d: 'M33 79c5-6 12-6 17-2.5C55 73 62 73 67 79c-7 13-27 13-34 0Z', fill: { cx: 50, cy: 79, r: 19, stops: [[0, '#ff4f9a'], [1, '#9a0a58']] }, stroke: INK, width: 1.4 },
+      {
+        d: 'M33 79c5-6 12-6 17-2.5C55 73 62 73 67 79c-7 13-27 13-34 0Z',
+        fill: {
+          cx: 50,
+          cy: 79,
+          r: 19,
+          stops: [
+            [0, '#ff4f9a'],
+            [1, '#9a0a58'],
+          ],
+        },
+        stroke: INK,
+        width: 1.4,
+      },
       { d: 'M37 79.5q13 3.5 26 0', stroke: '#fff4e4', width: 5 },
       { d: 'M42.5 77.5v5M50 78.5v5.5M57.5 77.5v5', stroke: INK, width: 1 },
       // Blooms in the hair.

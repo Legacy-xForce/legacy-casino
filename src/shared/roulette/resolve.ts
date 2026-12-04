@@ -4,16 +4,7 @@
  * disagree. The client decides nothing that the server will not decide later.
  */
 import type { Rng } from '../rng'
-import {
-  betByKey,
-  MAX_PAYOUT_MULTIPLIER,
-  SEGMENT_COUNT,
-  TIMING,
-  WHEEL_ORDER,
-  WIN_TIERS,
-  type Pocket,
-  type RouletteBet,
-} from './config'
+import { betByKey, MAX_PAYOUT_MULTIPLIER, SEGMENT_COUNT, TIMING, WHEEL_ORDER, WIN_TIERS, type Pocket, type RouletteBet } from './config'
 import { mod, planSpin, type WheelSpin } from './wheel'
 
 /** What the server publishes when a round starts. `winningSegment` is hidden until reveal. */

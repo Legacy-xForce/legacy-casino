@@ -32,7 +32,10 @@ const track = ref<HTMLElement | null>(null)
 const links = ref<HTMLElement[]>([])
 
 function indexOf(id: StationId | null) {
-  return Math.max(0, props.stations.findIndex((s) => s.id === id))
+  return Math.max(
+    0,
+    props.stations.findIndex((s) => s.id === id),
+  )
 }
 
 function onKey(event: KeyboardEvent, index: number) {
@@ -104,11 +107,14 @@ defineExpose({ step })
         <!-- custom: RouterLink would navigate before our click handler could fly the camera. -->
         <RouterLink v-slot="{ href }" :to="station.to" custom>
           <a
-            :ref="(el) => { if (el) links[index] = el as HTMLElement }"
+            :ref="
+              (el) => {
+                if (el) links[index] = el as HTMLElement
+              }
+            "
             :href="href"
             class="station entrance"
             :class="[`station--${station.id}`, { 'is-hot': hot === station.id, 'is-active': active === station.id }]"
-            :aria-label="station.label"
             :aria-current="active === station.id && !carousel ? 'true' : undefined"
             @click="onClick($event, station.id)"
             @keydown="onKey($event, index)"
@@ -119,7 +125,9 @@ defineExpose({ step })
           >
             <span class="station__head">
               <span class="station__name">{{ station.name }}</span>
-              <span v-if="station.live" class="station__live"><span class="live-dot size-1.5 rounded-full bg-lose" aria-hidden="true" />Live</span>
+              <span v-if="station.live" class="station__live"
+                ><span class="live-dot size-1.5 rounded-full bg-lose" aria-hidden="true" />Live</span
+              >
             </span>
             <span class="station__line tabular">{{ station.line }}</span>
             <span class="station__detail tabular">{{ station.detail }}</span>
@@ -161,7 +169,10 @@ defineExpose({ step })
   color: var(--c-neon-ink);
   text-decoration: none;
   outline: none;
-  transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 .station--blackjack {
   --tint: var(--c-neon-cyan);
@@ -304,7 +315,9 @@ defineExpose({ step })
   height: 6px;
   border-radius: 999px;
   background: color-mix(in oklab, var(--c-neon-ink) 30%, transparent);
-  transition: background-color 0.3s ease, transform 0.3s ease;
+  transition:
+    background-color 0.3s ease,
+    transform 0.3s ease;
 }
 .stations__dot.is-on {
   background: var(--c-neon-pink);
@@ -319,7 +332,7 @@ defineExpose({ step })
 }
 .station:hover :deep(.enter),
 .station:focus-visible :deep(.enter) {
-  color: #0a0012;
+  color: var(--c-nav-ink);
   background: var(--tint);
 }
 @media (prefers-reduced-motion: reduce) {

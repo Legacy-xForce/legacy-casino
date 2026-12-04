@@ -43,7 +43,11 @@ const label = computed(() => (face.value ? cardLabel({ id: '', rank: face.value.
       'opacity-40 saturate-50': dim,
       'card-fresh': fresh,
     }"
-    :style="face ? { background: '#f8fafc', borderColor: '#e2e8f0' } : { background: 'var(--c-surface-2)', borderColor: 'var(--c-line)' }"
+    :style="
+      face
+        ? { background: 'var(--c-card-face)', borderColor: 'var(--c-card-edge)' }
+        : { background: 'var(--c-surface-2)', borderColor: 'var(--c-line)' }
+    "
   >
     <template v-if="!face">
       <span class="text-xs text-win/60" aria-hidden="true">✦</span>

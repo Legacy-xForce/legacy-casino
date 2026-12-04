@@ -20,16 +20,7 @@ export type PocketColor = 'red' | 'black' | 'green'
 
 export type BetGroup = 'inside' | 'outside'
 
-export type BetKind =
-  | 'STRAIGHT'
-  | 'SPLIT'
-  | 'STREET'
-  | 'CORNER'
-  | 'FIVE'
-  | 'LINE'
-  | 'DOZEN'
-  | 'COLUMN'
-  | 'EVEN_MONEY'
+export type BetKind = 'STRAIGHT' | 'SPLIT' | 'STREET' | 'CORNER' | 'FIVE' | 'LINE' | 'DOZEN' | 'COLUMN' | 'EVEN_MONEY'
 
 export interface BetDefinition {
   /** Stable key: `KIND:payload`, e.g. `STRAIGHT:17`, `SPLIT:1·4`. */
@@ -54,8 +45,44 @@ export interface RouletteBet {
 
 /** Clockwise from 0, the standard American wheel (Wikipedia "Roulette wheel number sequence"). */
 export const WHEEL_ORDER: readonly Pocket[] = [
-  0, 28, 9, 26, 30, 11, 7, 20, 32, 17, 5, 22, 34, 15, 3, 24, 36, 13, 1,
-  '00', 27, 10, 25, 29, 12, 8, 19, 31, 18, 6, 21, 33, 16, 4, 23, 35, 14, 2,
+  0,
+  28,
+  9,
+  26,
+  30,
+  11,
+  7,
+  20,
+  32,
+  17,
+  5,
+  22,
+  34,
+  15,
+  3,
+  24,
+  36,
+  13,
+  1,
+  '00',
+  27,
+  10,
+  25,
+  29,
+  12,
+  8,
+  19,
+  31,
+  18,
+  6,
+  21,
+  33,
+  16,
+  4,
+  23,
+  35,
+  14,
+  2,
 ]
 export const SEGMENT_COUNT = WHEEL_ORDER.length
 export const SEGMENT_DEG = 360 / SEGMENT_COUNT
@@ -115,7 +142,11 @@ function buildBets(): BetDefinition[] {
   // Splits: every pair of neighbouring spots on the felt. 0 sits over 1 and 2,
   // 00 over 2 and 3; then every orthogonal neighbour in the 12 x 3 number grid.
   const splits: Pocket[][] = [
-    [0, '00'], [0, 1], [0, 2], ['00', 2], ['00', 3],
+    [0, '00'],
+    [0, 1],
+    [0, 2],
+    ['00', 2],
+    ['00', 3],
   ]
   for (let row = 1; row <= 12; row += 1) {
     for (let col = 1; col <= 2; col += 1) splits.push([col + 3 * (row - 1), col + 1 + 3 * (row - 1)])

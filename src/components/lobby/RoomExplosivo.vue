@@ -11,7 +11,8 @@ const props = defineProps<{ players: string[] }>()
 const grid = `${EXPLOSIVO_CONFIG.columns}×${EXPLOSIVO_CONFIG.rows}`
 const maxWin = EXPLOSIVO_CONFIG.maxWin.toLocaleString('en-US')
 const label = computed(
-  () => `Esqueleto Explosivo, the new slot. ${grid} cluster pays, up to ${maxWin} times the stake. ${props.players.length} players at the machines.`,
+  () =>
+    `Esqueleto Explosivo, the new slot. ${grid} cluster pays, up to ${maxWin} times the stake. ${props.players.length} players at the machines.`,
 )
 </script>
 

@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { SEGMENT_COUNT, SEGMENT_DEG, WHEEL_ORDER } from './config'
-import { jitterFor, landingAngle, mod, planSpin, pointerFor, restingBallAngle, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
+import {
+  jitterFor,
+  landingAngle,
+  mod,
+  planSpin,
+  pointerFor,
+  restingBallAngle,
+  segmentAtAngle,
+  spinProgress,
+  wheelAngle,
+  type WheelSpin,
+} from './wheel'
 
 describe('roulette wheel geometry', () => {
   it('has 38 distinct pockets, red/black alternating around the zeroes', () => {

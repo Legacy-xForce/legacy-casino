@@ -57,4 +57,12 @@ export function color(name: PaletteName | number, intensity = 1): Color {
 }
 
 /** Confetti and celebration colours: brass-led, a few jewel accents. */
-export const celebration: readonly number[] = [palette.brass, palette.brassPale, palette.ivory, palette.gold, palette.ruby, palette.emerald, palette.sapphire]
+export const celebration: readonly number[] = [
+  palette.brass,
+  palette.brassPale,
+  palette.ivory,
+  palette.gold,
+  palette.ruby,
+  palette.emerald,
+  palette.sapphire,
+]

@@ -167,7 +167,7 @@ defineExpose({ openDrawer, insets })
   width: 100%;
   overflow: hidden;
   isolation: isolate;
-  background: #030008;
+  background: var(--c-stage);
   color: var(--c-overlay-ink);
 }
 .game-shell__stage {
@@ -228,7 +228,9 @@ defineExpose({ openDrawer, insets })
   line-height: 1.1;
   letter-spacing: -0.015em;
   color: var(--c-overlay-ink);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.9), 0 0 18px rgb(0 0 0 / 0.7);
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.9),
+    0 0 18px rgb(0 0 0 / 0.7);
   pointer-events: none;
 }
 .game-shell__controls {
@@ -262,8 +264,8 @@ defineExpose({ openDrawer, insets })
 }
 .game-shell__status {
   order: 7;
-  flex: 0 1 auto;
-  min-width: 0;
+  /* Timers and turn state must stay readable: on a phone the info plate gives way. */
+  flex: none;
   padding: 0.4rem 0.75rem;
   font-size: 0.875rem;
   line-height: 1.35;
@@ -296,6 +298,10 @@ defineExpose({ openDrawer, insets })
   .game-shell__info,
   .game-shell__status {
     white-space: normal;
+  }
+  .game-shell__status {
+    flex: 0 1 auto;
+    min-width: 0;
   }
   .game-shell__title {
     flex: 0 1 auto;
@@ -349,7 +355,8 @@ defineExpose({ openDrawer, insets })
   position: absolute;
   inset: auto 0 0 0;
   z-index: 3;
-  padding: 2.25rem max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  padding: 2.25rem max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
+    max(0.75rem, env(safe-area-inset-left));
   background: linear-gradient(0deg, rgba(var(--c-scrim), 0.95), rgba(var(--c-scrim), 0.88) calc(100% - 2.25rem), transparent);
   /* The fade above the controls lies over the scene: clicks there belong to it. */
   pointer-events: none;

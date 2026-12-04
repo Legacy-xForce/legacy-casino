@@ -8,6 +8,8 @@ export interface User {
   displayName: string
   color: string
   isYou?: boolean
+  /** May resolve abandoned markets (PLAN.md §7.5). */
+  isAdmin?: boolean
 }
 
 export type ActivityKind =
@@ -72,6 +74,10 @@ export interface Market extends Book {
   voteEndsAt?: number
   resolvesAt?: number
   resolutionNote?: string
+  /** Optional picture backing the result (an object URL in the mockup). */
+  resolutionPhoto?: string
+  /** Who declared it; differs from the resolver after a 48 h handover. */
+  declaredBy?: UserId
   /** The declared winner while pending, the final one once resolved. */
   winningOptionId?: string
   disputedBy: UserId[]
@@ -100,12 +106,7 @@ export interface Seat {
   isWinner?: boolean
 }
 
-export type BlackjackPhase =
-  | 'WAITING_FOR_BETS'
-  | 'DEALING'
-  | 'PLAYER_TURNS'
-  | 'DEALER_TURN'
-  | 'PAYOUT'
+export type BlackjackPhase = 'WAITING_FOR_BETS' | 'DEALING' | 'PLAYER_TURNS' | 'DEALER_TURN' | 'PAYOUT'
 
 /** One entry per (player, spot). Rules and types live in the shared config. */
 export type { CrazyBet, CrazySpot } from '@/shared/crazytime/config'

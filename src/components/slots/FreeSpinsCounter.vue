@@ -19,7 +19,9 @@ const props = defineProps<{
 }>()
 
 /** Lamps lit towards the next level. */
-const lit = computed(() => (props.level >= props.levels ? props.perLevel : Math.max(0, Math.min(props.perLevel, props.wilds - props.level * props.perLevel))))
+const lit = computed(() =>
+  props.level >= props.levels ? props.perLevel : Math.max(0, Math.min(props.perLevel, props.wilds - props.level * props.perLevel)),
+)
 const maxed = computed(() => props.level >= props.levels)
 
 const total = computed(() => props.spin + props.left)

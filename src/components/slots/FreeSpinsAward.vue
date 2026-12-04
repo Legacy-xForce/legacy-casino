@@ -33,8 +33,8 @@ defineProps<{ awarded: number; retrigger: boolean; left: number }>()
   aspect-ratio: 1;
   border-radius: 999px;
   background: repeating-conic-gradient(rgb(25 211 255 / 0.4) 0 4deg, transparent 4deg 15deg);
-  -webkit-mask-image: radial-gradient(closest-side, #000 20%, transparent);
-  mask-image: radial-gradient(closest-side, #000 20%, transparent);
+  -webkit-mask-image: radial-gradient(closest-side, black 20%, transparent);
+  mask-image: radial-gradient(closest-side, black 20%, transparent);
   animation: award-rays 24s linear infinite;
 }
 .award__text {

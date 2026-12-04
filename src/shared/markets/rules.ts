@@ -21,6 +21,8 @@ export const MARKET_RULES = {
   disputesNeeded: 2,
   minJury: 3,
   voteWindowMs: 24 * HOUR,
+  /** After betting closes, how long the resolver has before someone else may declare. */
+  resolverIdleMs: 48 * HOUR,
 } as const
 
 export interface MarketTrade {
@@ -35,10 +37,7 @@ export interface MarketTrade {
 
 /** Chips a user has put in and not taken back. Negative once they are in profit. */
 export function netSpend(trades: MarketTrade[], userId: string): number {
-  return trades.reduce(
-    (sum, trade) => (trade.userId === userId ? sum + (trade.side === 'BUY' ? trade.chips : -trade.chips) : sum),
-    0,
-  )
+  return trades.reduce((sum, trade) => (trade.userId === userId ? sum + (trade.side === 'BUY' ? trade.chips : -trade.chips) : sum), 0)
 }
 
 /** Shares each user holds, per option. */
@@ -121,6 +120,23 @@ export function cancellationDeltas(trades: MarketTrade[], balanceOf: (userId: st
     if (delta !== 0) deltas[userId] = delta
   }
   return deltas
+}
+
+/**
+ * Who may declare the result at `now`. A resolver who has not acted 48 h after
+ * betting closed hands over to the creator, if they never traded here and cannot
+ * influence the outcome, and otherwise to the admin.
+ */
+export function resolverAt(
+  market: { resolverId: string; creatorId: string; excludedIds: string[]; trades: MarketTrade[]; locksAt: number },
+  adminId: string,
+  now: number,
+): string {
+  if (now < market.locksAt + MARKET_RULES.resolverIdleMs) return market.resolverId
+  const { creatorId } = market
+  const neutral =
+    creatorId !== market.resolverId && !market.excludedIds.includes(creatorId) && !market.trades.some((trade) => trade.userId === creatorId)
+  return neutral ? creatorId : adminId
 }
 
 /** Only people who have traded may dispute; the resolver never. */

@@ -36,7 +36,7 @@ describe('wheel order', () => {
     expect(CRAZY_WHEEL_ORDER).toHaveLength(54)
     const counts: Record<string, number> = {}
     for (const value of CRAZY_WHEEL_ORDER) counts[value] = (counts[value] ?? 0) + 1
-    expect(counts).toEqual({ 1: 20, 2: 13, 5: 7, 10: 4, 25: 3, 50: 2, 100: 2, DOUBLE: 2, TRIPLE: 1 })
+    expect(counts).toEqual({ 10: 20, 15: 13, 20: 7, 25: 4, 50: 3, 100: 2, 200: 2, DOUBLE: 2, TRIPLE: 1 })
   })
 })
 

@@ -2,19 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { face, isHidden, Shoe, type Rank, type Suit } from '../cards'
 import { BlackjackRound } from './engine'
 import type { BlackjackEvent } from './events'
-import { handValue } from './rules'
-import { basicStrategy } from './strategy'
-
-function mulberry32(seed: number) {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
+import { BLACKJACK_RULES, handValue } from './rules'
+import { CALIBRATION, EDGE_BAND } from './calibration'
+import { mulberry32, simulateBasicStrategy } from './sim'
 
 /** Stack a shoe: list cards in draw order. Padding avoids running out. */
 function stacked(cards: string[]) {
@@ -196,42 +186,34 @@ describe('blackjack rules', () => {
   })
 })
 
-describe('basic strategy simulation', () => {
-  it('house edge is in the 0.0%..1.0% band (target ~0.4%) over 1,000,000 rounds', () => {
-    const rng = mulberry32(20261128)
-    const shoe = new Shoe({ decks: 6, penetration: 0.75, rng })
-    const ROUNDS = 1_000_000
-    const BET = 2
-    let staked = 0
-    let net = 0
-    for (let i = 0; i < ROUNDS; i += 1) {
-      if (shoe.needsShuffle) shoe.shuffle()
-      let results: { staked: number; net: number } | undefined
-      const r = new BlackjackRound({
-        roundId: 'sim',
-        shoe,
-        seats: [{ seat: 0, bet: BET }],
-        emit: (e) => {
-          if (e.type === 'round-end') results = e.results[0]
-        },
-      })
-      r.start()
-      for (let guard = 0; guard < 50; guard += 1) {
-        const d = r.pending()
-        if (!d) break
-        if (d.kind === 'insurance') r.insurance(d.seat, false)
-        else {
-          const hand = r.seatRound(0)!.hands[d.handIndex]!
-          const move = basicStrategy(hand.cards, r.upCard!, { canDouble: d.legal.includes('double'), canSplit: d.legal.includes('split') })
-          r.act(d.seat, d.legal.includes(move) ? move : 'stand')
-        }
-      }
-      staked += BET
-      net += results!.net
-    }
-    const edge = -net / staked
-    console.info(`[blackjack sim] ${ROUNDS} rounds, house edge ${(edge * 100).toFixed(3)}% of initial bets`)
-    expect(edge).toBeGreaterThan(0)
-    expect(edge).toBeLessThan(0.01)
+describe('house edge (calibration.ts)', () => {
+  it('was measured with the rules in force', () => {
+    expect(JSON.stringify(BLACKJACK_RULES)).toBe(CALIBRATION.rules)
+  })
+
+  it('records an interval inside the contract (PLAN.md §7.1)', () => {
+    expect(CALIBRATION.edge - 2 * CALIBRATION.standardError).toBeGreaterThanOrEqual(EDGE_BAND.min)
+    expect(CALIBRATION.edge + 2 * CALIBRATION.standardError).toBeLessThanOrEqual(EDGE_BAND.max)
+  })
+
+  it('reproduces it over 1,000,000 seeded rounds', () => {
+    const rounds = 1_000_000
+    const { edge } = simulateBasicStrategy(rounds, 20261128)
+    console.info(`[blackjack sim] ${rounds} rounds, house edge ${(edge * 100).toFixed(3)}% of initial bets`)
+    // A shorter run is noisier by the square root of the length ratio.
+    const tolerance = 3 * CALIBRATION.standardError * Math.sqrt(CALIBRATION.rounds / rounds)
+    expect(Math.abs(edge - CALIBRATION.edge)).toBeLessThan(tolerance)
   }, 60_000)
+
+  // Long run, one process per seed: BJ_CALIBRATE_SEED=1 npx vitest run src/shared/blackjack -t calibrate
+  const seed = Number(process.env.BJ_CALIBRATE_SEED)
+  it.runIf(seed)(
+    'calibrate',
+    () => {
+      const rounds = 20_000_000
+      const { net, staked, edge } = simulateBasicStrategy(rounds, seed)
+      console.info(`[blackjack calibrate] seed ${seed} rounds ${rounds} net ${net} staked ${staked} edge ${(edge * 100).toFixed(4)}%`)
+    },
+    1_800_000,
+  )
 })

@@ -197,7 +197,13 @@ export class ParticleBurst extends Mesh<InstancedBufferGeometry, Material> {
       vel.setXYZ(i, v.x, v.y, v.z)
       axis.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).normalize()
       spin.setXYZW(i, axis.x, axis.y, axis.z, rng.range(4, 14) * rng.sign())
-      misc.setXYZW(i, rng.range(0, o.stagger!), rng.range(z0, z1), Math.max(0.05, o.drag! * rng.range(0.8, 1.25)), rng.range(0, Math.PI * 2))
+      misc.setXYZW(
+        i,
+        rng.range(0, o.stagger!),
+        rng.range(z0, z1),
+        Math.max(0.05, o.drag! * rng.range(0.8, 1.25)),
+        rng.range(0, Math.PI * 2),
+      )
       if (colors) {
         tint.set(rng.pick(celebration))
         colors.setXYZ(i, tint.r, tint.g, tint.b)

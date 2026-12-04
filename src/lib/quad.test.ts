@@ -10,9 +10,19 @@ function project(css: string, x: number, y: number) {
 
 describe('quadTransform', () => {
   it('puts the box corners on the four points', () => {
-    const quad: Quad = [{ x: 300, y: 50 }, { x: 780, y: 62 }, { x: 772, y: 224 }, { x: 304, y: 236 }]
+    const quad: Quad = [
+      { x: 300, y: 50 },
+      { x: 780, y: 62 },
+      { x: 772, y: 224 },
+      { x: 304, y: 236 },
+    ]
     const css = quadTransform(480, 176, quad)!
-    ;[[0, 0], [480, 0], [480, 176], [0, 176]].forEach(([x, y], i) => {
+    ;[
+      [0, 0],
+      [480, 0],
+      [480, 176],
+      [0, 176],
+    ].forEach(([x, y], i) => {
       const point = project(css, x!, y!)
       expect(point.x).toBeCloseTo(quad[i]!.x, 3)
       expect(point.y).toBeCloseTo(quad[i]!.y, 3)

@@ -79,7 +79,14 @@ function flatShape(shape: Shape, segments: number, bounds: { x0: number; x1: num
 
 /** Extruded slab lying flat, top face at y = 0, going down by `depth`. */
 function flatSlab(shape: Shape, depth: number, bevel = 0.012): BufferGeometry {
-  const geometry = new ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 64 })
+  const geometry = new ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: bevel > 0,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 3,
+    curveSegments: 64,
+  })
   // Shape +Y → world -Z (same as flatShape); extrusion goes up, then drop the top to y = 0.
   geometry.rotateX(-Math.PI / 2)
   // The bevel adds `bevel` above the top cap; put the very top at y = 0.
@@ -104,8 +111,24 @@ export interface TableStyle {
   leather: number
 }
 
-export const DECO_BLACKJACK: TableStyle = { id: 'deco', felt: palette.felt, ink: palette.brassPale, accent: palette.brassPale, type: 'deco', metal: 'brass', leather: palette.leather }
-export const DECO_POKER: TableStyle = { id: 'deco', felt: palette.feltWine, ink: palette.brassPale, accent: palette.brassPale, type: 'deco', metal: 'brass', leather: 0x1b0a08 }
+export const DECO_BLACKJACK: TableStyle = {
+  id: 'deco',
+  felt: palette.felt,
+  ink: palette.brassPale,
+  accent: palette.brassPale,
+  type: 'deco',
+  metal: 'brass',
+  leather: palette.leather,
+}
+export const DECO_POKER: TableStyle = {
+  id: 'deco',
+  felt: palette.feltWine,
+  ink: palette.brassPale,
+  accent: palette.brassPale,
+  type: 'deco',
+  metal: 'brass',
+  leather: 0x1b0a08,
+}
 
 /** A setting sun cut by horizontal bands: the neon tables' motif. Opens upward from (cx, cy). */
 function sunMotif(g: Ctx, cx: number, cy: number, radius: number, colour: string, bands = 6) {
@@ -159,7 +182,12 @@ function feltBase(g: Ctx, w: number, h: number, hex: number) {
 // ---------------------------------------------------------------------------
 // Stools
 
-export function buildStools(bag: DisposeBag, places: { position: Vector3; yaw: number }[], envMap?: Texture | null, style: Pick<TableStyle, 'leather' | 'metal'> = DECO_BLACKJACK): Group {
+export function buildStools(
+  bag: DisposeBag,
+  places: { position: Vector3; yaw: number }[],
+  envMap?: Texture | null,
+  style: Pick<TableStyle, 'leather' | 'metal'> = DECO_BLACKJACK,
+): Group {
   const track: Track = (x) => bag.track(x)
   const group = new Group()
   const n = places.length
@@ -291,7 +319,10 @@ function blackjackPrint(seats: number, style: TableStyle) {
   })
 }
 
-export function buildBlackjackTable(bag: DisposeBag, options: { seats?: number; envMap?: Texture | null; style?: TableStyle } = {}): TableKit {
+export function buildBlackjackTable(
+  bag: DisposeBag,
+  options: { seats?: number; envMap?: Texture | null; style?: TableStyle } = {},
+): TableKit {
   const track: Track = (x) => bag.track(x)
   const { seats = 7, envMap, style = DECO_BLACKJACK } = options
   const R = BJ.radius
@@ -343,7 +374,18 @@ export function buildBlackjackTable(bag: DisposeBag, options: { seats?: number; 
   rail.castShadow = true
   group.add(rail)
   // Brass inner trim and the dealer-edge trim.
-  const trim = new Mesh(track(new TubeGeometry(new CatmullRomCurve3(arcPoints.map((p) => new Vector3(p.x * 0.955, feltY + 0.006, p.z * 0.955))), 160, 0.006, 8, false)), brass)
+  const trim = new Mesh(
+    track(
+      new TubeGeometry(
+        new CatmullRomCurve3(arcPoints.map((p) => new Vector3(p.x * 0.955, feltY + 0.006, p.z * 0.955))),
+        160,
+        0.006,
+        8,
+        false,
+      ),
+    ),
+    brass,
+  )
   group.add(trim)
   const edge = new Mesh(track(new RoundedBoxGeometry(2 * R + 0.12, 0.05, 0.06, 3, 0.012)), lacquer)
   edge.position.set(0, feltY + 0.005, -BJ.back - 0.03)
@@ -533,7 +575,15 @@ export interface PendantLamp {
 
 export function buildPendantLamp(
   bag: DisposeBag,
-  options: { length?: number; shades?: number; drop?: number; envMap?: Texture | null; tint?: number; metal?: 'brass' | 'chrome'; rods?: boolean } = {},
+  options: {
+    length?: number
+    shades?: number
+    drop?: number
+    envMap?: Texture | null
+    tint?: number
+    metal?: 'brass' | 'chrome'
+    rods?: boolean
+  } = {},
 ): PendantLamp {
   const track: Track = (x) => bag.track(x)
   const { length = 1.4, shades = 3, drop = 1.6, envMap, tint = palette.keyWarm, metal = 'brass', rods = true } = options
@@ -573,7 +623,10 @@ export function buildPendantLamp(
   parts.forEach((p) => p.dispose())
   const glass = mergeGeometries(discs)!
   discs.forEach((p) => p.dispose())
-  const brass = metal === 'chrome' ? env(track(materials.chrome({ roughness: 0.14 })), envMap, 1.3) : env(track(materials.polishedBrass({ roughness: 0.2 })), envMap, 1.3)
+  const brass =
+    metal === 'chrome'
+      ? env(track(materials.chrome({ roughness: 0.14 })), envMap, 1.3)
+      : env(track(materials.polishedBrass({ roughness: 0.2 })), envMap, 1.3)
   brass.side = DoubleSide
   const diffuser = track(materials.led({ color: tint, intensity: 2.6, base: 0x221122 }))
   group.add(new Mesh(track(shell), brass), new Mesh(track(glass), diffuser))

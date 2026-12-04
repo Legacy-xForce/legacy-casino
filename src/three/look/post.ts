@@ -58,18 +58,24 @@ const TONE: Record<ToneMappingName, ToneMappingMode> = {
 
 class ExposureEffect extends Effect {
   constructor() {
-    super('ExposureEffect', /* glsl */ `
+    super(
+      'ExposureEffect',
+      /* glsl */ `
       uniform float exposure;
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
         outputColor = vec4(inputColor.rgb * exposure, inputColor.a);
-      }`, { blendFunction: BlendFunction.SET, uniforms: new Map([['exposure', new Uniform(1)]]) })
+      }`,
+      { blendFunction: BlendFunction.SET, uniforms: new Map([['exposure', new Uniform(1)]]) },
+    )
   }
 }
 
 /** Display-referred finishing: saturation, contrast, vignette, grain. */
 class FinishEffect extends Effect {
   constructor() {
-    super('FinishEffect', /* glsl */ `
+    super(
+      'FinishEffect',
+      /* glsl */ `
       uniform float saturation;
       uniform float contrast;
       uniform float vignette;
@@ -97,16 +103,18 @@ class FinishEffect extends Effect {
         float w = smoothstep(0.0, 0.08, l) * (1.0 - smoothstep(0.6, 1.0, l));
         c += n * grain * w;
         outputColor = vec4(max(c, 0.0), inputColor.a);
-      }`, {
-      blendFunction: BlendFunction.SET,
-      uniforms: new Map<string, Uniform>([
-        ['saturation', new Uniform(1)],
-        ['contrast', new Uniform(1)],
-        ['vignette', new Uniform(0.4)],
-        ['grain', new Uniform(0.03)],
-        ['seed', new Uniform(0)],
-      ]),
-    })
+      }`,
+      {
+        blendFunction: BlendFunction.SET,
+        uniforms: new Map<string, Uniform>([
+          ['saturation', new Uniform(1)],
+          ['contrast', new Uniform(1)],
+          ['vignette', new Uniform(0.4)],
+          ['grain', new Uniform(0.03)],
+          ['seed', new Uniform(0)],
+        ]),
+      },
+    )
   }
 }
 

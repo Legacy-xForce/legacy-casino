@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import tokens from '@/shared/tokens.json'
 /**
  * Crazy Time at /games/crazy-time: the 3D studio wheel (GameStage) in the shared
  * GameShell, in the lobby's retrowave dress (neon tokens, Jost capitals, scoped here).
@@ -13,6 +14,7 @@ import { useRoute } from 'vue-router'
 import { FastForward } from '@lucide/vue'
 import Avatar from '@/components/Avatar.vue'
 import CrazyTime2D from '@/components/fallback/CrazyTime2D.vue'
+import CashHuntPicker from '@/components/stage/CashHuntPicker.vue'
 import GameStage from '@/components/stage/GameStage.vue'
 import ActionButton from '@/components/stage/hud/ActionButton.vue'
 import CasinoChip from '@/components/stage/hud/CasinoChip.vue'
@@ -44,6 +46,11 @@ const players = computed(() => new Set(game.bets.map((bet) => bet.userId)).size)
 
 // ---- 3D stage
 const factory = () => import('@/three/games/crazytime').then((m) => m.createScene)
+/** Bonus rooms the 3D scene draws itself. */
+const STAGED_ROOMS = ['COIN_FLIP', 'CASH_HUNT', 'PACHINKO', 'CRAZY_TIME'] as const
+const staged = computed(
+  () => game.phase.startsWith('bonus') && !!game.round && (STAGED_ROOMS as readonly string[]).includes(game.round.winningSpot),
+)
 const stageRef = ref<InstanceType<typeof GameStage> | null>(null)
 const overlayRef = ref<InstanceType<typeof CrazyTime2D> | null>(null)
 const scene = shallowRef<CrazyTimeScene | null>(null)
@@ -70,9 +77,9 @@ let popupTimer: number | undefined
 function onCue(cue: { type: string; [key: string]: unknown }) {
   if (cue.type === 'land') {
     const config = spotConfig(cue.spot as CrazySpot)
-    popup.value = { at: 'winner', text: config.multiplier ? `${config.multiplier}×` : config.label, color: config.color, key: Date.now() }
+    popup.value = { at: 'winner', text: config.multiplier ? `${config.multiplier}:1` : config.label, color: config.color, key: Date.now() }
   } else if (cue.type === 'top-slot' && cue.applies) {
-    popup.value = { at: 'top-slot', text: `${cue.multiplier}×`, sub: 'Top slot', color: '#ffc14d', key: Date.now() }
+    popup.value = { at: 'top-slot', text: `${cue.multiplier}×`, sub: 'Top slot', color: tokens.data.popupGold, key: Date.now() }
   } else return
   window.clearTimeout(popupTimer)
   popupTimer = window.setTimeout(() => (popup.value = null), 1700)
@@ -146,12 +153,29 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
 
 <template>
   <div v-if="still" class="ct-still">
-    <GameStage ref="stageRef" :factory="factory" :channel="game.channel" :snapshot="game.snapshot" :frozen-time="frozenTime ?? 6" label="Loading the studio" @ready="onReady" />
+    <GameStage
+      ref="stageRef"
+      :factory="factory"
+      :channel="game.channel"
+      :snapshot="game.snapshot"
+      :frozen-time="frozenTime ?? 6"
+      label="Loading the studio"
+      @ready="onReady"
+    />
   </div>
-  <GameShell v-else v-model:drawer="drawer" class="ct-neon" title="Crazy Time" drawer-title="How it works" @insets="onInsets">
+  <GameShell v-else v-model:drawer="drawer" class="neon-dress ct-neon" title="Crazy Time" drawer-title="How it works" @insets="onInsets">
     <template #stage>
       <div class="ct-stage">
-        <GameStage ref="stageRef" :factory="factory" :channel="game.channel" :snapshot="game.snapshot" :frozen-time="frozenTime" label="Loading the studio" @ready="onReady" @cue="onCue">
+        <GameStage
+          ref="stageRef"
+          :factory="factory"
+          :channel="game.channel"
+          :snapshot="game.snapshot"
+          :frozen-time="frozenTime"
+          label="Loading the studio"
+          @ready="onReady"
+          @cue="onCue"
+        >
           <template #fallback>
             <div class="ct-fallback">
               <div class="ct-fallback__board">
@@ -159,16 +183,25 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
               </div>
             </div>
           </template>
+          <template #overlay="{ anchors }">
+            <CashHuntPicker v-if="game.pick?.open && game.pick.canPick && game.pick.kind === 'CASH_HUNT'" :anchors="anchors" />
+          </template>
           <template #anchor="{ anchor }">
-            <span v-if="popup && anchor.id === popup.at" :key="popup.key" class="ct-popup tabular" :style="{ '--tint': popup.color }" aria-hidden="true">
+            <span
+              v-if="popup && anchor.id === popup.at"
+              :key="popup.key"
+              class="ct-popup tabular"
+              :style="{ '--tint': popup.color }"
+              aria-hidden="true"
+            >
               <small v-if="popup.sub">{{ popup.sub }}</small>{{ popup.text }}
             </span>
           </template>
         </GameStage>
         <!-- Bonus rounds: neon boards over the stage (picks are made here). -->
-        <div v-if="scene" class="ct-overlay">
+        <div v-if="scene" class="ct-overlay" :class="{ 'is-staged': staged }">
           <div class="ct-overlay__board">
-            <CrazyTime2D ref="overlayRef" overlay />
+            <CrazyTime2D ref="overlayRef" overlay :staged="STAGED_ROOMS" />
           </div>
         </div>
       </div>
@@ -176,14 +209,18 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
 
     <template #info>
       <span class="ct-history" role="img" :aria-label="historyLabel">
-        <span v-for="(spot, index) in history" :key="index" class="ct-history__chip" :style="{ '--tint': spotConfig(spot).color }">{{ spotConfig(spot).short }}</span>
+        <span v-for="(spot, index) in history" :key="index" class="ct-history__chip" :style="{ '--tint': spotConfig(spot).color }">{{
+          spotConfig(spot).short
+        }}</span>
       </span>
     </template>
 
     <template #status>
       <span class="ct-status">
         <span class="ct-status__phase" :class="{ 'is-live': game.phase === 'betting' }">{{ phaseLabel }}</span>
-        <strong v-if="game.phase === 'betting'" class="tabular ct-status__count" :class="{ 'is-low': game.countdown <= 5 }">{{ game.countdown }}s</strong>
+        <strong v-if="game.phase === 'betting'" class="tabular ct-status__count" :class="{ 'is-low': game.countdown <= 5 }"
+          >{{ game.countdown }}s</strong
+        >
         <span class="ct-status__players"><span class="sr-only">Players: </span>{{ players }}<span aria-hidden="true"> in</span></span>
       </span>
     </template>
@@ -211,17 +248,29 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
             :class="{ 'is-selected': game.selectedSpot === spot.spot, 'is-bonus': !spot.multiplier }"
             :style="{ '--tint': spot.color }"
             :disabled="game.spinning || short"
-            :aria-label="`Bet ${game.betAmount} on ${spot.label}. ${format(game.spotBets[spot.spot].total)} chips on it${game.spotBets[spot.spot].yours ? `, ${format(game.spotBets[spot.spot].yours)} yours` : ''}.`"
             @click="bet(spot.spot)"
           >
+            <span class="sr-only">Bet {{ game.betAmount }} on </span>
             <span class="ct-spot__name">{{ spot.multiplier ? spot.short : spot.label }}</span>
-            <span class="ct-spot__pays">{{ spot.multiplier ? `${spot.multiplier}×` : 'Bonus' }}</span>
+            <span class="ct-spot__pays">
+              <template v-if="spot.multiplier"><span class="ct-spot__word">Pays </span>{{ spot.multiplier }}:1</template>
+              <template v-else>Bonus</template>
+            </span>
             <span class="ct-spot__bets">
               <span class="ct-spot__avatars" aria-hidden="true">
-                <Avatar v-for="stake in game.spotBets[spot.spot].stakes.slice(0, 3)" :key="stake.userId" :user="getUser(stake.userId)" size="xs" class="ring-1 ring-black" />
+                <Avatar
+                  v-for="stake in game.spotBets[spot.spot].stakes.slice(0, 3)"
+                  :key="stake.userId"
+                  :user="getUser(stake.userId)"
+                  size="xs"
+                  class="ring-1 ring-black"
+                />
               </span>
               <span class="tabular">{{ game.spotBets[spot.spot].total ? format(game.spotBets[spot.spot].total) : '' }}</span>
-              <span v-if="game.spotBets[spot.spot].yours" class="ct-spot__yours tabular">you {{ format(game.spotBets[spot.spot].yours) }}</span>
+              <span v-if="game.spotBets[spot.spot].total" class="sr-only">chips on it</span>
+              <span v-if="game.spotBets[spot.spot].yours" class="ct-spot__yours tabular"
+                >you {{ format(game.spotBets[spot.spot].yours) }}</span
+              >
             </span>
           </button>
         </div>
@@ -260,42 +309,38 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
       <h3>The wheel</h3>
       <p>54 segments: 21 × 1, 13 × 2, 7 × 5, 4 × 10, and nine bonus spaces (4 Coin Flip, 2 Cash Hunt, 2 Pachinko, 1 Crazy Time).</p>
       <h3>Betting</h3>
-      <p>Pick a chip, then tap a spot. Bets close when the countdown ({{ TIMING.bettingSeconds }} s) runs out and the wheel spins. Everyone's stakes show on each spot.</p>
+      <p>
+        Pick a chip, then tap a spot. Bets close when the countdown ({{ TIMING.bettingSeconds }} s) runs out and the wheel spins. Everyone's
+        stakes show on each spot.
+      </p>
       <h3>Top slot</h3>
-      <p>Before the wheel stops, the top slot draws a spot and a multiplier. If the wheel lands on that spot, every bet on it is multiplied, up to 50×.</p>
+      <p>
+        Before the wheel stops, the top slot draws a spot and a multiplier. If the wheel lands on that spot, every bet on it is multiplied,
+        up to 50×.
+      </p>
       <h3>Bonus rounds</h3>
       <ul>
         <li><strong class="text-ink">Coin Flip:</strong> red and blue get a multiplier each; the coin decides.</li>
-        <li><strong class="text-ink">Cash Hunt:</strong> pick one of 108 hidden tiles. You have {{ TIMING.pickWindowMs / 1000 }} seconds, or one is drawn for you.</li>
-        <li><strong class="text-ink">Pachinko:</strong> a puck drops through the pegs into a bucket; Double re-drops with every value doubled.</li>
+        <li>
+          <strong class="text-ink">Cash Hunt:</strong> pick one of 108 hidden tiles. You have {{ TIMING.pickWindowMs / 1000 }} seconds, or
+          one is drawn for you.
+        </li>
+        <li>
+          <strong class="text-ink">Pachinko:</strong> a puck drops through the pegs into a bucket; Double re-drops with every value doubled.
+        </li>
         <li><strong class="text-ink">Crazy Time:</strong> pick a flapper (green, blue or yellow), then a bigger wheel spins.</li>
       </ul>
       <h3>Limits</h3>
-      <p>Multipliers are total return on stake. No result pays more than {{ format(MAX_MULTIPLIER) }}×.</p>
+      <p>
+        A win pays your stake times the multiplier, and your stake comes back: 10 chips on a winning 5 returns 60. No win pays more than
+        {{ format(MAX_MULTIPLIER) }}× the stake. Every bet returns between 96% and 97% on average.
+      </p>
     </template>
   </GameShell>
 </template>
 
 <style scoped>
 /* ── Retrowave dress, scoped to this page (as on the slot): shared tokens re-pointed at the neon. ── */
-.ct-neon {
-  --c-accent: var(--c-neon-pink);
-  --c-accent-hi: #ff86c4;
-  --c-accent-lo: #8a1552;
-  --c-on-accent: #1a0010;
-  --c-gold: var(--c-neon-amber);
-  --c-focus: var(--c-neon-cyan);
-  --c-overlay: rgb(8 2 20 / 0.7);
-  --c-overlay-ink: var(--c-neon-ink);
-  --c-line: rgb(167 123 255 / 0.28);
-  --c-line-strong: rgb(25 211 255 / 0.6);
-  --c-muted: #b7a8d6;
-  --c-scrim: 5, 1, 13;
-  --color-accent: var(--c-neon-pink);
-  --color-accent-hi: #ff86c4;
-  --color-on-accent: #1a0010;
-  background: #030008;
-}
 .ct-neon :deep(.hud-plate) {
   box-shadow:
     0 0 0 1px rgb(167 123 255 / 0.08),
@@ -343,12 +388,18 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #1a0010;
-  background: linear-gradient(180deg, #fff1c8 0%, var(--c-neon-amber) 38%, var(--c-neon-pink) 82%, #b0127a 100%);
+  color: var(--c-on-neon-pink);
+  background: linear-gradient(
+    180deg,
+    var(--c-neon-amber-pale) 0%,
+    var(--c-neon-amber) 38%,
+    var(--c-neon-pink) 82%,
+    var(--c-neon-magenta) 100%
+  );
   border-color: transparent;
   text-shadow: none;
   box-shadow:
-    0 0 0 3px #030008,
+    0 0 0 3px var(--c-stage),
     0 0 0 5px var(--c-neon-cyan),
     0 0 26px 2px rgb(25 211 255 / 0.45),
     inset 0 2px 0 rgb(255 255 255 / 0.5),
@@ -366,7 +417,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: #030008;
+  background: var(--c-stage);
 }
 .ct-stage {
   position: relative;
@@ -383,6 +434,9 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
   place-items: center;
   padding: 0.75rem;
   pointer-events: none;
+}
+.ct-overlay.is-staged {
+  align-items: end;
 }
 .ct-overlay__board {
   width: min(100%, 560px);
@@ -402,7 +456,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
   padding: calc(var(--hud-top, 0px) + 0.75rem) 0.75rem calc(var(--hud-bottom, 0px) + 0.75rem);
   background:
     radial-gradient(70% 60% at 50% 45%, rgb(255 42 138 / 0.14), transparent 70%),
-    radial-gradient(120% 90% at 50% 100%, #1a0628, #030008 70%);
+    radial-gradient(120% 90% at 50% 100%, var(--c-stage-glow), var(--c-stage) 70%);
 }
 .ct-fallback__board {
   width: min(100%, 520px);
@@ -474,7 +528,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 55%, transparent);
 }
 @media (max-width: 479px) {
-  .ct-history__chip:nth-child(n + 6) {
+  .ct-history__chip:nth-child(n + 4) {
     display: none;
   }
 }
@@ -628,8 +682,13 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
     display: none;
   }
   .ct-spot.is-bonus .ct-spot__name {
+    grid-column: 1 / -1;
     font-size: 0.62rem;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
+  }
+  /* No room beside the name; the button's label still says it. */
+  .ct-spot.is-bonus .ct-spot__pays {
+    display: none;
   }
 }
 .ct-row {
@@ -652,7 +711,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
 .ct-chip.is-on {
   transform: translateY(-3px);
   box-shadow:
-    0 0 0 2px #030008,
+    0 0 0 2px var(--c-stage),
     0 0 0 4px var(--c-neon-cyan),
     0 0 16px rgb(25 211 255 / 0.6);
 }
@@ -688,6 +747,20 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
     display: none;
   }
 }
+/* Narrow phones: keep the title, the odds and whole history chips. */
+@media (max-width: 389px) {
+  .ct-neon :deep(.game-shell__title) {
+    font-size: 0.82rem;
+    letter-spacing: 0.06em;
+  }
+  .ct-spot__word {
+    display: none;
+  }
+  .ct-history__chip:nth-child(n + 3) {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ct-popup {
     animation: none;

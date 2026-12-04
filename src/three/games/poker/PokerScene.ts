@@ -1,5 +1,5 @@
 /**
- * Poker — the 3D presenter (PLAN-3D.md §7.4) at a ten-seat table in the retrowave hall.
+ * Poker — the 3D presenter (PLAN.md §11.7) at a ten-seat table in the retrowave hall.
  *
  * Draws what the store says and never decides anything:
  * - The rest state is `layout(snapshot)`: card poses, chip stacks, the dealer button
@@ -161,7 +161,8 @@ function lerpAngle(a: number, b: number, t: number) {
   return a + d * t
 }
 const near = (a: number, b: number) => Math.abs(a - b) < 0.001
-const samePose = (a: Pose, b: Pose) => near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z) && near(a.tilt, b.tilt) && near(a.yaw, b.yaw) && near(a.scale, b.scale)
+const samePose = (a: Pose, b: Pose) =>
+  near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z) && near(a.tilt, b.tilt) && near(a.yaw, b.yaw) && near(a.scale, b.scale)
 const sameSpot = (a: Spot, b: Spot) => near(a.x, b.x) && near(a.y, b.y) && near(a.z, b.z)
 const burnsFor = (board: number) => (board >= 5 ? 3 : board >= 4 ? 2 : board >= 3 ? 1 : 0)
 const faceOf = (card: SeenCard): CardFace | null => (isHidden(card) ? null : { rank: card.rank, suit: card.suit })
@@ -289,7 +290,17 @@ export function createPokerScene(context: StageContext): PokerScene {
     scene.environmentIntensity = 0.5
     scene.add(new HemisphereLight(0x8a7cff, 0x2a0e30, 0.7))
 
-    floor = bag.track(new ReflectiveFloor({ size: [30, 30], resolution: s.reflectionSize, roughness: 0.1, blur: 0.22, minReflectance: 0.06, specular: 0.08, color: 0x050309 }))
+    floor = bag.track(
+      new ReflectiveFloor({
+        size: [30, 30],
+        resolution: s.reflectionSize,
+        roughness: 0.1,
+        blur: 0.22,
+        minReflectance: 0.06,
+        specular: 0.08,
+        color: 0x050309,
+      }),
+    )
     scene.add(floor)
     hall = buildHall(bag, { envMap: env })
     hall.group.position.set(0, 0, 0.2)
@@ -300,7 +311,10 @@ export function createPokerScene(context: StageContext): PokerScene {
     table.setOrientation(orientation)
     scene.add(table.group)
 
-    const room: NeonStroke[] = hall.strokes.map((stroke) => ({ ...stroke, points: stroke.points?.map((p) => (Array.isArray(p) ? ([p[0], p[1], p[2] + 0.2] as const) : p)) }))
+    const room: NeonStroke[] = hall.strokes.map((stroke) => ({
+      ...stroke,
+      points: stroke.points?.map((p) => (Array.isArray(p) ? ([p[0], p[1], p[2] + 0.2] as const) : p)),
+    }))
     roomNeon = new NeonSet(bag, room)
     roomNeon.setGroup(NEON_ROOM, 0.3)
     scene.add(roomNeon)
@@ -323,8 +337,20 @@ export function createPokerScene(context: StageContext): PokerScene {
       scene.add(mesh)
       return mesh
     }
-    turnRing = flat(new Mesh(bag.track(new RingGeometry(0.1, 0.106, 96)), bag.track(materials.glow({ color: palette.studioCyan, intensity: 2.6, opacity: 0 }))), 3)
-    ripple = flat(new Mesh(bag.track(new RingGeometry(0.09, 0.1, 72)), bag.track(materials.glow({ color: palette.studioMagenta, intensity: 3, opacity: 0 }))), 3)
+    turnRing = flat(
+      new Mesh(
+        bag.track(new RingGeometry(0.1, 0.106, 96)),
+        bag.track(materials.glow({ color: palette.studioCyan, intensity: 2.6, opacity: 0 })),
+      ),
+      3,
+    )
+    ripple = flat(
+      new Mesh(
+        bag.track(new RingGeometry(0.09, 0.1, 72)),
+        bag.track(materials.glow({ color: palette.studioMagenta, intensity: 3, opacity: 0 })),
+      ),
+      3,
+    )
 
     // A soft halo under each winning card.
     const halo = bag.track(
@@ -341,7 +367,16 @@ export function createPokerScene(context: StageContext): PokerScene {
         }),
       ),
     )
-    const haloMaterial = bag.track(new MeshBasicMaterial({ map: halo, color: new Color(1, 0.62, 0.2), transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false }))
+    const haloMaterial = bag.track(
+      new MeshBasicMaterial({
+        map: halo,
+        color: new Color(1, 0.62, 0.2),
+        transparent: true,
+        opacity: 0,
+        blending: AdditiveBlending,
+        depthWrite: false,
+      }),
+    )
     const haloGeometry = bag.track(new PlaneGeometry(HERO_CARD.width * 1.6, HERO_CARD.height * 1.45))
     glows = Array.from({ length: 7 }, () => flat(new Mesh(haloGeometry, haloMaterial), 2))
 
@@ -354,7 +389,16 @@ export function createPokerScene(context: StageContext): PokerScene {
     scene.add(burst)
 
     // A warm-white pendant over the felt, magenta and cyan rims at the ends.
-    keyLamp = keyLight(s, { position: [0.2, 3.5, 0.7], target: [0, FELT_Y, 0], intensity: 30, angle: 0.72, penumbra: 0.8, near: 1.4, far: 7, color: 0xfff1e6 })
+    keyLamp = keyLight(s, {
+      position: [0.2, 3.5, 0.7],
+      target: [0, FELT_Y, 0],
+      intensity: 30,
+      angle: 0.72,
+      penumbra: 0.8,
+      near: 1.4,
+      far: 7,
+      color: 0xfff1e6,
+    })
     scene.add(keyLamp, keyLamp.target)
     rims = [
       areaLight({ position: [-2.6, 2, -0.9], target: [0, FELT_Y, 0], width: 0.4, height: 2.4, color: palette.studioMagenta, intensity: 4 }),
@@ -362,7 +406,9 @@ export function createPokerScene(context: StageContext): PokerScene {
     ]
     scene.add(...rims)
 
-    contact = bag.track(new ContactShadows({ size: [3, 3], resolution: s.contactShadowSize, height: 0.12, blur: 2.2, darkness: 1.8, opacity: 0.75 }))
+    contact = bag.track(
+      new ContactShadows({ size: [3, 3], resolution: s.contactShadowSize, height: 0.12, blur: 2.2, darkness: 1.8, opacity: 0.75 }),
+    )
     contact.position.set(0, FELT_Y + 0.0001, 0)
     scene.add(contact)
   }
@@ -405,7 +451,12 @@ export function createPokerScene(context: StageContext): PokerScene {
 
     snap.board.forEach((c, i) => {
       const spot = boardCard(i, orientation)
-      card(`${snap.handId}:board:${i}`, { rank: c.rank, suit: c.suit }, { x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw, tilt: 0, scale: spot.scale }, c.id)
+      card(
+        `${snap.handId}:board:${i}`,
+        { rank: c.rank, suit: c.suit },
+        { x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw, tilt: 0, scale: spot.scale },
+        c.id,
+      )
     })
 
     for (const seat of snap.seats) {
@@ -419,11 +470,17 @@ export function createPokerScene(context: StageContext): PokerScene {
           const face = faceOf(c)
           const mine = seat.isYou
           const spot = holeCard(slot, i, orientation, mine ? 'own' : face ? 'shown' : 'other')
-          card(`${snap.handId}:s${seat.seat}:${i}`, face, { x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw, tilt: face ? 0 : Math.PI, scale: spot.scale }, c.id)
+          card(
+            `${snap.handId}:s${seat.seat}:${i}`,
+            face,
+            { x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw, tilt: face ? 0 : Math.PI, scale: spot.scale },
+            c.id,
+          )
         })
       }
       const chip = (key: string, kind: ChipKind, amount: number, x: number, z: number) => {
-        if (amount > 0) out.chips.set(key, { kind, amount, at: { x, y: FELT_Y, z }, rx: f.right.x, rz: f.right.z, seed: `${tableId}:${key}` })
+        if (amount > 0)
+          out.chips.set(key, { kind, amount, at: { x, y: FELT_Y, z }, rx: f.right.x, rz: f.right.z, seed: `${tableId}:${key}` })
       }
       if (seat.playerId) chip(`stack:${seat.seat}`, 'stack', seat.stack, f.stack.x, f.stack.z)
       chip(`bet:${seat.seat}`, 'bet', seat.committed, f.bet.x, f.bet.z)
@@ -432,7 +489,14 @@ export function createPokerScene(context: StageContext): PokerScene {
     snap.pots.forEach((pot, i) => {
       if (awarded.has(i) || pot.amount <= 0) return
       const at = potSpot(i, snap.pots.length, orientation)
-      out.chips.set(`pot:${i}`, { kind: 'pot', amount: pot.amount, at: { x: at.x, y: FELT_Y, z: at.z }, rx: 1, rz: 0, seed: `${snap.handId}:pot:${i}` })
+      out.chips.set(`pot:${i}`, {
+        kind: 'pot',
+        amount: pot.amount,
+        at: { x: at.x, y: FELT_Y, z: at.z },
+        rx: 1,
+        rz: 0,
+        seed: `${snap.handId}:pot:${i}`,
+      })
     })
 
     if (snap.seats.some((s) => s.seat === snap.button && s.playerId)) {
@@ -531,12 +595,22 @@ export function createPokerScene(context: StageContext): PokerScene {
     })
     switch (m.kind) {
       case 'deal':
-        return at(ease.settle(t), ease.inOut(clamp01((t - 0.35) / 0.55)), Math.sin(Math.PI * Math.min(1, t * 1.2)) * (0.02 + dist * 0.07), Math.sin(Math.PI * t) * 0.003)
+        return at(
+          ease.settle(t),
+          ease.inOut(clamp01((t - 0.35) / 0.55)),
+          Math.sin(Math.PI * Math.min(1, t * 1.2)) * (0.02 + dist * 0.07),
+          Math.sin(Math.PI * t) * 0.003,
+        )
       case 'street': {
         // Slide out face down, then turn over toward the players.
         const move = ease.out(clamp01(t / 0.55))
         const turn = ease.inOut(clamp01((t - 0.55) / 0.45))
-        return at(move, turn, Math.sin(Math.PI * clamp01(t / 0.55)) * 0.03 + Math.sin(Math.PI * turn) * 0.03, Math.sin(Math.PI * turn) * 0.002)
+        return at(
+          move,
+          turn,
+          Math.sin(Math.PI * clamp01(t / 0.55)) * 0.03 + Math.sin(Math.PI * turn) * 0.03,
+          Math.sin(Math.PI * turn) * 0.002,
+        )
       }
       case 'flip': {
         const turn = ease.inOut(clamp01((t - 0.25) / 0.75))
@@ -589,7 +663,11 @@ export function createPokerScene(context: StageContext): PokerScene {
         } else {
           const burned = key.includes(':burn:')
           moveCard(created, 'deal', target.pose, 0, burned ? 0.35 : 0.46)
-          play(burned ? 'card-slide' : 'card-deal', { pan: panOf(target.pose.x), volume: burned ? 0.4 : 0.8, rate: 0.95 + (cards.size % 4) * 0.035 })
+          play(burned ? 'card-slide' : 'card-deal', {
+            pan: panOf(target.pose.x),
+            volume: burned ? 0.4 : 0.8,
+            rate: 0.95 + (cards.size % 4) * 0.035,
+          })
         }
         continue
       }
@@ -612,7 +690,15 @@ export function createPokerScene(context: StageContext): PokerScene {
     // ---- Chips.
     const fly = (from: Spot, to: Spot, amount: number, frame: { rx: number; rz: number }, delay: number, duration = 0.55) => {
       const key = `fly:${(flights += 1)}`
-      chips.set(key, { kind: 'bet', amount, at: { ...to }, rx: frame.rx, rz: frame.rz, seed: key, motion: { from: { ...from }, to: { ...to }, t: 0, delay, duration, remove: true } })
+      chips.set(key, {
+        kind: 'bet',
+        amount,
+        at: { ...to },
+        rx: frame.rx,
+        rz: frame.rz,
+        seed: key,
+        motion: { from: { ...from }, to: { ...to }, t: 0, delay, duration, remove: true },
+      })
     }
     // Bets swept into pots: each seat's chips go to the last pot they are eligible for.
     if (event.type === 'bets-collected') {
@@ -647,7 +733,10 @@ export function createPokerScene(context: StageContext): PokerScene {
         if (target.kind === 'bet') {
           // Pushed forward from the player's stack.
           const f = frameOf(Number(key.slice(4)))
-          chips.set(key, { ...target, motion: { from: { x: f.stack.x, y: FELT_Y, z: f.stack.z }, to: target.at, t: 0, delay: 0, duration: 0.42, remove: false } })
+          chips.set(key, {
+            ...target,
+            motion: { from: { x: f.stack.x, y: FELT_Y, z: f.stack.z }, to: target.at, t: 0, delay: 0, duration: 0.42, remove: false },
+          })
           later(0.34, () => play('chip-place', { pan: panOf(target.at.x) }))
         } else if (target.kind === 'pot') {
           later(0.5, () => {
@@ -678,7 +767,14 @@ export function createPokerScene(context: StageContext): PokerScene {
     // An uncalled bet that goes back in full leaves no bet behind.
     if (event.type === 'uncalled-returned' && !next.chips.has(`bet:${event.seat}`)) {
       const f = frameOf(event.seat)
-      fly({ x: f.bet.x, y: FELT_Y, z: f.bet.z }, { x: f.stack.x, y: FELT_Y, z: f.stack.z }, event.amount, { rx: f.right.x, rz: f.right.z }, 0, 0.5)
+      fly(
+        { x: f.bet.x, y: FELT_Y, z: f.bet.z },
+        { x: f.stack.x, y: FELT_Y, z: f.stack.z },
+        event.amount,
+        { rx: f.right.x, rz: f.right.z },
+        0,
+        0.5,
+      )
       later(0.4, () => play('chip-stack', { pan: panOf(f.stack.x), volume: 0.6 }))
     }
 
@@ -732,7 +828,19 @@ export function createPokerScene(context: StageContext): PokerScene {
           play((['win-small', 'win-big', 'win-huge'] as const)[tier]!, { volume: 0.85 })
           if (context.reducedMotion) return
           const f = frameOf(mine.seat)
-          burst.emit({ origin: [f.stack.x, FELT_Y + 0.05, f.stack.z], spread: 0.5 + tier * 0.12, speed: [0.9 + tier * 0.25, 1.8 + tier * 0.45], size: [0.024, 0.036], gravity: 3.6, drag: 0.5, life: 1.7, stagger: 0.2 + tier * 0.25, count: Math.round(burst.capacity * [0.3, 0.65, 1][tier]!), seed: `${snap.handId}:${event.potIndex}`, time: clock })
+          burst.emit({
+            origin: [f.stack.x, FELT_Y + 0.05, f.stack.z],
+            spread: 0.5 + tier * 0.12,
+            speed: [0.9 + tier * 0.25, 1.8 + tier * 0.45],
+            size: [0.024, 0.036],
+            gravity: 3.6,
+            drag: 0.5,
+            life: 1.7,
+            stagger: 0.2 + tier * 0.25,
+            count: Math.round(burst.capacity * [0.3, 0.65, 1][tier]!),
+            seed: `${snap.handId}:${event.potIndex}`,
+            time: clock,
+          })
         })
         break
       }
@@ -753,8 +861,22 @@ export function createPokerScene(context: StageContext): PokerScene {
     const lifted = (face: CardFace | null, pose: Pose & { bend: number; pitch: number }, tint: number): HeroCardPose => {
       // Keep a turning card clear of the felt; face down, it rests on its own thickness.
       const lift =
-        (Math.abs(Math.sin(pose.tilt)) * (HERO_CARD.width / 2) + Math.abs(Math.sin(pose.pitch)) * (HERO_CARD.height / 2) + (1 - Math.cos(pose.tilt)) * 0.5 * (HERO_CARD.thickness + 0.0004)) * pose.scale
-      return { face, x: pose.x, y: pose.y + lift, z: pose.z, yaw: pose.yaw, tilt: pose.tilt, pitch: pose.pitch, bend: pose.bend, scale: pose.scale, tint }
+        (Math.abs(Math.sin(pose.tilt)) * (HERO_CARD.width / 2) +
+          Math.abs(Math.sin(pose.pitch)) * (HERO_CARD.height / 2) +
+          (1 - Math.cos(pose.tilt)) * 0.5 * (HERO_CARD.thickness + 0.0004)) *
+        pose.scale
+      return {
+        face,
+        x: pose.x,
+        y: pose.y + lift,
+        z: pose.z,
+        yaw: pose.yaw,
+        tilt: pose.tilt,
+        pitch: pose.pitch,
+        bend: pose.bend,
+        scale: pose.scale,
+        tint,
+      }
     }
     for (const item of cards.values()) {
       const m = item.motion
@@ -811,7 +933,11 @@ export function createPokerScene(context: StageContext): PokerScene {
         const t = clamp01((m.t - m.delay) / m.duration)
         const e = ease.inOut(t)
         const dist = Math.hypot(m.to.x - m.from.x, m.to.z - m.from.z)
-        at = { x: lerp(m.from.x, m.to.x, e), z: lerp(m.from.z, m.to.z, e), y: lerp(m.from.y, m.to.y, e) + Math.sin(Math.PI * t) * (0.012 + dist * 0.07) }
+        at = {
+          x: lerp(m.from.x, m.to.x, e),
+          z: lerp(m.from.z, m.to.z, e),
+          y: lerp(m.from.y, m.to.y, e) + Math.sin(Math.PI * t) * (0.012 + dist * 0.07),
+        }
       }
       drawColumns(item, at)
     }
@@ -983,7 +1109,10 @@ export function createPokerScene(context: StageContext): PokerScene {
       goal.target.add(lean)
     }
     if (push > 0) {
-      lean.set(0, FELT_Y, 0.02).sub(goal.target).multiplyScalar(0.35 * push)
+      lean
+        .set(0, FELT_Y, 0.02)
+        .sub(goal.target)
+        .multiplyScalar(0.35 * push)
       goal.target.add(lean)
       goal.position.add(lean).lerp(goal.target, 0.055 * push)
     }
@@ -1042,7 +1171,9 @@ export function createPokerScene(context: StageContext): PokerScene {
       const loader = new AssetLoader(onProgress)
       await loader.track(async () => {
         if (typeof document !== 'undefined' && document.fonts) {
-          await Promise.all([500, 600, 700, 800].map((weight) => document.fonts.load(`${weight} 98px "Jost Variable"`))).catch(() => undefined)
+          await Promise.all([500, 600, 700, 800].map((weight) => document.fonts.load(`${weight} 98px "Jost Variable"`))).catch(
+            () => undefined,
+          )
         }
       }, 1)
       await loader.run(() => build(), 3)
@@ -1074,7 +1205,8 @@ export function createPokerScene(context: StageContext): PokerScene {
       aim()
       context.invalidate()
       release ??= context.keepAwake()
-      const hold = (still ? Math.min(holdFor(event), event.type === 'showdown' || event.type === 'pot-awarded' ? 0.9 : 0.28) : holdFor(event)) * 1000
+      const hold =
+        (still ? Math.min(holdFor(event), event.type === 'showdown' || event.type === 'pot-awarded' ? 0.9 : 0.28) : holdFor(event)) * 1000
       await wait(hold - options.startOffsetMs, options.signal)
       // The DOM follows what the table shows, not what the store already knows.
       if (!options.signal.aborted) context.emit({ type: 'shown' })

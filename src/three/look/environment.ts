@@ -134,11 +134,7 @@ export function buildEnvironmentScene(preset: EnvironmentPreset): Scene {
   for (const panel of spec.panels) {
     const material = new MeshBasicMaterial({ color: new Color(panel.color).multiplyScalar(panel.intensity), side: DoubleSide })
     const geometry =
-      panel.shape === 'disc'
-        ? disc
-        : panel.shape === 'ring'
-          ? new RingGeometry(panel.size[0] / 2, panel.size[1] / 2, 64)
-          : rect
+      panel.shape === 'disc' ? disc : panel.shape === 'ring' ? new RingGeometry(panel.size[0] / 2, panel.size[1] / 2, 64) : rect
     const mesh = new Mesh(geometry, material)
     if (panel.shape !== 'ring') mesh.scale.set(panel.size[0], panel.size[1], 1)
     mesh.position.set(...panel.position)

@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Colour tokens, generated from shared/tokens.json by `npm run tokens`. */
+@import './tokens.css';
 
 /*
  * Legacy — retrowave. The lobby hall's night carried into the interface: indigo
@@ -36,115 +38,6 @@
   /* One family throughout; display type is set by weight, case and tracking. */
   --font-display: var(--font-sans);
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* contrast:theme synthwave */
-:root,
-[data-theme='synthwave'] {
-  --c-base: #0a0518;
-  --c-surface: #140b2c;
-  --c-surface-2: #1d103c;
-  --c-surface-3: #29184f;
-  --c-line: rgba(167, 123, 255, 0.2);
-  --c-line-strong: rgba(167, 123, 255, 0.45);
-  --c-ink: #f6eeff;
-  --c-muted: #b7a9da;
-  --c-accent: #ff6ab5;
-  --c-accent-hi: #ffa6d4;
-  --c-accent-lo: #b0127a;
-  --c-on-accent: #1c0012;
-  --c-accent-2: #3ddcff;
-  --c-felt: #25125c;
-  --c-felt-hi: #33207a;
-  --c-danger: #7c1446;
-  --c-danger-hi: #a61f60;
-  --c-on-danger: #ffeaf5;
-  --c-win: #45f0b2;
-  --c-on-win: #001b10;
-  --c-gold: #ffc65c;
-  --c-lose: #ff7d7d;
-  --c-info: #86c8ff;
-  --c-focus: #3ddcff;
-  --c-overlay: #0a0518e0;
-  --c-overlay-ink: #f6eeff;
-  --c-sun: #ffb347;
-  --c-scrim: 8, 3, 20;
-  color-scheme: dark;
-}
-
-/* contrast:theme midnight */
-[data-theme='midnight'] {
-  --c-base: #000000;
-  --c-surface: #08040f;
-  --c-surface-2: #10091f;
-  --c-surface-3: #1b1032;
-  --c-line: rgba(25, 211, 255, 0.18);
-  --c-line-strong: rgba(25, 211, 255, 0.4);
-  --c-ink: #f8f4ff;
-  --c-muted: #b0a8cc;
-  --c-accent: #ff5cae;
-  --c-accent-hi: #ff9ccd;
-  --c-accent-lo: #a30f6f;
-  --c-on-accent: #16000e;
-  --c-accent-2: #19d3ff;
-  --c-felt: #150a38;
-  --c-felt-hi: #211056;
-  --c-danger: #6e0f3e;
-  --c-danger-hi: #951a56;
-  --c-on-danger: #fff0f8;
-  --c-win: #3df5b4;
-  --c-on-win: #00160d;
-  --c-gold: #ffc552;
-  --c-lose: #ff7474;
-  --c-info: #80c2ff;
-  --c-focus: #19d3ff;
-  --c-overlay: #000000e0;
-  --c-overlay-ink: #f8f4ff;
-  --c-sun: #ffa424;
-  --c-scrim: 0, 0, 0;
-  color-scheme: dark;
-}
-
-/* contrast:theme vaporwave */
-[data-theme='vaporwave'] {
-  --c-base: #1a1636;
-  --c-surface: #221c45;
-  --c-surface-2: #2b2455;
-  --c-surface-3: #362d66;
-  --c-line: rgba(143, 243, 255, 0.18);
-  --c-line-strong: rgba(143, 243, 255, 0.4);
-  --c-ink: #f6f2ff;
-  --c-muted: #c6bdea;
-  --c-accent: #ff9fd9;
-  --c-accent-hi: #ffcbeb;
-  --c-accent-lo: #a8548c;
-  --c-on-accent: #22081a;
-  --c-accent-2: #8ff3ff;
-  --c-felt: #2c3a74;
-  --c-felt-hi: #37488c;
-  --c-danger: #6c2560;
-  --c-danger-hi: #8a357b;
-  --c-on-danger: #ffeefa;
-  --c-win: #8dffd2;
-  --c-on-win: #04231a;
-  --c-gold: #ffd69c;
-  --c-lose: #ffa0a0;
-  --c-info: #a9d4ff;
-  --c-focus: #8ff3ff;
-  --c-overlay: #14102be0;
-  --c-overlay-ink: #f6f2ff;
-  --c-sun: #ffd0a1;
-  --c-scrim: 20, 16, 43;
-  color-scheme: dark;
-}
-
-/* Gradients shared by headings, buttons and rules. */
-:root,
-[data-theme] {
-  /* Chrome-sunset lettering. */
-  --g-chrome: linear-gradient(180deg, #fff9d6 8%, var(--c-sun) 40%, var(--c-accent) 72%, #b45cff 100%);
-  --g-sunset: linear-gradient(100deg, var(--c-sun), var(--c-accent) 62%, var(--c-accent-hi));
-  --g-neon: linear-gradient(90deg, var(--c-accent), #a77bff 50%, var(--c-accent-2));
 }
 
 /* ───────────────────────── base ───────────────────────── */
@@ -263,7 +156,9 @@ body {
     color-mix(in oklab, var(--c-surface) 86%, transparent);
   border: 1px solid var(--c-line);
   border-radius: 14px;
-  box-shadow: 0 22px 50px -30px rgb(0 0 0 / 0.9), 0 0 34px -22px var(--c-accent);
+  box-shadow:
+    0 22px 50px -30px rgb(0 0 0 / 0.9),
+    0 0 34px -22px var(--c-accent);
 }
 
 .card-2 {
@@ -321,7 +216,9 @@ body {
   border-radius: 12px;
   color: var(--c-overlay-ink);
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 .hud-icon-btn:hover {
   color: var(--c-accent-2);
@@ -411,7 +308,9 @@ body {
 }
 .btn-ghost:hover:not(:disabled) {
   border-color: var(--c-accent-2);
-  box-shadow: 0 0 18px -6px var(--c-accent-2), inset 0 0 14px -8px var(--c-accent-2);
+  box-shadow:
+    0 0 18px -6px var(--c-accent-2),
+    inset 0 0 14px -8px var(--c-accent-2);
   filter: none;
 }
 
@@ -552,14 +451,4 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* Retrowave accents: the lobby hall's neon. Theme-independent, like the scene's own light
-   (the same hues as studioMagenta / studioCyan / studioViolet / studioAmber in look/palette.ts). */
-:root {
-  --c-neon-pink: #ff2a8a;
-  --c-neon-cyan: #19d3ff;
-  --c-neon-violet: #a77bff;
-  --c-neon-amber: #ffb347;
-  --c-neon-ink: #f6eeff;
 }

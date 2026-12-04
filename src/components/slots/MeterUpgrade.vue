@@ -19,7 +19,11 @@ defineProps<{
     <p class="upgrade__text">
       <span class="upgrade__eyebrow">Wild meter full</span>
       <strong class="upgrade__title">Multipliers ×2</strong>
-      <span class="upgrade__detail tabular">Up to ×{{ top.toLocaleString('en-US') }} from the next spin<template v-if="awarded"> · +{{ awarded }} free spin{{ awarded > 1 ? 's' : '' }}</template></span>
+      <span class="upgrade__detail tabular"
+        >Up to ×{{ top.toLocaleString('en-US') }} from the next spin<template v-if="awarded">
+          · +{{ awarded }} free spin{{ awarded > 1 ? 's' : '' }}</template
+        ></span
+      >
     </p>
   </div>
 </template>

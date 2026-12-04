@@ -35,7 +35,10 @@ describe('roulette payout table', () => {
       const round = resolveRound({ roundId: `RTP-${segment}`, startedAt: 0, durationMs: 100, winningSegment: segment })
       const paid = settleRound(round, outcomes)
       const total = paid.reduce((sum, row) => sum + row.payout, 0)
-      const expected = ROULETTE_BETS.filter((bet) => bet.covers.includes(round.winningPocket)).reduce((sum, bet) => sum + bet.totalReturn, 0)
+      const expected = ROULETTE_BETS.filter((bet) => bet.covers.includes(round.winningPocket)).reduce(
+        (sum, bet) => sum + bet.totalReturn,
+        0,
+      )
       expect(total, String(round.winningPocket)).toBe(expected)
     }
   })

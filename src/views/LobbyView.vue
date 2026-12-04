@@ -147,7 +147,8 @@ function onPointerUp(event: PointerEvent) {
 }
 
 /** Controls that need the arrow keys for themselves. */
-const OWNS_ARROWS = 'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="slider"], [role="tablist"]'
+const OWNS_ARROWS =
+  'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="slider"], [role="tablist"]'
 
 function onKey(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -294,7 +295,17 @@ function walkTo(id: StationId) {
           <template v-else>Pick a room · drag or ← → to walk</template>
         </p>
 
-        <StationNav v-if="narrow" class="hall__nav" :stations="list" :hot="hot" :active="active" carousel @hover="setHot" @select="select" @enter="enter" />
+        <StationNav
+          v-if="narrow"
+          class="hall__nav"
+          :stations="list"
+          :hot="hot"
+          :active="active"
+          carousel
+          @hover="setHot"
+          @select="select"
+          @enter="enter"
+        />
       </div>
     </section>
 
@@ -339,7 +350,7 @@ function walkTo(id: StationId) {
   min-height: 520px;
   overflow: hidden;
   touch-action: pan-y;
-  background: #030008;
+  background: var(--c-stage);
   /* Station colours for the DOM that floats over the scene. */
   --tint-slots: var(--c-neon-pink);
   --tint-blackjack: var(--c-neon-cyan);
@@ -352,7 +363,7 @@ function walkTo(id: StationId) {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: #000;
+  background: black;
   opacity: 0;
   transition: opacity 0.5s ease-in 0.55s;
 }
@@ -392,7 +403,11 @@ function walkTo(id: StationId) {
   text-decoration: none;
   white-space: nowrap;
   outline: none;
-  transition: transform 0.4s var(--ease-out-quint), border-color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    transform 0.4s var(--ease-out-quint),
+    border-color 0.3s ease,
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 .plate--blackjack {
   --tint: var(--tint-blackjack);
@@ -428,7 +443,7 @@ function walkTo(id: StationId) {
   border-radius: 3px;
   font-size: 0.625rem;
   letter-spacing: 0.18em;
-  color: #1a0010;
+  color: var(--c-on-neon-pink);
   background: var(--c-neon-pink);
   text-shadow: none;
   box-shadow: 0 0 10px var(--c-neon-pink);
@@ -439,7 +454,9 @@ function walkTo(id: StationId) {
   overflow: hidden;
   font-size: 0.8125rem;
   opacity: 0;
-  transition: max-height 0.35s ease, opacity 0.3s ease;
+  transition:
+    max-height 0.35s ease,
+    opacity 0.3s ease;
 }
 .plate__line {
   color: color-mix(in oklab, var(--tint) 45%, white);

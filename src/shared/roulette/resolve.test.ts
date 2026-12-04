@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSeededRng } from '../rng'
 import { betByKey, ROULETTE_BETS, WHEEL_ORDER } from './config'
-import {
-  createRoundPayload,
-  isValidPayload,
-  resolveRound,
-  settleRound,
-  winTier,
-  yourReturn,
-} from './resolve'
+import { createRoundPayload, isValidPayload, resolveRound, settleRound, winTier, yourReturn } from './resolve'
 import { restingBallAngle, segmentAtAngle } from './wheel'
 
 const straight = (pocket: number | '00') => `STRAIGHT:${pocket}`
@@ -49,11 +42,7 @@ describe('roulette resolver', () => {
 
   it('merges repeated stakes and keeps players separate', () => {
     const round = resolveRound({ roundId: 'R-3', startedAt: 0, durationMs: 100, winningSegment: WHEEL_ORDER.indexOf(17) })
-    const settlements = settleRound(round, [
-      bet(straight(17), 100),
-      bet(straight(17), 50),
-      bet(straight(17), 200, 'u-marco'),
-    ])
+    const settlements = settleRound(round, [bet(straight(17), 100), bet(straight(17), 50), bet(straight(17), 200, 'u-marco')])
     expect(settlements).toHaveLength(2)
     expect(settlements.find((row) => row.userId === 'u-you')?.stake).toBe(150)
     expect(settlements.find((row) => row.userId === 'u-you')?.payout).toBe(5400)

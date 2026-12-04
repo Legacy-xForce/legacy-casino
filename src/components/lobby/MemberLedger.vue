@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Check } from '@lucide/vue'
 import SunMark from '@/components/SunMark.vue'
 import CasinoChip from '@/components/stage/hud/CasinoChip.vue'
+import { FAUCETS } from '@/shared/economy'
 import { useSessionStore } from '@/stores/session'
 
 /**
@@ -19,8 +20,6 @@ const week = computed(() => {
   const filled = session.loginStreak % 7 || (session.loginStreak ? 7 : 0)
   return Array.from({ length: 7 }, (_, i) => i < filled)
 })
-/** Mirrors session.claimDaily(): 1,000 plus 100 per streak day, up to five. */
-const dropAmount = computed(() => 1000 + Math.min(session.loginStreak, 5) * 100)
 </script>
 
 <template>
@@ -51,9 +50,13 @@ const dropAmount = computed(() => 1000 + Math.min(session.loginStreak, 5) * 100)
     </dl>
 
     <div class="plaque__drop" aria-live="polite">
+      <button v-if="session.bailoutAvailable" type="button" class="btn btn-gold mb-2 w-full" @click="session.claimBailout()">
+        Out of chips? Take a bailout
+        <span class="tabular opacity-80">+{{ FAUCETS.bailout }}</span>
+      </button>
       <button v-if="!session.dailyClaimed" type="button" class="btn btn-gold w-full" @click="session.claimDaily()">
         Collect your daily drop
-        <span class="tabular opacity-80">+{{ format(dropAmount) }}</span>
+        <span class="tabular opacity-80">+{{ format(session.dailyAmount) }}</span>
       </button>
       <p v-else class="flex items-center gap-2 text-sm text-muted">
         <Check :size="16" class="text-accent" aria-hidden="true" />

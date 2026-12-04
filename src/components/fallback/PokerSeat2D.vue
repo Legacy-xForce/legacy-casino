@@ -16,10 +16,7 @@ function actionLabel() {
 </script>
 
 <template>
-  <div
-    class="poker-seat"
-    :class="{ 'is-you': seat.isYou, 'is-acting': toAct, 'is-folded': seat.folded, 'is-winner': seat.isWinner }"
-  >
+  <div class="poker-seat" :class="{ 'is-you': seat.isYou, 'is-acting': toAct, 'is-folded': seat.folded, 'is-winner': seat.isWinner }">
     <div class="poker-seat__head">
       <Avatar :user="getUser(seat.playerId)" size="xs" :show-online="!!seat.playerId" />
       <span v-if="seat.isButton" class="poker-seat__button" title="Dealer button" aria-label="Dealer button">D</span>
@@ -36,12 +33,7 @@ function actionLabel() {
         :dim="winning.size > 0 && !winning.has(card.id)"
         :size="seat.isYou ? 'md' : 'sm'"
       />
-      <button
-        v-if="!seat.playerId && canSit"
-        class="poker-seat__sit"
-        aria-label="Take this seat"
-        @click="$emit('sit')"
-      >Sit</button>
+      <button v-if="!seat.playerId && canSit" class="poker-seat__sit" aria-label="Take this seat" @click="$emit('sit')">Sit</button>
     </div>
     <div class="poker-seat__foot">
       <span>{{ actionLabel() }}</span>
@@ -61,15 +53,29 @@ function actionLabel() {
   text-align: center;
   color: var(--c-ink);
   background: rgba(var(--c-scrim), 0.88);
-  box-shadow: inset 0 0 0 1px var(--c-line), 0 4px 12px -8px rgba(var(--c-scrim), 1);
+  box-shadow:
+    inset 0 0 0 1px var(--c-line),
+    0 4px 12px -8px rgba(var(--c-scrim), 1);
 }
-.poker-seat.is-you { box-shadow: inset 0 0 0 1px var(--c-win), 0 0 16px -8px var(--c-win); }
+.poker-seat.is-you {
+  box-shadow:
+    inset 0 0 0 1px var(--c-win),
+    0 0 16px -8px var(--c-win);
+}
 .poker-seat.is-acting {
-  box-shadow: inset 0 0 0 2px var(--c-gold), 0 0 20px -6px var(--c-gold);
+  box-shadow:
+    inset 0 0 0 2px var(--c-gold),
+    0 0 20px -6px var(--c-gold);
   animation: seat-pulse 1.8s ease-in-out infinite;
 }
-.poker-seat.is-folded { opacity: 0.45; }
-.poker-seat.is-winner { box-shadow: inset 0 0 0 2px var(--c-win), 0 0 22px -6px var(--c-win); }
+.poker-seat.is-folded {
+  opacity: 0.45;
+}
+.poker-seat.is-winner {
+  box-shadow:
+    inset 0 0 0 2px var(--c-win),
+    0 0 22px -6px var(--c-win);
+}
 .poker-seat__head {
   display: flex;
   align-items: center;
@@ -120,7 +126,10 @@ function actionLabel() {
   color: var(--c-muted);
   background: rgb(255 255 255 / 0.08);
 }
-.poker-seat__sit:hover { color: var(--c-on-win); background: var(--c-win); }
+.poker-seat__sit:hover {
+  color: var(--c-on-win);
+  background: var(--c-win);
+}
 .poker-seat__foot {
   display: flex;
   align-items: center;
@@ -132,22 +141,65 @@ function actionLabel() {
   font-weight: 600;
   color: color-mix(in oklab, white 70%, transparent);
 }
-.poker-seat__bet { color: var(--c-gold); }
-.poker-seat__shown, .poker-seat__win { font-size: 0.5625rem; }
-.poker-seat__win { font-weight: 800; color: var(--c-win); }
+.poker-seat__bet {
+  color: var(--c-gold);
+}
+.poker-seat__shown,
+.poker-seat__win {
+  font-size: 0.5625rem;
+}
+.poker-seat__win {
+  font-weight: 800;
+  color: var(--c-win);
+}
 @keyframes seat-pulse {
-  0%, 100% { box-shadow: inset 0 0 0 2px var(--c-gold), 0 0 14px -8px var(--c-gold); }
-  50% { box-shadow: inset 0 0 0 2px var(--c-gold), 0 0 24px -4px var(--c-gold); }
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 2px var(--c-gold),
+      0 0 14px -8px var(--c-gold);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 2px var(--c-gold),
+      0 0 24px -4px var(--c-gold);
+  }
 }
 @media (max-width: 767px) {
-  .poker-seat { padding: 0.2rem 0.15rem 0.15rem; gap: 0.05rem; }
-  .poker-seat__name { font-size: 0.5rem; }
-  .poker-seat__stack { font-size: 0.5rem; }
-  .poker-seat__cards { min-height: 1.5rem; }
-  .poker-seat__foot { font-size: 0.5rem; }
-  .poker-seat__sit { padding: 0.05rem 0.25rem; font-size: 0.5rem; }
-  .poker-seat__cards :deep(.h-16.w-11) { height: 2.75rem; width: 2rem; font-size: 0.75rem; }
-  .poker-seat__cards :deep(.h-12.w-9) { height: 2.5rem; width: 1.85rem; font-size: 0.75rem; }
+  .poker-seat {
+    padding: 0.2rem 0.15rem 0.15rem;
+    gap: 0.05rem;
+  }
+  .poker-seat__name {
+    font-size: 0.5rem;
+  }
+  .poker-seat__stack {
+    font-size: 0.5rem;
+  }
+  .poker-seat__cards {
+    min-height: 1.5rem;
+  }
+  .poker-seat__foot {
+    font-size: 0.5rem;
+  }
+  .poker-seat__sit {
+    padding: 0.05rem 0.25rem;
+    font-size: 0.5rem;
+  }
+  .poker-seat__cards :deep(.h-16.w-11) {
+    height: 2.75rem;
+    width: 2rem;
+    font-size: 0.75rem;
+  }
+  .poker-seat__cards :deep(.h-12.w-9) {
+    height: 2.5rem;
+    width: 1.85rem;
+    font-size: 0.75rem;
+  }
 }
-@media (prefers-reduced-motion: reduce) { .poker-seat.is-acting { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .poker-seat.is-acting {
+    animation: none;
+  }
+}
 </style>

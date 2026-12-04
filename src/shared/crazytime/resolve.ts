@@ -14,6 +14,7 @@ import {
   spotConfig,
   TIMING,
   TOP_SLOT_MULTIPLIERS,
+  TOP_SLOT_SPOTS,
   WHEEL_ORDER,
   WIN_TIERS,
   type CrazyBet,
@@ -54,7 +55,7 @@ export interface CrazyRound extends Omit<CrazyRoundPayload, 'startAngle'> {
 
 export function topSlotSpin(rng: Rng): TopSlot {
   return {
-    spot: pickWeighted(rng, CRAZY_SPOTS.map((item) => [item.spot, item.segments] as const)),
+    spot: pickWeighted(rng, TOP_SLOT_SPOTS),
     multiplier: pickWeighted(rng, TOP_SLOT_MULTIPLIERS),
   }
 }
@@ -115,13 +116,18 @@ export function needsPick(round: CrazyRound): boolean {
   return round.bonus?.kind === 'CASH_HUNT' || round.bonus?.kind === 'CRAZY_TIME'
 }
 
+/** Chips a winning stake gets back: it pays multiplier:1 and the stake returns. */
+export function payoutFor(stake: number, multiplier: number): number {
+  return stake * (multiplier + 1)
+}
+
 /** Applies the top slot and the cap to a base multiplier. */
 export function applyTopSlot(base: number, topMultiplier: number): { multiplier: number; capped: boolean } {
   const raw = base * topMultiplier
   return { multiplier: Math.min(MAX_MULTIPLIER, raw), capped: raw > MAX_MULTIPLIER }
 }
 
-/** Total return on stake for the winning spot. Pick bonuses need the pick. */
+/** Win multiplier of the winning spot. Pick bonuses need the pick. */
 export function finalMultiplier(round: CrazyRound, choice: BonusPick | null = null): { multiplier: number; capped: boolean } {
   const base = round.bonus ? bonusMultiplier(round.bonus, choice) : spotConfig(round.winningSpot).multiplier
   return applyTopSlot(base, round.topMultiplier)
@@ -142,7 +148,7 @@ export interface Settlement {
   pick: BonusPick | null
   pickedByDefault: boolean
   multiplier: number
-  /** Chips returned: stake × multiplier. */
+  /** Chips returned: the win (stake × multiplier) plus the stake. */
   amount: number
   capped: boolean
 }
@@ -158,7 +164,15 @@ export function settleRound(round: CrazyRound, bets: readonly CrazyBet[], picks:
     const chosen = needsPick(round) && isValidPick(round.bonus!.kind, wanted)
     const choice = chosen ? wanted! : defaultPick(round, userId)
     const { multiplier, capped } = finalMultiplier(round, choice)
-    return { userId, stake, pick: choice, pickedByDefault: needsPick(round) && !chosen, multiplier, amount: stake * multiplier, capped }
+    return {
+      userId,
+      stake,
+      pick: choice,
+      pickedByDefault: needsPick(round) && !chosen,
+      multiplier,
+      amount: payoutFor(stake, multiplier),
+      capped,
+    }
   })
 }
 

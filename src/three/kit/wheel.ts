@@ -205,7 +205,12 @@ export function buildMoneyWheel(
   group.add(rotor)
 
   const key = segmentsKey(segments)
-  const faceMap = track(canvasTexture(paintOnce(`kit:wheel:${key}`, SIZE, SIZE, (g) => paintFace(g, segments)), { anisotropy: 12 }))
+  const faceMap = track(
+    canvasTexture(
+      paintOnce(`kit:wheel:${key}`, SIZE, SIZE, (g) => paintFace(g, segments)),
+      { anisotropy: 12 },
+    ),
+  )
   const glowMap = track(canvasTexture(paintOnce(`kit:wheel-glow:${key}`, SIZE, SIZE, (g) => paintGlow(g, segments))))
   const faceMat = withEnv(
     track(
@@ -281,7 +286,10 @@ export function buildMoneyWheel(
   hub.rotation.x = Math.PI / 2
   hub.castShadow = true
   rotor.add(hub)
-  const jewel = new Mesh(track(new CylinderGeometry(0.03, 0.03, 0.02, 24)), withEnv(track(materials.lacquer({ color: palette.ruby, clearcoatRoughness: 0.02, smudge: 0 })), 1.4))
+  const jewel = new Mesh(
+    track(new CylinderGeometry(0.03, 0.03, 0.02, 24)),
+    withEnv(track(materials.lacquer({ color: palette.ruby, clearcoatRoughness: 0.02, smudge: 0 })), 1.4),
+  )
   jewel.rotation.x = Math.PI / 2
   jewel.position.z = 0.115
   rotor.add(jewel)
@@ -292,7 +300,10 @@ export function buildMoneyWheel(
   tip.lineTo(0.07, 0.04)
   tip.quadraticCurveTo(0, 0.1, -0.07, 0.04)
   tip.closePath()
-  const pointer = new Mesh(track(new ExtrudeGeometry(tip, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2 })), polished)
+  const pointer = new Mesh(
+    track(new ExtrudeGeometry(tip, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2 })),
+    polished,
+  )
   pointer.position.set(0, hubY + R + 0.08, 0.1)
   pointer.castShadow = true
   group.add(pointer)
@@ -303,7 +314,10 @@ export function buildMoneyWheel(
   plinth.castShadow = true
   plinth.receiveShadow = true
   group.add(plinth)
-  const collar = new Mesh(track(new RoundedBoxGeometry(1.34, 0.05, 0.74, 3, 0.015)), withEnv(track(materials.brass({ brushed: 'linear', repeat: 3, roughness: 0.3 })), 1.1))
+  const collar = new Mesh(
+    track(new RoundedBoxGeometry(1.34, 0.05, 0.74, 3, 0.015)),
+    withEnv(track(materials.brass({ brushed: 'linear', repeat: 3, roughness: 0.3 })), 1.1),
+  )
   collar.position.set(0, 0.5, -0.05)
   group.add(collar)
   const yoke = new Mesh(track(new RoundedBoxGeometry(0.22, hubY - 0.5, 0.16, 3, 0.03)), lacquer)
@@ -318,7 +332,9 @@ export function buildMoneyWheel(
     const a = (i / bulbCount) * Math.PI * 2
     points.push([Math.sin(a) * (R + 0.2), hubY + Math.cos(a) * (R + 0.2), 0.02])
   }
-  const bulbs = track(new MarqueeBulbs({ points, radius: 0.016, color: palette.bulb, intensity: 4, chasePeriod: 6, chaseHz: 0.4, floor: 0.4 }))
+  const bulbs = track(
+    new MarqueeBulbs({ points, radius: 0.016, color: palette.bulb, intensity: 4, chasePeriod: 6, chaseHz: 0.4, floor: 0.4 }),
+  )
   const bulbRing = new Mesh(track(new TorusGeometry(R + 0.2, 0.03, 12, 160)), polished)
   bulbRing.position.set(0, hubY, -0.01)
   group.add(bulbRing)

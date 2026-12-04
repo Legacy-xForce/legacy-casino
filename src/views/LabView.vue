@@ -103,7 +103,10 @@ async function buildPane(stage: Stage, scene: LabScene) {
   fx.addBinding(post, 'aoIntensity', { label: 'AO', min: 0, max: 8, step: 0.05 })
   fx.addBinding(post, 'aoRadius', { label: 'AO radius', min: 0.05, max: 3, step: 0.01 })
   fx.addBinding(look, 'dof', { label: 'depth of field' }).on('change', ({ value }) => (post.focusDistance = value ? look.focus : undefined))
-  fx.addBinding(look, 'focus', { min: 1, max: 12, step: 0.05 }).on('change', ({ value }) => look.dof && (post.focusDistance = value as number))
+  fx.addBinding(look, 'focus', { min: 1, max: 12, step: 0.05 }).on(
+    'change',
+    ({ value }) => look.dof && (post.focusDistance = value as number),
+  )
   fx.addBinding(post, 'focusRange', { label: 'focus range', min: 0.1, max: 6, step: 0.05 })
   fx.addBinding(post, 'bokehScale', { label: 'bokeh', min: 0, max: 5, step: 0.05 })
 
@@ -144,7 +147,9 @@ onBeforeUnmount(() => {
     </GameStage>
 
     <aside v-if="tools && stats" class="lab-stats tabular" aria-label="Renderer stats">
-      <div><b>{{ stats.fps }}</b> fps<span v-if="!stats.awake"> (idle)</span></div>
+      <div>
+        <b>{{ stats.fps }}</b> fps<span v-if="!stats.awake"> (idle)</span>
+      </div>
       <div>{{ stats.drawCalls }} draw calls</div>
       <div>{{ (stats.triangles / 1000).toFixed(0) }}k triangles</div>
       <div>{{ stats.frameMs.toFixed(1) }} ms cpu</div>
@@ -157,14 +162,14 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .lab {
-  background: #020202;
+  background: var(--c-stage);
 }
 .lab-label {
   display: block;
   margin-top: 0.25rem;
   font-size: 0.95rem;
   font-style: italic;
-  color: color-mix(in srgb, var(--c-accent, #ff6ab5) 70%, #ffffff 0%);
+  color: color-mix(in srgb, var(--c-accent) 70%, white 0%);
   opacity: 0.72;
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.9);
 }
@@ -173,7 +178,11 @@ onBeforeUnmount(() => {
   left: 16px;
   top: 16px;
   padding: 10px 12px;
-  font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font:
+    11px/1.5 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
   color: rgb(255 255 255 / 0.75);
   background: rgb(0 0 0 / 0.55);
   border: 1px solid rgb(255 255 255 / 0.08);
@@ -182,7 +191,7 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(6px);
 }
 .lab-stats b {
-  color: #fff;
+  color: white;
 }
 .lab-stats__pipe {
   max-width: 260px;

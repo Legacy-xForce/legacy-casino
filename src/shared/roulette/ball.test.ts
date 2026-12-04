@@ -88,6 +88,26 @@ describe('roulette ball physics', () => {
     }
   })
 
+  it('comes to rest by itself on the right pocket, before the wheel stops', () => {
+    let from = 0
+    for (let i = 0; i < 400; i += 1) {
+      const segment = i % 38
+      const { spin, ball } = run(`RU-rest-${i}`, segment, from)
+      from = mod(spin.toAngle, 360)
+      const end = ball.at(spin.durationMs)
+      // Already still and seated a moment before the end: no last-second nudge.
+      expect(ball.at(spin.durationMs - 100)).toEqual(end)
+      expect(Math.floor(mod(end.angle, 360) / SEGMENT_DEG)).toBe(segment)
+      // And it never jumps on the way there.
+      let previous = ball.at(spin.durationMs - 1500).angle
+      for (let ms = spin.durationMs - 1496; ms <= spin.durationMs; ms += 4) {
+        const angle = ball.at(ms).angle
+        expect(Math.abs(angle - previous)).toBeLessThan(0.8)
+        previous = angle
+      }
+    }
+  })
+
   it('bounces off frets and changes direction several times', () => {
     const { spin, ball } = run('RU-bounce', 7)
     expect(ball.hits.length).toBeGreaterThanOrEqual(3)

@@ -24,6 +24,7 @@ export function buildRouletteStation(bag: DisposeBag): Group {
   group.add(base)
 
   const rotor = new Group()
+  rotor.name = 'tabletop'
   rotor.position.y = HUB_Y
   // The resting ball sits in the middle of a pocket (the 0), not on a divider.
   rotor.rotation.y = MathUtils.degToRad(SEGMENT_DEG / 2)
@@ -39,8 +40,12 @@ export function buildRouletteStation(bag: DisposeBag): Group {
   rim.position.y = HUB_Y
   group.add(rim)
 
-  const ball = new Mesh(bag.track(new SphereGeometry(0.045, 12, 8)), bag.track(new MeshStandardMaterial({ color: palette.ivory, roughness: 0.22 })))
+  const ball = new Mesh(
+    bag.track(new SphereGeometry(0.045, 12, 8)),
+    bag.track(new MeshStandardMaterial({ color: palette.ivory, roughness: 0.22 })),
+  )
   ball.position.set(0, HUB_Y + 0.06, -(ROULETTE_RIM - 0.04))
+  ball.name = 'tabletop'
   group.add(ball)
 
   return group

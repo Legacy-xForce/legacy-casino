@@ -8,7 +8,13 @@
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "budget": "node scripts/budget.mjs",
+    "tokens": "node scripts/tokens.mjs",
+    "a11y": "node scripts/a11y.mjs",
+    "validate": "node scripts/validate.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jost": "5.3.0",
@@ -19,7 +25,6 @@
     "postprocessing": "6.39.6",
     "socket.io-client": "^4.8.4",
     "three": "0.187.0",
-    "troika-three-text": "0.54.0",
     "vue": "^3.5.46",
     "vue-router": "^5.5.3"
   },
@@ -28,13 +33,17 @@
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-vue": "^6.0.11",
+    "axe-core": "^4.14.1",
     "playwright-core": "^1.65.1",
-    "stats-gl": "^4.2.3",
+    "prettier": "3.10.2",
     "tailwindcss": "^4.3.5",
     "tweakpane": "^4.0.5",
     "typescript": "~5.9.3",
     "vite": "^8.4.0",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14"
+  },
+  "engines": {
+    "node": ">=26"
   }
 }

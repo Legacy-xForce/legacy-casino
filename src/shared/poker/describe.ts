@@ -3,7 +3,21 @@ import type { CardData, Rank } from '../cards'
 import { rankValue } from '../cards'
 import { evaluate7 } from './evaluator'
 
-const ONE: Record<Rank, string> = { '2': 'Two', '3': 'Three', '4': 'Four', '5': 'Five', '6': 'Six', '7': 'Seven', '8': 'Eight', '9': 'Nine', '10': 'Ten', J: 'Jack', Q: 'Queen', K: 'King', A: 'Ace' }
+const ONE: Record<Rank, string> = {
+  '2': 'Two',
+  '3': 'Three',
+  '4': 'Four',
+  '5': 'Five',
+  '6': 'Six',
+  '7': 'Seven',
+  '8': 'Eight',
+  '9': 'Nine',
+  '10': 'Ten',
+  J: 'Jack',
+  Q: 'Queen',
+  K: 'King',
+  A: 'Ace',
+}
 const many = (rank: Rank) => (rank === '6' ? 'sixes' : `${ONE[rank].toLowerCase()}s`)
 
 /** Empty without two hole cards. Uses only the cards passed in. */

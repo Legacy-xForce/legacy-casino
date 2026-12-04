@@ -90,7 +90,18 @@ export class PokerHand {
     this.players = options.seats
       .filter((s) => s.stack > 0)
       .sort((a, b) => a.seat - b.seat)
-      .map((s) => ({ seat: s.seat, stack: s.stack, committed: 0, total: 0, folded: false, allIn: false, hole: [], acted: false, raiseLocked: false, won: 0 }))
+      .map((s) => ({
+        seat: s.seat,
+        stack: s.stack,
+        committed: 0,
+        total: 0,
+        folded: false,
+        allIn: false,
+        hole: [],
+        acted: false,
+        raiseLocked: false,
+        won: 0,
+      }))
     if (this.players.length < 2) throw new Error('need two players with chips')
     if (!this.players.some((p) => p.seat === this.button)) throw new Error('button must be on a player')
   }
@@ -264,7 +275,15 @@ export class PokerHand {
     }
     p.acted = true
     p.lastAction = action
-    this.emit({ type: 'action', seat, action, amount: this.lastPushed(p, action, toCall, raiseTo, legal), committed: p.committed, stack: p.stack, auto })
+    this.emit({
+      type: 'action',
+      seat,
+      action,
+      amount: this.lastPushed(p, action, toCall, raiseTo, legal),
+      committed: p.committed,
+      stack: p.stack,
+      auto,
+    })
     this.advance()
     return true
   }
@@ -316,7 +335,14 @@ export class PokerHand {
 
   private emitTurn() {
     const legal = this.legal()!
-    this.emit({ type: 'turn', seat: legal.seat, timeoutMs: this.timeoutMs, toCall: legal.call, minRaiseTo: legal.minRaiseTo, pot: this.potTotal })
+    this.emit({
+      type: 'turn',
+      seat: legal.seat,
+      timeoutMs: this.timeoutMs,
+      toCall: legal.call,
+      minRaiseTo: legal.minRaiseTo,
+      pot: this.potTotal,
+    })
   }
 
   private streetName(): Street {
@@ -345,7 +371,8 @@ export class PokerHand {
     }
     this.currentBet = 0
     this.lastRaise = this.bigBlind
-    if (collected.length) this.emit({ type: 'bets-collected', street: this.streetName(), collected, pots: this.pots.map((pot) => ({ ...pot })) })
+    if (collected.length)
+      this.emit({ type: 'bets-collected', street: this.streetName(), collected, pots: this.pots.map((pot) => ({ ...pot })) })
   }
 
   private dealStreet() {
@@ -382,7 +409,14 @@ export class PokerHand {
     const amount = this.pots.reduce((sum, pot) => sum + pot.amount, 0)
     winner.stack += amount
     winner.won += amount
-    this.emit({ type: 'pot-awarded', potIndex: 0, amount, eligible: [winner.seat], winners: [{ seat: winner.seat, amount }], uncontested: true })
+    this.emit({
+      type: 'pot-awarded',
+      potIndex: 0,
+      amount,
+      eligible: [winner.seat],
+      winners: [{ seat: winner.seat, amount }],
+      uncontested: true,
+    })
     this.finish([winner.seat])
   }
 
