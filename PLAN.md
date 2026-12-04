@@ -34,7 +34,7 @@ Checks run on 2026-12-04 (including the uncommitted change):
 | `npm test` | 31 files, 417 tests pass |
 | `vite build` | passes; entry chunk 385 kB / 135 kB gzip; largest lazy chunk 741 kB / 267 kB gzip (post-processing); Vite warns above 500 kB |
 | CI | `.github/workflows/ci.yml`; not yet run on GitHub |
-| Latest run | `format:check`, typecheck, build, `budget` pass; 33 files, 430 tests pass, 1 skipped (`calibrate`, on demand) |
+| Latest run | `format:check`, typecheck, build, `budget`, `validate` pass; 33 files, 432 tests pass, 1 skipped (`calibrate`, on demand) |
 
 ### S.1 Backend and ecosystem — all MISSING
 
@@ -55,7 +55,7 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | Esqueleto Explosivo | DONE, calibrated | DONE | DONE | DONE | validation (S.4) |
 | Roulette | DONE, exact RTP | DONE | DONE | DONE | none found in mock scope |
 | Blackjack | DONE; edge 0.363% ± 0.005% (320M rounds), checked by seeded 1M-round test | DONE | DONE | DONE | no disconnect / auto-sit-out handling |
-| Poker | DONE; exhaustive 5-card, side-pot matrix, redaction tests | DONE | DONE | DONE | fixed 1,000 buy-in (no 40–200 BB range); no disconnect / sit-out handling |
+| Poker | DONE; exhaustive 5-card, side-pot matrix, redaction tests | DONE | DONE | DONE | real disconnect handling needs a server (T-21) |
 | Crazy Time | DONE; exact RTP enumeration, all 8 spots 96.36–96.66% | DONE | DONE | PARTIAL: wheel, top slot, set | four bonus rooms are DOM boards, no 3D (T-30) |
 
 ### S.3 Product features (frontend)
@@ -134,7 +134,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-30 | 3D Crazy Time bonus rooms, one at a time: Coin Flip, Cash Hunt, Pachinko, Crazy Time (§11.6) | medium | each lands every possible result; tests per outcome |
 | T-31 | Validation harness | PARTIAL: `npm run validate` (every 3D route at three tiers: budgets, console errors, screenshots; 20 route switches with GPU memory and canvas counts) and `npm run budget`; passes locally on GPU and SwiftShader. Left: first green `scenes` job on GitHub; asset-size budget covers `public/` only |
 | T-32 | Real-device pass (desktop, iPhone, mid Android) and look approval | medium | results written into §S.4 |
-| T-33 | Blackjack and poker disconnect / sit-out behaviour; poker buy-in range | with T-17 / T-21 | store tests |
+| T-33 | Disconnect / sit-out; poker buy-in range | with T-17 / T-21 | PARTIAL: poker buy-in 40–200 BB and sit-out after three timed-out hands (`stores/tables.test.ts`). Blackjack auto-sit-out and real disconnects need server-run rounds (the mock deals only when you press Deal) |
 | T-34 | ~~Entry bundle~~ | DONE: 123 kB gzip (socket.io now loads only with `VITE_REALTIME_URL`); the rest is Vue, router, Pinia, and the game stores, engines and audio that must run outside their routes. `npm run budget` in CI (entry ≤130 kB, chunk ≤280 kB, `public/` ≤600 kB) |
 | T-35 | Token source file, remove non-artwork hex literals | low-medium | contrast test reads generated CSS |
 | T-36 | axe pass, haptics | low | axe clean |

@@ -75,7 +75,7 @@ const seats = computed(() => new Map(pinned.value.seats.map((s) => [s.seat, s]))
 const you = computed(() => pinned.value.seats.find((s) => s.isYou))
 const legal = computed(() => game.legal)
 const seated = computed(() => !!game.yourSeat)
-const canBuyIn = computed(() => session.balance >= POKER_RULES.buyIn)
+const canBuyIn = computed(() => game.canBuyIn)
 const inHandNow = computed(() => pinned.value.phase !== 'WAITING' && !!pinned.value.handId)
 
 const ACTION: Record<PokerActionType, string> = {
@@ -386,11 +386,23 @@ onMounted(() => game.resume())
             variant="primary"
             size="lg"
             :disabled="!canBuyIn || !snap.seats.some((s) => !s.playerId)"
-            :sub="`${format(POKER_RULES.buyIn)} chips`"
+            :sub="`${format(game.buyInAmount)} chips`"
             @click="sit()"
             >Take a seat</ActionButton
           >
           <ActionButton variant="secondary" size="lg" @click="tablesOpen = true">Other tables</ActionButton>
+          <label class="pk-buyin">
+            <span class="pk-buyin__label tabular">Buy-in {{ format(game.buyInAmount) }}</span>
+            <input
+              v-model.number="game.buyIn"
+              class="pk-slider"
+              type="range"
+              :min="POKER_RULES.minBuyIn"
+              :max="POKER_RULES.maxBuyIn"
+              :step="POKER_RULES.bigBlind * 5"
+              :disabled="!canBuyIn"
+            />
+          </label>
         </div>
 
         <div v-else class="pk-dock">
@@ -404,6 +416,7 @@ onMounted(() => game.resume())
             </div>
             <div class="pk-hand__text">
               <p class="pk-hand__name">{{ handNote }}</p>
+              <button v-if="game.yourSeat?.sittingOut" type="button" class="pk-leave" @click="game.comeBack()">I'm back</button>
               <button type="button" class="pk-leave" :disabled="!!game.yourSeat?.leaving" @click="game.leave()">
                 {{ game.yourSeat?.leaving ? 'Leaving after this hand' : 'Leave table' }}
               </button>
@@ -487,8 +500,11 @@ onMounted(() => game.resume())
       </p>
       <h3>Buying in</h3>
       <p>
-        A seat costs {{ format(POKER_RULES.buyIn) }} chips ({{ POKER_RULES.buyIn / POKER_RULES.bigBlind }} big blinds). Leaving returns your
-        stack to your balance; mid-hand, you leave once it ends.
+        Buy in for {{ format(POKER_RULES.minBuyIn) }} to {{ format(POKER_RULES.maxBuyIn) }} chips ({{
+          POKER_RULES.minBuyIn / POKER_RULES.bigBlind
+        }}
+        to {{ POKER_RULES.maxBuyIn / POKER_RULES.bigBlind }} big blinds). Leaving returns your stack to your balance; mid-hand, you leave
+        once it ends.
       </p>
       <h3>Acting</h3>
       <ul>
@@ -500,6 +516,7 @@ onMounted(() => game.resume())
           You have {{ POKER_RULES.actionMs / 1000 }} seconds ({{ POKER_RULES.headsUpActionMs / 1000 }} heads-up); then your hand checks if
           it can, otherwise folds.
         </li>
+        <li>Let the clock run out {{ POKER_RULES.missedHands }} hands in a row and you sit out until you come back.</li>
       </ul>
       <h3>Showdown</h3>
       <p>
@@ -535,7 +552,7 @@ onMounted(() => game.resume())
       </ul>
       <button type="button" class="btn btn-ghost w-full" @click="newTable()"><Plus :size="16" aria-hidden="true" /> New table</button>
       <p class="pk-tables__note">
-        Joining buys in for {{ format(POKER_RULES.buyIn) }} chips. You can sit at several tables; only the one on screen is in play.
+        Joining buys in for {{ format(game.buyInAmount) }} chips. You can sit at several tables; only the one on screen is in play.
       </p>
     </div>
   </SlideOver>
@@ -965,6 +982,19 @@ onMounted(() => game.resume())
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.2;
+}
+.pk-buyin {
+  display: grid;
+  gap: 0.25rem;
+  width: min(100%, 18rem);
+  justify-items: center;
+}
+.pk-buyin__label {
+  font-size: 0.8125rem;
+  color: var(--c-muted);
+}
+.pk-buyin .pk-slider {
+  width: 100%;
 }
 .pk-leave {
   justify-self: start;

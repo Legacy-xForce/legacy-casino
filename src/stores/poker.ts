@@ -28,6 +28,8 @@ export const POKER_RULES = {
   minBuyIn: 400,
   maxBuyIn: 2000,
   seats: 10,
+  /** Hands in a row let run out of time before the seat sits out. */
+  missedHands: 3,
   /** Per action at 3+ players; heads-up gets longer. */
   actionMs: 10_000,
   headsUpActionMs: 15_000,
@@ -44,7 +46,15 @@ interface SeatMeta {
   /** Joined mid-hand: plays from the next hand. */
   waiting: boolean
   leaving: boolean
+  /** Keeps the seat and stack but is not dealt in. */
+  sittingOut: boolean
+  /** Consecutive hands in which your clock ran out. */
+  missed: number
+  /** Your clock ran out in the current hand and you have not acted since. */
+  timedOut: boolean
 }
+
+const EMPTY_SEAT = { stack: 0, waiting: false, leaving: false, sittingOut: false, missed: 0, timedOut: false } as const
 
 interface TableRuntime {
   id: string
@@ -71,7 +81,7 @@ export const usePokerStore = defineStore('poker', () => {
       id: table.id,
       name: table.name,
       blinds: table.blinds,
-      seats: table.seats.map((seat) => ({ seat: seat.index, userId: seat.userId, stack: seat.stack, waiting: false, leaving: false })),
+      seats: table.seats.map((seat) => ({ ...EMPTY_SEAT, seat: seat.index, userId: seat.userId, stack: seat.stack })),
       button: table.buttonIndex,
       handNo: 120 + index * 37,
       hand: null,
@@ -80,6 +90,13 @@ export const usePokerStore = defineStore('poker', () => {
   ) as Ref<TableRuntime[]>
   const activeTableId = ref(tables.value[0]!.id)
   const pumping = ref(false)
+  /** What your next seat will cost; `buyInFor` keeps it inside the table limits and your balance. */
+  const buyIn = ref<number>(POKER_RULES.buyIn)
+  const buyInAmount = computed(() => {
+    const wanted = Math.min(POKER_RULES.maxBuyIn, Math.max(POKER_RULES.minBuyIn, Math.round(buyIn.value)))
+    return Math.min(wanted, session.balance)
+  })
+  const canBuyIn = computed(() => session.balance >= POKER_RULES.minBuyIn)
   const now = ref(Date.now())
   /** Whose turn it is, published only when nothing is animating. */
   const turn = shallowRef<{ seat: number; deadline: number; timeoutMs: number; legal: PokerLegal } | null>(null)
@@ -239,6 +256,7 @@ export const usePokerStore = defineStore('poker', () => {
       setTimeout(() => {
         if (!stillCurrent()) return
         turn.value = null
+        meta.timedOut = true
         hand.timeout()
         table.result = 'Time ran out.'
         void pump()
@@ -260,7 +278,7 @@ export const usePokerStore = defineStore('poker', () => {
   }
 
   function eligibleSeats(table: TableRuntime) {
-    return table.seats.filter((s) => s.userId && !s.leaving && s.stack > 0)
+    return table.seats.filter((s) => s.userId && !s.leaving && !s.sittingOut && s.stack > 0)
   }
 
   function maybeStartHand(table: TableRuntime) {
@@ -296,7 +314,14 @@ export const usePokerStore = defineStore('poker', () => {
         if (meta.stack > 0) session.applyDelta(meta.stack, `Poker cash-out · ${table.name}`)
         table.result = meta.stack > 0 ? `You left with ${meta.stack.toLocaleString()} chips.` : 'You are out of chips.'
         clearSeat(meta)
-      } else if (meta.userId !== YOU.id && meta.stack < POKER_RULES.bigBlind) {
+      } else if (meta.userId === YOU.id) {
+        meta.missed = meta.timedOut ? meta.missed + 1 : 0
+        meta.timedOut = false
+        if (meta.missed >= POKER_RULES.missedHands) {
+          meta.sittingOut = true
+          table.result = 'You are sitting out. Your chips stay at the table.'
+        }
+      } else if (meta.stack < POKER_RULES.bigBlind) {
         meta.stack = POKER_RULES.buyIn // mock rebuy
       }
     }
@@ -304,9 +329,7 @@ export const usePokerStore = defineStore('poker', () => {
 
   function clearSeat(meta: SeatMeta) {
     meta.userId = undefined
-    meta.stack = 0
-    meta.leaving = false
-    meta.waiting = false
+    Object.assign(meta, EMPTY_SEAT)
   }
 
   function nextButton(table: TableRuntime, players: SeatMeta[]): number {
@@ -322,7 +345,7 @@ export const usePokerStore = defineStore('poker', () => {
     const players = eligibleSeats(table)
     table.button = nextButton(table, players)
     table.handNo += 1
-    table.result = ''
+    if (!table.seats.some((s) => s.userId === YOU.id && s.sittingOut)) table.result = ''
     const timeoutMs = players.length === 2 ? POKER_RULES.headsUpActionMs : POKER_RULES.actionMs
     const handId = `${table.id}-${table.handNo}`
     table.hand = markRaw(
@@ -454,11 +477,12 @@ export const usePokerStore = defineStore('poker', () => {
     const table = rawTable(tableId)
     if (!table || table.seats.some((seat) => seat.userId === YOU.id)) return
     const seat = table.seats.find((item) => !item.userId && (index === undefined || item.seat === index))
-    if (!seat || POKER_RULES.buyIn > session.balance) return
-    session.applyDelta(-POKER_RULES.buyIn, `Poker buy-in · ${table.name}`)
+    if (!seat || !canBuyIn.value) return
+    const chips = buyInAmount.value
+    session.applyDelta(-chips, `Poker buy-in · ${table.name}`)
+    Object.assign(seat, EMPTY_SEAT)
     seat.userId = YOU.id
-    seat.stack = POKER_RULES.buyIn
-    seat.leaving = false
+    seat.stack = chips
     seat.waiting = !!table.hand
     // An empty table: two regulars sit down so there is a game.
     if (eligibleSeats(table).length < 2) {
@@ -467,7 +491,7 @@ export const usePokerStore = defineStore('poker', () => {
       const free = table.seats.filter((s) => !s.userId)
       regulars.forEach((user, i) => {
         const target = free[i * 3] ?? free[i]
-        if (target) Object.assign(target, { userId: user.id, stack: POKER_RULES.buyIn, waiting: false, leaving: false })
+        if (target) Object.assign(target, EMPTY_SEAT, { userId: user.id, stack: POKER_RULES.buyIn })
       })
     }
     if (activeTableId.value !== tableId) selectTable(tableId)
@@ -507,7 +531,7 @@ export const usePokerStore = defineStore('poker', () => {
       id,
       name: `Table ${tables.value.length + 1} · New table`,
       blinds: '5 / 10',
-      seats: Array.from({ length: POKER_RULES.seats }, (_, seat) => ({ seat, stack: 0, waiting: false, leaving: false })),
+      seats: Array.from({ length: POKER_RULES.seats }, (_, seat) => ({ ...EMPTY_SEAT, seat })),
       button: 0,
       handNo: 0,
       hand: null,
@@ -531,10 +555,26 @@ export const usePokerStore = defineStore('poker', () => {
       ok = to >= l.maxRaiseTo && l.allIn ? hand.act(l.seat, 'all-in') : hand.act(l.seat, l.raiseKind, to)
     } else ok = hand.act(l.seat, action)
     if (!ok) return false
-    if (!yourSeat.value?.leaving) table.result = ''
+    const mine = yourSeat.value!
+    mine.timedOut = false
+    mine.missed = 0
+    if (!mine.leaving) table.result = ''
     turn.value = null
     void pump()
     return true
+  }
+
+  /** Return from sitting out; you are dealt in from the next hand. */
+  function comeBack() {
+    const table = activeTable.value
+    const seat = yourSeat.value
+    if (!table || !seat?.sittingOut) return
+    seat.sittingOut = false
+    seat.missed = 0
+    seat.waiting = !!table.hand
+    table.result = ''
+    shown.value = { ...shown.value, result: '' }
+    if (!table.hand && !pumping.value) onIdle()
   }
 
   return {
@@ -557,5 +597,9 @@ export const usePokerStore = defineStore('poker', () => {
     leave,
     createTable,
     act,
+    comeBack,
+    buyIn,
+    buyInAmount,
+    canBuyIn,
   }
 })
