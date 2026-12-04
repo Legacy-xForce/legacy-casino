@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSeededRng, type Rng } from '../rng'
 import { CALIBRATION } from './calibration'
-import { bonusCost, configFingerprint, EXPLOSIVO_CONFIG, PAY_UNITS_PER_STAKE, type ExplosivoConfig } from './config'
+import { bonusCost, configFingerprint, EXPLOSIVO_CONFIG, ladderFor, meterLevel, PAY_UNITS_PER_STAKE, triggerAward, type ExplosivoConfig } from './config'
 import { createEngine } from './evaluate'
 import { buyBonus, engineFor, simulateFeature, simulateRound, spin } from './spin'
 import type { Grid, HoleGrid, RoundOutcome, SymbolId } from './types'
@@ -119,21 +119,24 @@ describe('avalanche', () => {
     expect(steps).toBeGreaterThan(100)
   })
 
-  it('climbs the ladder once per winning resolution, resetting each paid spin', () => {
+  it('climbs the ladder once per avalanche, starting over on every spin', () => {
     for (const round of sample) {
-      expect(round.spins[0]!.ladderStart).toBe(0)
       for (const result of round.spins) {
-        const ladder = result.free ? EXPLOSIVO_CONFIG.ladder.free : EXPLOSIVO_CONFIG.ladder.base
-        let index = result.ladderStart
-        for (const step of result.steps) {
-          expect(step.ladderIndex).toBe(index)
-          expect(step.multiplier).toBe(ladder[index])
-          expect(step.nextLadderIndex).toBe(Math.min(ladder.length - 1, index + 1 + step.wilds.length * EXPLOSIVO_CONFIG.wilds.ladderBonus))
-          index = step.nextLadderIndex
-        }
-        expect(result.ladderEnd).toBe(index)
+        const ladder = ladderFor(result.level)
+        result.steps.forEach((step, k) => {
+          expect(step.ladderIndex).toBe(Math.min(k, ladder.length - 1))
+          expect(step.multiplier).toBe(ladder[step.ladderIndex])
+          expect(step.nextLadderIndex).toBe(Math.min(k + 1, ladder.length - 1))
+        })
       }
     }
+  })
+
+  it('doubles on every step, and doubles the whole ladder per meter level', () => {
+    expect(EXPLOSIVO_CONFIG.ladder).toEqual([1, 2, 4, 8, 16, 32])
+    expect(ladderFor(0)).toEqual([...EXPLOSIVO_CONFIG.ladder])
+    expect(ladderFor(1)).toEqual([2, 4, 8, 16, 32, 64])
+    expect(ladderFor(EXPLOSIVO_CONFIG.meter.levels).at(-1)).toBe(1024)
   })
 
   it('is reproducible from its seed, and the fast path matches it draw for draw', () => {
@@ -148,19 +151,64 @@ describe('avalanche', () => {
 })
 
 describe('explosivo wilds', () => {
-  const round = findRound('wild', (r) => r.spins[0]!.steps.some((step) => step.wilds.length > 0))
-  const step = round.spins[0]!.steps.find((s) => s.wilds.length > 0)!
+  const sample = rounds(1500, 'blast')
+  const steps = sample.flatMap((round) => round.spins.flatMap((result) => result.steps))
+  const same = (a: { col: number; row: number }, b: { col: number; row: number }) => a.col === b.col && a.row === b.row
 
-  it('appear inside the calavera cluster that created them, one per cluster', () => {
+  it('all explode in the avalanche in which they show', () => {
+    let detonations = 0
+    for (const step of steps) {
+      const showing = step.grid.flatMap((column, col) => column.flatMap((symbol, row) => (symbol === 'wild' ? [{ col, row }] : [])))
+      expect(step.detonated).toEqual(showing)
+      detonations += showing.length
+      // Only a wild created in this step is left standing.
+      for (const [col, column] of step.holes.entries()) {
+        column.forEach((symbol, row) => {
+          if (symbol === 'wild') expect(step.wilds.some((wild) => same(wild, { col, row }))).toBe(true)
+        })
+      }
+    }
+    expect(detonations).toBeGreaterThan(50)
+  })
+
+  it('clear the 3×3 around them, sparing top skulls and scatters', () => {
+    let spared = 0
+    for (const step of steps) {
+      const clusterCells = step.clusters.flatMap((cluster) => cluster.cells)
+      const near = (cell: { col: number; row: number }) => step.detonated.some((w) => Math.abs(w.col - cell.col) <= 1 && Math.abs(w.row - cell.row) <= 1)
+      for (const cell of step.blasted) expect(near(cell)).toBe(true)
+      for (let col = 0; col < 5; col += 1) {
+        for (let row = 0; row < 5; row += 1) {
+          const cell = { col, row }
+          const symbol = step.grid[col]![row]!
+          const gone = step.removed.some((r) => same(r, cell))
+          if (clusterCells.some((c) => same(c, cell))) continue
+          if (!near(cell)) expect(gone).toBe(false)
+          else if (EXPLOSIVO_CONFIG.wilds.spares.includes(symbol) && symbol !== 'wild') {
+            expect(gone).toBe(false)
+            spared += 1
+          } else expect(gone).toBe(true)
+        }
+      }
+    }
+    expect(spared).toBeGreaterThan(10)
+  })
+
+  it('make an avalanche of their own when nothing pays', () => {
+    const alone = steps.find((step) => step.clusters.length === 0)!
+    expect(alone.win).toBe(0)
+    expect(alone.detonated.length).toBeGreaterThan(0)
+    expect(alone.nextLadderIndex).toBe(Math.min(alone.ladderIndex + 1, EXPLOSIVO_CONFIG.ladder.length - 1))
+  })
+
+  it('are created one per winning calavera cluster, in place of one of its skulls', () => {
+    const step = steps.find((s) => s.wilds.length > 0)!
     const calaveras = step.clusters.filter((cluster) => cluster.symbol === 'calavera')
     expect(step.wilds).toHaveLength(calaveras.length)
     for (const wild of step.wilds) {
-      expect(calaveras.some((cluster) => cluster.cells.some((cell) => cell.col === wild.col && cell.row === wild.row))).toBe(true)
+      expect(calaveras.some((cluster) => cluster.cells.some((cell) => same(cell, wild)))).toBe(true)
+      expect(step.grid[wild.col]![wild.row]).toBe('calavera')
     }
-  })
-
-  it('add exactly one extra ladder step per wild', () => {
-    expect(step.nextLadderIndex - step.ladderIndex).toBe(Math.min(1 + step.wilds.length, EXPLOSIVO_CONFIG.ladder.base.length - 1 - step.ladderIndex))
   })
 
   it('can be switched off by config', () => {
@@ -168,30 +216,57 @@ describe('explosivo wilds', () => {
     for (const r of rounds(300, 'wild-off', { config: off })) {
       for (const s of r.spins) for (const st of s.steps) {
         expect(st.wilds).toEqual([])
-        expect(st.nextLadderIndex).toBe(Math.min(st.ladderIndex + 1, (s.free ? off.ladder.free : off.ladder.base).length - 1))
+        expect(st.detonated).toEqual([])
+        expect(st.clusters.length).toBeGreaterThan(0)
       }
     }
-    const noBonus: ExplosivoConfig = { ...EXPLOSIVO_CONFIG, wilds: { ...EXPLOSIVO_CONFIG.wilds, ladderBonus: 0 } }
-    const r = findRound('wild', (x) => x.spins[0]!.steps.some((s) => s.wilds.length > 0), noBonus)
-    const s = r.spins[0]!.steps.find((x) => x.wilds.length > 0)!
-    expect(s.nextLadderIndex).toBe(Math.min(s.ladderIndex + 1, noBonus.ladder.base.length - 1))
+  })
+
+  it('refuses a config in which explosions could destroy scatters', () => {
+    expect(() => createEngine({ ...EXPLOSIVO_CONFIG, wilds: { ...EXPLOSIVO_CONFIG.wilds, spares: ['calavera'] } })).toThrow(RangeError)
   })
 })
 
 describe('free spins', () => {
   const triggered = findRound('feature', (r) => r.freeSpins > 0)
 
-  it('three scatters award ten, played without stake on a ladder that never resets', () => {
+  it('award more for more scatters: 10, 12, 14', () => {
+    expect([2, 3, 4, 5].map((n) => triggerAward(n))).toEqual([0, 10, 12, 14])
     const paid = triggered.spins[0]!
     expect(paid.scatters.length).toBeGreaterThanOrEqual(3)
-    expect(paid.freeSpinsAwarded).toBe(10)
+    expect(paid.freeSpinsAwarded).toBe(triggerAward(paid.scatters.length))
     expect(triggered.cost).toBe(100)
     const free = triggered.spins.slice(1)
     expect(free.length).toBe(triggered.freeSpins)
     expect(free.every((s) => s.free)).toBe(true)
-    expect(free[0]!.ladderStart).toBe(0)
-    for (let i = 1; i < free.length; i += 1) expect(free[i]!.ladderStart).toBe(free[i - 1]!.ladderEnd)
     expect(free.at(-1)!.freeSpinsLeft).toBe(0)
+  })
+
+  it('fill the meter with exploded wilds: three double the ladder and add a spin', () => {
+    expect([0, 2, 3, 5, 6, 15, 40].map((n) => meterLevel(n))).toEqual([0, 0, 1, 1, 2, 5, 5])
+    const round = findRound('upgrade', (r) => r.spins.some((s) => s.upgrade && r.spins.length > s.index + 1))
+    let wilds = 0
+    let level = 0
+    let total = 0
+    for (const result of round.spins) {
+      total += result.freeSpinsAwarded + (result.upgrade?.freeSpins ?? 0)
+      if (!result.free) {
+        expect(result).toMatchObject({ level: 0, meterWilds: 0, upgrade: null })
+        continue
+      }
+      // The ladder in play is the level reached before this spin.
+      expect(result.level).toBe(level)
+      wilds += result.steps.reduce((sum, step) => sum + step.detonated.length, 0)
+      expect(result.meterWilds).toBe(wilds)
+      if (result.capped) break
+      const reached = meterLevel(wilds)
+      if (reached > level) {
+        expect(result.upgrade!.level).toBe(reached)
+        expect(result.upgrade!.freeSpins).toBeLessThanOrEqual((reached - level) * EXPLOSIVO_CONFIG.meter.spinsPerLevel)
+      } else expect(result.upgrade).toBeNull()
+      level = reached
+    }
+    expect(total).toBe(round.freeSpins)
   })
 
   it('two scatters retrigger five, capped at fifty in total', () => {
@@ -218,8 +293,8 @@ describe('ante bet', () => {
     let plain = 0
     let ante = 0
     for (let i = 0; i < 40_000; i += 1) {
-      plain += engine.spin(createSeededRng(`ante-${i}`), 'base', 'base', 0, 0, false).scatters
-      ante += engine.spin(createSeededRng(`ante-${i}`), 'ante', 'base', 0, 0, false).scatters
+      plain += engine.spin(createSeededRng(`ante-${i}`), 'base', 0, 0, false).scatters
+      ante += engine.spin(createSeededRng(`ante-${i}`), 'ante', 0, 0, false).scatters
     }
     expect(ante / plain).toBeGreaterThan(1.1)
     expect(spin(createSeededRng('a'), { bet: 400, ante: true }).cost).toBe(500)
@@ -252,14 +327,14 @@ describe('feature buy', () => {
     const round = buyBonus(createSeededRng('buy-1'), { bet: 100, seed: 'buy-1' })
     expect(round.bonusBuy).toBe(true)
     expect(round.ante).toBe(false)
-    expect(round.cost).toBe(9340)
-    expect(bonusCost(100)).toBe(9340)
+    expect(round.cost).toBe(7910)
+    expect(bonusCost(100)).toBe(7910)
     const trigger = round.spins[0]!
     expect(trigger.free).toBe(false)
     expect(trigger.scatters.length).toBeGreaterThanOrEqual(EXPLOSIVO_CONFIG.freeSpins.trigger)
-    expect(trigger.freeSpinsAwarded).toBe(EXPLOSIVO_CONFIG.bonusBuy.award)
+    expect(trigger.freeSpinsAwarded).toBe(triggerAward(trigger.scatters.length))
     expect(round.spins.slice(1).every((s) => s.free && s.index > 0)).toBe(true)
-    expect(round.freeSpins).toBeGreaterThanOrEqual(EXPLOSIVO_CONFIG.bonusBuy.award)
+    expect(round.freeSpins).toBeGreaterThanOrEqual(EXPLOSIVO_CONFIG.freeSpins.award)
     expect(round.freeSpins).toBeLessThanOrEqual(EXPLOSIVO_CONFIG.freeSpins.maxTotal)
     expect(round.units).toBeLessThanOrEqual(EXPLOSIVO_CONFIG.maxWin * PAY_UNITS_PER_STAKE)
     expect(() => buyBonus(createSeededRng('buy-x'), { bet: 30 })).toThrow(RangeError)
@@ -279,17 +354,17 @@ describe('feature buy', () => {
     }
   })
 
-  it('prices the trigger spin plus feature from the recorded means so it cannot be farmed', () => {
-    const rtp = (CALIBRATION.buyTriggerSpin + CALIBRATION.featureMean) / EXPLOSIVO_CONFIG.bonusBuy.costMultiplier
+  it('is priced from the recorded value of a bought round so it cannot be farmed', () => {
+    const rtp = CALIBRATION.buyValue / EXPLOSIVO_CONFIG.bonusBuy.costMultiplier
     expect(rtp).toBeGreaterThanOrEqual(0.96)
     expect(rtp).toBeLessThanOrEqual(0.965)
-    // The buy uses the same free engine, so its sampled value matches the record.
+    for (const bet of EXPLOSIVO_CONFIG.betLevels) expect(bet * EXPLOSIVO_CONFIG.bonusBuy.costMultiplier).toBeCloseTo(bonusCost(bet), 6)
+    // And the engine still measures what the record says.
     const rng = createSeededRng('buy-rtp')
     let sum = 0
     const n = 20_000
     for (let i = 0; i < n; i += 1) sum += buyBonus(rng, { bet: 100 }).units / PAY_UNITS_PER_STAKE
-    // High volatility: one feature has SD ~230x, so 20k samples give ~0.017 RTP se.
-    expect(Math.abs(sum / n / EXPLOSIVO_CONFIG.bonusBuy.costMultiplier - rtp)).toBeLessThan(0.07)
+    expect(Math.abs(sum / n - CALIBRATION.buyValue)).toBeLessThan((4.5 * CALIBRATION.buySd) / Math.sqrt(n))
   }, 30_000)
 })
 
@@ -322,7 +397,7 @@ describe('return to player', () => {
       let sumSq = 0
       let triggers = 0
       for (let i = 0; i < n; i += 1) {
-        const result = engine.spin(rng, mode, 'base', 0, 0, false)
+        const result = engine.spin(rng, mode, 0, 0, false)
         const x = result.units / PAY_UNITS_PER_STAKE
         sum += x
         sumSq += x * x
@@ -336,12 +411,17 @@ describe('return to player', () => {
     }
   })
 
-  it('reproduces the feature value (seeded, 15k features)', () => {
+  it('reproduces the feature value (seeded, 15k ten-spin and longer features)', () => {
+    // Features from a real spread of triggers: play paid spins until each one triggers.
     const m = 15_000
     let sum = 0
-    for (let i = 0; i < m; i += 1) sum += simulateFeature(rng, 0, engine).units / PAY_UNITS_PER_STAKE
-    expect(Math.abs(sum / m - CALIBRATION.featureMean)).toBeLessThan((4.5 * CALIBRATION.featureSd) / Math.sqrt(m))
-  })
+    for (let i = 0; i < m; i += 1) {
+      const paid = engine.spin(rng, 'base', 0, 0, false, EXPLOSIVO_CONFIG.freeSpins.trigger)
+      sum += simulateFeature(rng, paid.units, triggerAward(paid.scatters) || 10, engine).units / PAY_UNITS_PER_STAKE
+    }
+    // Forced triggers carry slightly different awards from natural ones, so allow a little more.
+    expect(Math.abs(sum / m - CALIBRATION.featureMean)).toBeLessThan((4.5 * CALIBRATION.featureSd) / Math.sqrt(m) + 2)
+  }, 30_000)
 
   it('never pays more than 2,000× in a seeded run of 200k full rounds', () => {
     const local = createEngine()

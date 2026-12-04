@@ -6,7 +6,7 @@
  * before anything is drawn (outcome first).
  */
 import type { Rng } from '../rng'
-import { bonusCost, EXPLOSIVO_CONFIG, PAY_UNITS_PER_STAKE, spinCost, type ExplosivoConfig } from './config'
+import { bonusCost, EXPLOSIVO_CONFIG, meterLevel, PAY_UNITS_PER_STAKE, spinCost, triggerAward, type ExplosivoConfig } from './config'
 import { createEngine, type Engine } from './evaluate'
 import type { RoundOutcome, SpinOutcome, SpinParams, WinTier } from './types'
 
@@ -33,48 +33,72 @@ function nextRoundId(): string {
   return `ex-${Date.now().toString(36)}-${roundCounter.toString(36)}`
 }
 
+/**
+ * Bookkeeping after one free spin: the meter first (its spins and its next level),
+ * then the retrigger, both under the round's free-spin cap.
+ */
+function afterFreeSpin(flat: { scatters: number; exploded: number; capped: boolean }, state: { awarded: number; left: number; wilds: number; level: number }, config: ExplosivoConfig) {
+  const rules = config.freeSpins
+  state.wilds += flat.exploded
+  let upgrade: { level: number; freeSpins: number } | null = null
+  let retrigger = 0
+  if (!flat.capped) {
+    const level = meterLevel(state.wilds, config)
+    if (level > state.level) {
+      const freeSpins = Math.min((level - state.level) * config.meter.spinsPerLevel, rules.maxTotal - state.awarded)
+      upgrade = { level, freeSpins }
+      state.level = level
+      state.awarded += freeSpins
+      state.left += freeSpins
+    }
+    if (flat.scatters >= rules.retrigger) {
+      retrigger = Math.min(rules.retriggerAward, rules.maxTotal - state.awarded)
+      state.awarded += retrigger
+      state.left += retrigger
+    }
+  } else {
+    state.left = 0
+  }
+  return { upgrade, retrigger }
+}
+
 /** Records the opening spin, plays every free spin it leads to and totals the round. */
 function playRound(
   rng: Rng,
   opening: ReturnType<Engine['spin']>,
-  openingAward: number,
   entry: { bet: number; ante: boolean; cost: number; bonusBuy: boolean; roundId?: string; seed?: string | null },
   config: ExplosivoConfig,
 ): RoundOutcome {
   const engine = engineFor(config)
-  const rules = config.freeSpins
   const spins: SpinOutcome[] = []
+  const openingAward = opening.capped ? 0 : triggerAward(opening.scatters, config)
+  const state = { awarded: openingAward, left: openingAward, wilds: 0, level: 0 }
 
   let units = 0
-  let awarded = openingAward
-  let left = openingAward
   let capped = opening.capped
-  let ladder = 0
 
-  const record = (free: boolean, flat: ReturnType<Engine['spin']>, award: number) => {
+  const record = (free: boolean, flat: ReturnType<Engine['spin']>, award: number, upgrade: SpinOutcome['upgrade']) => {
     units += flat.units
     spins.push({
       ...flat.detail!,
       index: spins.length,
       free,
       freeSpinsAwarded: award,
-      freeSpinsLeft: left,
+      freeSpinsLeft: state.left,
+      meterWilds: state.wilds,
+      upgrade,
       roundWin: units,
     })
   }
 
-  record(false, opening, openingAward)
+  record(false, opening, openingAward, null)
 
-  while (left > 0 && !capped) {
-    left -= 1
-    const flat = engine.spin(rng, 'free', 'free', ladder, units, true)
-    ladder = flat.ladderEnd
+  while (state.left > 0 && !capped) {
+    state.left -= 1
+    const flat = engine.spin(rng, 'free', state.level, units, true)
     capped = flat.capped
-    const award = !capped && flat.scatters >= rules.retrigger ? Math.min(rules.retriggerAward, rules.maxTotal - awarded) : 0
-    awarded += award
-    left += award
-    if (capped) left = 0
-    record(true, flat, award)
+    const { upgrade, retrigger } = afterFreeSpin(flat, state, config)
+    record(true, flat, retrigger, upgrade)
   }
 
   const { bet } = entry
@@ -92,7 +116,7 @@ function playRound(
     multiplier,
     tier: winTier(multiplier, config),
     capped,
-    freeSpins: awarded,
+    freeSpins: state.awarded,
   }
 }
 
@@ -104,17 +128,16 @@ export function spin(rng: Rng, params: SpinParams, config: ExplosivoConfig = EXP
   const { bet, roundId, seed } = params
   const ante = params.ante ?? false
   checkBet(bet, config)
-  const rules = config.freeSpins
-  const paid = engineFor(config).spin(rng, ante ? 'ante' : 'base', 'base', 0, 0, true)
-  const award = !paid.capped && paid.scatters >= rules.trigger ? Math.min(rules.award, rules.maxTotal) : 0
-  return playRound(rng, paid, award, { bet, ante, cost: spinCost(bet, ante, config), bonusBuy: false, roundId, seed }, config)
+  const paid = engineFor(config).spin(rng, ante ? 'ante' : 'base', 0, 0, true)
+  return playRound(rng, paid, { bet, ante, cost: spinCost(bet, ante, config), bonusBuy: false, roundId, seed }, config)
 }
 
 /**
  * Buy the free-spin feature. Like the source game's Feature Buy, the purchase
  * plays one spin that lands the scatters and hands over the bonus; the free-spin
- * round then runs with the same ladder, retriggers and cap as a natural trigger.
- * The scatters are part of the first drop, so the trigger is what the player sees.
+ * round then runs with the same awards, meter, retriggers and cap as a natural
+ * trigger. The scatters are part of the first drop, so the trigger is what the
+ * player sees.
  */
 export function buyBonus(
   rng: Rng,
@@ -123,59 +146,37 @@ export function buyBonus(
 ): RoundOutcome {
   const { bet, roundId, seed } = params
   checkBet(bet, config)
-  const rules = config.freeSpins
-  const trigger = engineFor(config).spin(rng, 'base', 'base', 0, 0, true, rules.trigger)
-  const award = trigger.capped ? 0 : Math.min(config.bonusBuy.award, rules.maxTotal)
-  return playRound(rng, trigger, award, { bet, ante: false, cost: bonusCost(bet, config), bonusBuy: true, roundId, seed }, config)
+  const trigger = engineFor(config).spin(rng, 'base', 0, 0, true, config.freeSpins.trigger)
+  return playRound(rng, trigger, { bet, ante: false, cost: bonusCost(bet, config), bonusBuy: true, roundId, seed }, config)
+}
+
+/**
+ * A free-spin round without building any objects, from `roundUnits` already won and
+ * `award` spins. Used by the calibration and the RTP test.
+ */
+export function simulateFeature(rng: Rng, roundUnits: number, award: number, engine: Engine = engineFor()): { units: number; capped: boolean; freeSpins: number; level: number } {
+  const { config } = engine
+  const state = { awarded: award, left: award, wilds: 0, level: 0 }
+  let units = 0
+  let capped = false
+  while (state.left > 0 && !capped) {
+    state.left -= 1
+    const flat = engine.spin(rng, 'free', state.level, roundUnits + units, false)
+    units += flat.units
+    capped = flat.capped
+    afterFreeSpin(flat, state, config)
+  }
+  return { units, capped, freeSpins: state.awarded, level: state.level }
 }
 
 /**
  * The same round without building any objects: total win in units and whether the
- * feature ran. Used by the calibration and the RTP test; must match `spin()` draw for draw.
+ * feature ran. Must match `spin()` draw for draw.
  */
 export function simulateRound(rng: Rng, ante: boolean, engine: Engine = engineFor()): { units: number; triggered: boolean; capped: boolean; freeSpins: number } {
-  const rules = engine.config.freeSpins
-  const paid = engine.spin(rng, ante ? 'ante' : 'base', 'base', 0, 0, false)
-  let units = paid.units
-  let capped = paid.capped
-  let left = !capped && paid.scatters >= rules.trigger ? Math.min(rules.award, rules.maxTotal) : 0
-  const triggered = left > 0
-  let awarded = left
-  let ladder = 0
-  while (left > 0 && !capped) {
-    left -= 1
-    const flat = engine.spin(rng, 'free', 'free', ladder, units, false)
-    ladder = flat.ladderEnd
-    units += flat.units
-    capped = flat.capped
-    if (!capped && flat.scatters >= rules.retrigger) {
-      const award = Math.min(rules.retriggerAward, rules.maxTotal - awarded)
-      awarded += award
-      left += award
-    }
-  }
-  return { units, triggered, capped, freeSpins: awarded }
-}
-
-/** Only the free-spin feature, starting with `startUnits` already won (for the cap). */
-export function simulateFeature(rng: Rng, startUnits: number, engine: Engine = engineFor()): { units: number; capped: boolean; freeSpins: number } {
-  const rules = engine.config.freeSpins
-  let left = Math.min(rules.award, rules.maxTotal)
-  let awarded = left
-  let units = 0
-  let capped = false
-  let ladder = 0
-  while (left > 0 && !capped) {
-    left -= 1
-    const flat = engine.spin(rng, 'free', 'free', ladder, startUnits + units, false)
-    ladder = flat.ladderEnd
-    units += flat.units
-    capped = flat.capped
-    if (!capped && flat.scatters >= rules.retrigger) {
-      const award = Math.min(rules.retriggerAward, rules.maxTotal - awarded)
-      awarded += award
-      left += award
-    }
-  }
-  return { units, capped, freeSpins: awarded }
+  const paid = engine.spin(rng, ante ? 'ante' : 'base', 0, 0, false)
+  const award = paid.capped ? 0 : triggerAward(paid.scatters, engine.config)
+  if (!award) return { units: paid.units, triggered: false, capped: paid.capped, freeSpins: 0 }
+  const feature = simulateFeature(rng, paid.units, award, engine)
+  return { units: paid.units + feature.units, triggered: true, capped: feature.capped, freeSpins: feature.freeSpins }
 }

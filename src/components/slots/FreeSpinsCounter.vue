@@ -11,7 +11,16 @@ const props = defineProps<{
   left: number
   /** The free spin on screen (1, 2, …), or 0 before the first. */
   spin: number
+  /** Wild meter: level reached, wilds collected, wilds per level and levels there are. */
+  level: number
+  wilds: number
+  perLevel: number
+  levels: number
 }>()
+
+/** Lamps lit towards the next level. */
+const lit = computed(() => (props.level >= props.levels ? props.perLevel : Math.max(0, Math.min(props.perLevel, props.wilds - props.level * props.perLevel))))
+const maxed = computed(() => props.level >= props.levels)
 
 const total = computed(() => props.spin + props.left)
 const last = computed(() => props.spin > 0 && props.left === 0)
@@ -31,6 +40,14 @@ const last = computed(() => props.spin > 0 && props.left === 0)
     <span class="counter__bar" aria-hidden="true">
       <span :style="{ transform: `scaleX(${total ? spin / total : 0})` }" />
     </span>
+    <div class="counter__meter" :class="{ 'is-up': level > 0 }">
+      <span class="counter__meter-label">Wild meter</span>
+      <span class="counter__lamps" aria-hidden="true">
+        <i v-for="lamp in perLevel" :key="lamp" :class="{ 'is-lit': lamp <= lit }" />
+      </span>
+      <strong class="counter__boost tabular">×{{ 2 ** level }}</strong>
+      <span class="sr-only">{{ maxed ? 'Meter full' : `${lit} of ${perLevel} wilds to the next double` }}</span>
+    </div>
   </div>
 </template>
 
@@ -118,6 +135,55 @@ const last = computed(() => props.spin > 0 && props.left === 0)
   transform-origin: left;
   transition: transform 300ms var(--ease-out-quint);
 }
+.counter__meter {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  align-items: center;
+  row-gap: 0.3rem;
+  width: 100%;
+  margin-top: 0.7rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgb(167 123 255 / 0.35);
+}
+.counter__meter-label {
+  grid-column: 1 / -1;
+  justify-self: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+.counter__lamps {
+  display: inline-flex;
+  gap: 0.45rem;
+}
+.counter__lamps i {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: rgb(167 123 255 / 0.22);
+  box-shadow: inset 0 0 0 1px rgb(167 123 255 / 0.5);
+  transition:
+    background-color 220ms,
+    box-shadow 220ms;
+}
+.counter__lamps i.is-lit {
+  background: var(--c-neon-amber);
+  box-shadow: 0 0 10px 1px rgb(255 176 46 / 0.85);
+}
+.counter__boost {
+  font-size: 1.5rem;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--c-neon-ink);
+}
+.is-up .counter__boost {
+  color: var(--c-neon-amber);
+  text-shadow: 0 0 12px rgb(255 176 46 / 0.75);
+}
 
 /* Narrow or tall: one strip along the bottom of the free band. */
 @container (max-aspect-ratio: 6/5) or (max-width: 767px) {
@@ -126,11 +192,11 @@ const last = computed(() => props.spin > 0 && props.left === 0)
     right: auto;
     bottom: 0.5rem;
     left: 50%;
-    grid-template-columns: auto auto;
     grid-template-areas:
-      'label value'
-      'progress value'
-      'bar bar';
+      'label value meter'
+      'progress value meter'
+      'bar bar bar';
+    grid-template-columns: auto auto auto;
     align-items: center;
     justify-items: start;
     column-gap: 1.25rem;
@@ -142,6 +208,8 @@ const last = computed(() => props.spin > 0 && props.left === 0)
   .counter__label {
     grid-area: label;
     align-self: end;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
   }
   .counter__value {
     grid-area: value;
@@ -167,6 +235,29 @@ const last = computed(() => props.spin > 0 && props.left === 0)
     grid-area: bar;
     margin-top: 0.4rem;
   }
+  .counter__meter {
+    grid-area: meter;
+    column-gap: 0.6rem;
+    width: auto;
+    margin-top: 0;
+    padding: 0 0 0 1rem;
+    border-top: 0;
+    border-left: 1px solid rgb(167 123 255 / 0.35);
+  }
+  .counter__meter-label {
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .counter__lamps {
+    gap: 0.3rem;
+  }
+  .counter__lamps i {
+    width: 11px;
+    height: 11px;
+  }
+  .counter__boost {
+    font-size: 1.15rem;
+  }
 }
 @keyframes counter-in {
   from {
@@ -185,7 +276,8 @@ const last = computed(() => props.spin > 0 && props.left === 0)
   .counter__count {
     animation: none;
   }
-  .counter__bar span {
+  .counter__bar span,
+  .counter__lamps i {
     transition: none;
   }
 }

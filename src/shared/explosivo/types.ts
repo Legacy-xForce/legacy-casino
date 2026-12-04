@@ -46,14 +46,19 @@ export interface TileEntry {
   symbol: SymbolId
 }
 
-/** One winning resolution inside a spin, in the order it is presented. */
+/** One avalanche inside a spin, in the order it is presented. */
 export interface CascadeStep {
   /** 0-based within the spin. */
   index: number
-  /** Grid when the clusters were found. */
+  /** Grid when the step began. */
   grid: Grid
+  /** What pays. Empty when only wilds explode. */
   clusters: Cluster[]
-  /** Ladder position used for this step's pay (index into the active ladder). */
+  /** The wilds showing, which all explode in this step. */
+  detonated: Position[]
+  /** Cells only the explosions clear (the wilds included); the rest of `removed` are cluster skulls. */
+  blasted: Position[]
+  /** Ladder position used for this step's pay (index into the spin's ladder). */
   ladderIndex: number
   /** Multiplier applied to this step: `ladder[ladderIndex]`. */
   multiplier: number
@@ -61,9 +66,9 @@ export interface CascadeStep {
   pay: number
   /** `pay × multiplier`, after the round cap, in pay units. */
   win: number
-  /** Every cell that exploded (union of the clusters; shared wilds once). */
+  /** Every cell cleared: the clusters and the explosions together. */
   removed: Position[]
-  /** Explosivo Wilds left behind, at cells that were part of a calavera cluster. */
+  /** Explosivo Wilds created, in place of a skull of a calavera cluster. */
   wilds: Position[]
   /** After the explosion, before anything falls: holes are `null`, new wilds are in place. */
   holes: HoleGrid
@@ -73,7 +78,7 @@ export interface CascadeStep {
   entries: TileEntry[]
   /** Grid at rest after the refill. */
   after: Grid
-  /** Ladder position the next step (or the next free spin) starts from. */
+  /** Ladder position the next step starts from. */
   nextLadderIndex: number
   /** Running win of the round after this step, in pay units. */
   roundWin: number
@@ -94,13 +99,16 @@ export interface SpinOutcome {
   final: Grid
   /** Scatters showing on `final`. */
   scatters: Position[]
-  /** Free spins this spin awarded (initial trigger or retrigger), after the 50-spin cap. */
+  /** Free spins the scatters awarded (initial trigger or retrigger), after the 50-spin cap. */
   freeSpinsAwarded: number
-  /** Free spins still to play after this spin, award included. */
+  /** Free spins still to play after this spin, both awards included. */
   freeSpinsLeft: number
-  /** Ladder position at the start and end of this spin. */
-  ladderStart: number
-  ladderEnd: number
+  /** Meter level this spin was played at: its ladder is `ladderFor(level)`. */
+  level: number
+  /** Wilds exploded in the feature up to and including this spin (0 on the paid spin). */
+  meterWilds: number
+  /** Set when this spin filled the meter: the new level and the spins it added. */
+  upgrade: { level: number; freeSpins: number } | null
   /** Win of this spin in pay units. */
   win: number
   /** Running round win after this spin, in pay units. */
@@ -131,7 +139,7 @@ export interface RoundOutcome {
   tier: WinTier
   /** The round stopped at the maximum win (remaining cascades and free spins dropped). */
   capped: boolean
-  /** Free spins awarded over the round, retriggers included. */
+  /** Free spins awarded over the round, retriggers and meter spins included. */
   freeSpins: number
 }
 

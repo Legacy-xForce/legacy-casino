@@ -9,7 +9,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { sfx, type SfxName } from '@/audio'
 import { cascadeRate, cascadeShout } from '@/audio/cascade'
 import type { Grid, Position, SpinEvent, SymbolId } from '@/shared/explosivo'
-import { EXPLOSIVO_CONFIG } from '@/shared/explosivo/config'
+import { EXPLOSIVO_CONFIG, ladderFor } from '@/shared/explosivo/config'
 import { paintVillage, VILLAGE_ASPECT } from '@/shared/explosivo/villageArt'
 import type { PlayOptions } from '@/shared/stage'
 import { useExplosivoStore } from '@/stores/explosivo'
@@ -17,7 +17,7 @@ import ExplosivoSymbol from './explosivo/ExplosivoSymbol.vue'
 import SkeletonBand from './explosivo/SkeletonBand.vue'
 import { prefersReducedMotion, wait } from './present'
 
-type Phase = 'rest' | 'win' | 'pop' | 'spawn' | 'scatter'
+type Phase = 'rest' | 'win' | 'pop' | 'spawn' | 'scatter' | 'fuse' | 'blown'
 interface Tile {
   id: number
   symbol: SymbolId
@@ -40,7 +40,7 @@ const callout = ref<{ x: number; y: number; win: number; multiplier: number; key
 let nextId = 1
 
 /** The multiplier numbers in front of the barrels. */
-const ladder = computed(() => (game.shown.free ? EXPLOSIVO_CONFIG.ladder.free : EXPLOSIVO_CONFIG.ladder.base))
+const ladder = computed(() => (game.shown.free ? ladderFor(game.shown.level) : EXPLOSIVO_CONFIG.ladder))
 const step = computed(() => Math.min(game.shown.ladderIndex, ladder.value.length - 1))
 const village = ref<HTMLCanvasElement | null>(null)
 
@@ -61,7 +61,7 @@ function sync() {
   playing.value = []
 }
 
-const at = (cell: Position) => tiles.value.find((tile) => tile.col === cell.col && tile.row === cell.row && tile.phase !== 'pop')
+const at = (cell: Position) => tiles.value.find((tile) => tile.col === cell.col && tile.row === cell.row && tile.phase !== 'pop' && tile.phase !== 'blown')
 function sound(name: SfxName, options?: Parameters<typeof sfx.play>[1]) {
   sfx.play(name, options)
 }
@@ -138,17 +138,49 @@ async function present(event: SpinEvent, { signal }: PlayOptions) {
           tiles.value.push({ id: nextId++, symbol: 'wild', col: cell.col, row: cell.row, phase: 'spawn', instant: still, delay: 0 })
         }
         playing.value = event.positions.map((cell) => cell.col)
-        sound('wild-boom')
-        sound('voice-ay')
+        sound('tile-flip', { rate: 0.72 })
         await pause(420, 200)
         for (const tile of tiles.value) if (tile.phase === 'spawn') tile.phase = 'rest'
+        break
+      }
+
+      case 'BLAST': {
+        callout.value = null
+        for (const cell of event.positions) {
+          const tile = at(cell)
+          if (tile) tile.phase = 'fuse'
+        }
+        playing.value = [...new Set(event.removed.map((cell) => cell.col))]
+        sound('tile-flip', { rate: 1.5 })
+        await pause(460, 300)
+        if (signal.aborted) break
+        sound('wild-boom')
+        sound('voice-ay')
+        for (const cell of event.removed) {
+          const tile = at(cell)
+          if (tile) {
+            tile.instant = still
+            tile.phase = 'blown'
+          }
+        }
+        await pause(320, 0)
+        break
+      }
+
+      case 'UPGRADE': {
+        // The view shows the banner over either board.
+        playing.value = ALL_COLUMNS
+        sound('multiplier-up', { rate: 1.2 })
+        sound('voice-ayayay')
+        await pause(2000, 1400)
+        playing.value = []
         break
       }
 
       case 'DROP': {
         callout.value = null
         playing.value = []
-        tiles.value = tiles.value.filter((tile) => tile.phase !== 'pop')
+        tiles.value = tiles.value.filter((tile) => tile.phase !== 'pop' && tile.phase !== 'blown')
         for (const tile of tiles.value) tile.phase = 'rest'
         const moving = event.falls.map((fall) => ({ fall, tile: at({ col: fall.col, row: fall.fromRow }) }))
         for (const { fall, tile } of moving) {
@@ -282,7 +314,7 @@ watch(
     <div class="ex-board__band">
       <SkeletonBand :playing="playing" />
     </div>
-    <ol class="ex-ladder" :class="{ 'ex-ladder--long': ladder.length > 7 }">
+    <ol class="ex-ladder" :class="{ 'ex-ladder--long': ladder[ladder.length - 1]! >= 128 }">
       <li v-for="(value, i) in ladder" :key="`${i}-${value}`" class="ex-ladder__step tabular" :class="{ 'is-live': i === step, 'is-past': i < step }">×{{ value }}</li>
     </ol>
   </div>
@@ -419,6 +451,33 @@ watch(
   transform: scale(0.2) rotate(-12deg);
   opacity: 0;
 }
+.ex-tile.is-fuse .ex-tile__face {
+  transform: scale(1.3);
+  filter: brightness(1.35) drop-shadow(0 0 10px #fff) drop-shadow(0 0 18px var(--c-gold));
+  animation: ex-fuse 120ms linear infinite;
+}
+.ex-tile.is-blown .ex-tile__face {
+  animation: ex-blown 300ms ease-out forwards;
+}
+@keyframes ex-fuse {
+  25% {
+    rotate: -7deg;
+  }
+  75% {
+    rotate: 7deg;
+  }
+}
+@keyframes ex-blown {
+  35% {
+    transform: scale(1.45);
+    filter: brightness(2.4) drop-shadow(0 0 20px var(--c-gold));
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.2) rotate(40deg);
+    opacity: 0;
+  }
+}
 .ex-tile.is-spawn .ex-tile__face {
   animation: ex-spawn 420ms ease-out;
   filter: brightness(1.2) drop-shadow(0 0 16px var(--c-gold));
@@ -481,8 +540,13 @@ watch(
     transition: none;
   }
   .ex-tile.is-spawn .ex-tile__face,
+  .ex-tile.is-fuse .ex-tile__face,
   .ex-callout {
     animation: none;
+  }
+  .ex-tile.is-blown .ex-tile__face {
+    animation: none;
+    opacity: 0;
   }
   .ex-board__grid {
     transition: opacity 120ms linear;

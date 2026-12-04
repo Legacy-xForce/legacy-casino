@@ -7,7 +7,7 @@
  * `types.ts` for the store and the presenters.
  */
 import type { Rng } from '../rng'
-import { EXPLOSIVO_CONFIG, PAY_SYMBOLS, PAY_UNITS_PER_STAKE, type ColumnWeights, type ExplosivoConfig } from './config'
+import { EXPLOSIVO_CONFIG, ladderFor, PAY_SYMBOLS, PAY_UNITS_PER_STAKE, type ColumnWeights, type ExplosivoConfig } from './config'
 import {
   SYMBOL_IDS,
   type CascadeStep,
@@ -56,20 +56,22 @@ export interface Engine {
   /** Find every paying cluster in a resting grid. */
   findClusters(grid: Grid): Cluster[]
   /**
-   * Play one spin from a fresh drop. `roundUnits` is the round win before this spin
-   * (for the cap). `minScatters` lands at least that many scatters with the first
-   * drop (feature buy). Returns the spin's own win in units.
+   * Play one spin from a fresh drop. `level` is the meter level whose ladder applies
+   * (0 in the base game). `roundUnits` is the round win before this spin (for the
+   * cap). `minScatters` lands at least that many scatters with the first drop
+   * (feature buy). Returns the spin's own win in units.
    */
-  spin(rng: Rng, strips: StripSet, ladder: 'base' | 'free', ladderStart: number, roundUnits: number, record: boolean, minScatters?: number): FlatSpin
+  spin(rng: Rng, strips: StripSet, level: number, roundUnits: number, record: boolean, minScatters?: number): FlatSpin
 }
 
 export interface FlatSpin {
   units: number
   scatters: number
-  ladderEnd: number
+  /** Wilds that exploded during the spin (the free-spin meter counts them). */
+  exploded: number
   capped: boolean
   /** Present when `record` was on. */
-  detail?: Omit<SpinOutcome, 'index' | 'free' | 'freeSpinsAwarded' | 'freeSpinsLeft' | 'roundWin'>
+  detail?: Pick<SpinOutcome, 'grid' | 'steps' | 'final' | 'scatters' | 'level' | 'win' | 'capped'>
 }
 
 export function createEngine(config: ExplosivoConfig = EXPLOSIVO_CONFIG): Engine {
@@ -114,7 +116,24 @@ export function createEngine(config: ExplosivoConfig = EXPLOSIVO_CONFIG): Engine
 
   const capUnits = config.maxWin * PAY_UNITS_PER_STAKE
   const wildCode = config.wilds.enabled ? SYMBOL_IDS.indexOf(config.wilds.fromSymbol) : -2
-  const ladders = { base: config.ladder.base, free: config.ladder.free }
+  // Scatters are counted on the grid at rest, so nothing may blow them up.
+  if (!config.wilds.spares.includes('scatter')) throw new RangeError('Explosions must spare the scatter')
+  const spared = SYMBOL_IDS.map((id) => config.wilds.spares.includes(id))
+  const ladders = Array.from({ length: config.meter.levels + 1 }, (_, level) => ladderFor(level, config))
+
+  /** The cells an explosion at each cell reaches, itself excluded. */
+  const reach = config.wilds.blastRadius
+  const blasts: Int8Array[] = Array.from({ length: cells }, (_, index) => {
+    const col = Math.floor(index / rows)
+    const row = index % rows
+    const list: number[] = []
+    for (let c = Math.max(0, col - reach); c <= Math.min(columns - 1, col + reach); c += 1) {
+      for (let r = Math.max(0, row - reach); r <= Math.min(rows - 1, row + reach); r += 1) {
+        if (c !== col || r !== row) list.push(c * rows + r)
+      }
+    }
+    return Int8Array.from(list)
+  })
 
   // Scratch buffers, reused by every call (the engine is single-threaded).
   const grid = new Int8Array(cells)
@@ -128,6 +147,8 @@ export function createEngine(config: ExplosivoConfig = EXPLOSIVO_CONFIG): Engine
   const clusterSize = new Int8Array(cells)
   const clusterWilds = new Int8Array(cells)
   const removed = new Uint8Array(cells)
+  const bombCells = new Int8Array(cells)
+  const skullCells = new Int8Array(cells)
   const counts = new Int8Array(SYMBOL_IDS.length)
 
   function draw(rng: Rng, column: Table): number {
@@ -240,21 +261,27 @@ export function createEngine(config: ExplosivoConfig = EXPLOSIVO_CONFIG): Engine
     }
   }
 
-  function spin(rng: Rng, strips: StripSet, ladderName: 'base' | 'free', ladderStart: number, roundUnits: number, record: boolean, minScatters = 0): FlatSpin {
+  function spin(rng: Rng, strips: StripSet, level: number, roundUnits: number, record: boolean, minScatters = 0): FlatSpin {
     const set = tables[strips]
-    const ladder = ladders[ladderName]
+    const ladder = ladders[level]!
     const top = ladder.length - 1
     fill(rng, set)
     if (minScatters > 0) landScatters(rng, minScatters)
     const steps: CascadeStep[] = []
     const startGrid = record ? toGrid(grid) : null
-    let ladderIndex = Math.min(ladderStart, top)
+    let ladderIndex = 0
     let units = 0
+    let exploded = 0
     let capped = false
 
     for (let stepIndex = 0; ; stepIndex += 1) {
       const found = scan()
-      if (found === 0) break
+      // Whatever pays, every wild showing explodes with this avalanche.
+      let bombs = 0
+      if (config.wilds.enabled) {
+        for (let i = 0; i < cells; i += 1) if (grid[i] === WILD) bombCells[bombs++] = i
+      }
+      if (found === 0 && bombs === 0) break
       const before = record ? toGrid(grid) : null
       const clusters = record ? Array.from({ length: found }, (_, k) => toCluster(k)) : null
 
@@ -263,32 +290,59 @@ export function createEngine(config: ExplosivoConfig = EXPLOSIVO_CONFIG): Engine
       for (let c = 0; c < found; c += 1) {
         pay += payTable[clusterSymbol[c]! * (cells + 1) + clusterSize[c]!]!
         const start = clusterStart[c]!
-        for (let k = 0; k < clusterSize[c]!; k += 1) removed[clusterCells[start + k]!] = 1
+        for (let k = 0; k < clusterSize[c]!; k += 1) {
+          const cell = clusterCells[start + k]!
+          // Wilds leave with their own explosion, below.
+          if (grid[cell] !== WILD || !config.wilds.enabled) removed[cell] = 1
+        }
       }
       const multiplier = ladder[ladderIndex]!
       let win = pay * multiplier
-      if (roundUnits + units + win >= capUnits) {
+      if (win > 0 && roundUnits + units + win >= capUnits) {
         win = capUnits - roundUnits - units
         capped = true
       }
       units += win
 
-      // Explosivo Wilds: one per winning calavera cluster, at one of its cells.
+      // `removed` marks 1 for a cluster's skulls and 2 for what only the explosions clear.
+      const detonated: number[] = []
+      for (let b = 0; b < bombs; b += 1) {
+        const bomb = bombCells[b]!
+        removed[bomb] = 2
+        if (record) detonated.push(bomb)
+        const around = blasts[bomb]!
+        for (let k = 0; k < around.length; k += 1) {
+          const cell = around[k]!
+          if (!removed[cell] && !spared[grid[cell]!]) removed[cell] = 2
+        }
+      }
+      exploded += bombs
+
+      // Explosivo Wilds: one per winning calavera cluster, in place of one of its skulls.
       let wildsPlaced = 0
       const wildCells: number[] = []
       for (let c = 0; c < found; c += 1) {
         if (clusterSymbol[c] !== wildCode) continue
-        const cell = clusterCells[clusterStart[c]! + rng.int(clusterSize[c]!)]!
+        const start = clusterStart[c]!
+        let skulls = 0
+        for (let k = 0; k < clusterSize[c]!; k += 1) {
+          const cell = clusterCells[start + k]!
+          if (grid[cell] === wildCode) skullCells[skulls++] = cell
+        }
+        const cell = skullCells[rng.int(skulls)]!
         removed[cell] = 0
         grid[cell] = WILD
         wildsPlaced += 1
         if (record) wildCells.push(cell)
       }
       const removedList: Position[] = []
+      const blasted: Position[] = []
       for (let i = 0; i < cells; i += 1) {
         if (!removed[i]) continue
         grid[i] = EMPTY
-        if (record) removedList.push(position(i))
+        if (!record) continue
+        removedList.push(position(i))
+        if (removed[i] === 2) blasted.push(position(i))
       }
       const holes = record ? toHoles(grid) : null
 
@@ -317,12 +371,14 @@ export function createEngine(config: ExplosivoConfig = EXPLOSIVO_CONFIG): Engine
         }
       }
 
-      const nextLadderIndex = Math.min(top, ladderIndex + 1 + wildsPlaced * config.wilds.ladderBonus)
+      const nextLadderIndex = Math.min(top, ladderIndex + 1)
       if (record) {
         steps.push({
           index: stepIndex,
           grid: before!,
           clusters: clusters!,
+          detonated: detonated.map(position),
+          blasted,
           ladderIndex,
           multiplier,
           pay,
@@ -349,18 +405,9 @@ export function createEngine(config: ExplosivoConfig = EXPLOSIVO_CONFIG): Engine
       scatters += 1
       if (record) scatterList.push(position(i))
     }
-    const result: FlatSpin = { units, scatters, ladderEnd: ladderIndex, capped }
+    const result: FlatSpin = { units, scatters, exploded, capped }
     if (record) {
-      result.detail = {
-        grid: startGrid!,
-        steps,
-        final: toGrid(grid),
-        scatters: scatterList,
-        ladderStart: Math.min(ladderStart, top),
-        ladderEnd: ladderIndex,
-        win: units,
-        capped,
-      }
+      result.detail = { grid: startGrid!, steps, final: toGrid(grid), scatters: scatterList, level, win: units, capped }
     }
     return result
   }

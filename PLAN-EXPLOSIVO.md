@@ -30,7 +30,8 @@ This plan sits on top of [PLAN-3D.md](PLAN-3D.md) (engine, look, milestones) and
 | RTP | 96.0–96.5% combined, matching PLAN.md §7.3, not the original's 94.22%. |
 | Max exposure | 2,000× stake, the PLAN.md payout ceiling (not the original's 7,500×). |
 | First playable | Everything: clusters, avalanches, multiplier, exploding wilds, free spins + retriggers, ante bet. |
-| Feature buy | Added in the same shape as the source game's Feature Buy: the purchase plays a spin that lands the scatters, then the bonus starts. Priced at 93.4× stake from our own calibration so its return is ~96.3%, not a positive-EV shortcut. |
+| Feature buy | Added in the same shape as the source game's Feature Buy: the purchase plays a spin that lands the scatters, then the bonus starts. Priced at 79.1× stake from our own calibration so its return is ~96.3%, not a positive-EV shortcut. |
+| Rules | Aligned with *Esqueleto Explosivo 3* on 2026-11-29: 3×3 exploding wilds, doubling multipliers, scatter awards, wild meter (§2). Our return and cap are kept. |
 | Engine | Follow PLAN-3D.md: one three.js renderer, one scene, DOM HUD, outcome-first stage channel. |
 
 ### 1.1 Reference facts about the source game
@@ -56,7 +57,14 @@ Further research (2026-11-28, for the skin and the feature buy):
   which is why our bought round now plays a scatter spin before the feature (§2.7).
 - [Stake — Esqueleto Explosivo 2](https://stake.com/casino/games/thunderkick-esqueleto-explosivo-2-tk):
   3/4/5 scatters award 10/12/14 free spins; scatters and wild collection matter
-  during the feature. We keep our simpler 3+ → 10, 2+ → 5 retrigger contract (§2.4).
+  during the feature.
+- [Casino Meerkat](https://casinomeerkat.com) and
+  [DemoSlot](https://demoslot.com) reviews (2026-11-29): the wild detonates a
+  3×3 area; the multiplier doubles with each avalanche; every three wilds in the
+  feature double the whole trail and add a spin, up to five times (×1,024). The
+  sources disagree on whether the blast spares high symbols (Meerkat: it does)
+  and on the five-scatter award (14 or 15). We follow Meerkat and 14. The demo
+  itself has not been compared side by side.
 - Thunderkick describes the cast as a "band of bony musicians" and the game was
   shortlisted for a soundtrack award. We do **not** copy or trace its artwork or
   music. The layout follows its look (glossy skulls stacked without tiles, each
@@ -68,7 +76,7 @@ Further research (2026-11-28, for the skin and the feature buy):
 **Adaptation:** the scene now wears an original Día de Muertos night skin
 (violet sky, lit town, papel picado, marigolds) and original synthesized fiesta
 SFX; no commercial artwork, logo, music or character design is used. The feature
-buy is priced from our recorded feature mean (§2.7), not copied from the source.
+buy is priced from our recorded value of a bought round (§2.7), not copied from the source.
 
 ---
 
@@ -92,56 +100,52 @@ the 2D fallback, the 3D scene and a future server will share.
 
 ### 2.2 Avalanche and multiplier
 
-- Winning symbols are removed; remaining tiles fall down within their column;
-  new tiles are drawn from the top until the grid is full.
-- The cascade counter starts at 1 and increments after every winning resolution.
-- Multiplier ladder (v1 config): `1, 2, 3, 5, 10, 20, 32` for the base game;
-  free spins continue `50, 100, 250`. The ladder and weights are data, not code.
-  The last entry repeats once reached. *(C1: tiles are drawn independently from
-  per-column integer weight tables — "virtual strips" without a stop index, so a
-  refill needs no strip cursor.)*
-- A cascade ends when a filled grid has no winning cluster. Total win =
-  Σ(cluster pay × multiplier at that cascade), capped at 2,000× stake.
+- Winning and exploded symbols are removed; remaining tiles fall down within
+  their column; new tiles are drawn from the top until the grid is full. *(Tiles
+  are drawn independently from per-column integer weight tables — "virtual
+  strips" without a stop index, so a refill needs no strip cursor.)*
+- Multiplier ladder: `1, 2, 4, 8, 16, 32`, one step per avalanche (a cluster
+  win, an explosion, or both). The last entry repeats once reached.
+- **Every spin starts again at ×1**, each free spin included.
+- A spin ends when a filled grid has no winning cluster and no wild. Total win =
+  Σ(cluster pay × multiplier of that avalanche), capped at 2,000× stake.
 
-### 2.3 Exploding wilds
+### 2.3 Explosivo Wild
 
 Symbol ids (`calavera`, `candle`, …) predate the characters; on screen
 `calavera` is El Bigotes, the blue moustache (`SYMBOLS` in `config.ts`).
 
-- A cluster containing the "calavera" symbol leaves behind a Wild at one of its
-  positions (chosen by the RNG, seeded and recorded in the outcome).
-  *(C1: "calavera" is the sugar-skull top pay symbol. Clusters are made of one
-  symbol plus wilds, so this means every winning **calavera cluster** leaves one
-  Wild at an RNG-chosen cell of that cluster; the Wild then falls with the
-  avalanche like any tile. Two calavera clusters can never share a cell, so two
-  wilds never collide. Wilds can also land from the strips at a low weight.)*
-- The **Explosivo Wild** also raises the next cascade's multiplier by one extra
-  step. It persists until it is part of a later win or the spin ends.
-- Wild behaviour and its multiplier bonus are config flags, so calibration can
-  switch it off without touching scene code. *(C1: the bonus is +1 ladder step per
-  wild created, applied to the next resolution only.)*
+- A wild substitutes in every cluster it touches, in that avalanche.
+- **Every wild showing then explodes**, clearing the 3×3 square around it,
+  whether or not anything paid. If nothing paid, the explosion is an avalanche
+  of its own.
+- The blast spares the top three skulls (`calavera`, `guitar`, `trumpet`),
+  other wilds and scatters (`wilds.spares`). Cluster cells are removed because
+  they paid, high symbols included.
+- Each winning **calavera cluster** leaves one new wild at an RNG-chosen cell of
+  its skulls, in place of that skull. It falls with the avalanche and explodes in
+  the next one. Wilds also land from the strips at a low weight.
+- A wild that survived wins and exploded only when nothing paid was tried first
+  and rejected: wilds piled up and a paid spin returned about 360%.
 
-### 2.4 Free spins, ante bet, caps
+### 2.4 Free spins, wild meter, ante bet, caps
 
-- 3+ scatter symbols anywhere trigger 10 free spins. 2+ scatters during the
-  feature retrigger 5 more, capped at 50 total.
-- Free spins are charged no stake; their multiplier ladder does **not** reset
-  between spins, until the 250× cap.
-- Ante bet: toggle costs +25% stake and raises the scatter weight in the strips.
-- Calibration target: 96.0–96.5% RTP over base + feature, verified by a seeded
-  Monte Carlo test with at least 200,000 spins. Any config change requires the
-  test to be re-run and updated in the same PR. *(C1: 200k spins cannot verify
-  this band — see §2.6 for how it is established and what the test checks.)*
-- *(C1 resolutions)* The 2,000× cap applies to a **round**: the paid spin plus
-  every free spin it leads to. Reaching it ends the round at once (remaining
-  cascades and free spins are dropped) and pays exactly 2,000×. Scatters are
-  counted on the grid at rest when a spin ends (they never explode, so this is
-  the most that showed). The feature starts at ×1 on the free ladder and the
-  index carries from one free spin to the next. The retrigger cap of 50 counts
-  every free spin awarded in the round, the first 10 included. Free spins use
-  their own weight table (more wilds, fewer scatters). The ante raises the base
-  scatter weight only, and **both stakes** are calibrated into the band
-  (RTP = return ÷ 1.25 stake with the ante).
+- 3 scatters award 10 free spins, and each further scatter 2 more (4 → 12,
+  5 → 14). 2+ scatters during the feature retrigger 5 more. At most 50 free
+  spins are awarded in a round, the first award included.
+- **Wild meter:** every 3 wilds exploded during free spins raise one level, up
+  to 5. Each level doubles the whole ladder from the next spin (top ×1,024) and
+  adds 1 free spin, within the 50 cap. The meter settles before any retrigger.
+- Free spins are charged no stake and use their own weight table (more wilds,
+  fewer scatters).
+- Ante bet: toggle costs +25% stake and raises the base scatter weight. **Both
+  stakes** are calibrated into the band (RTP = return ÷ 1.25 stake with the ante).
+- The 2,000× cap applies to a **round**: the paid spin plus every free spin it
+  leads to. Reaching it ends the round at once and pays exactly 2,000×. Scatters
+  are counted on the grid at rest when a spin ends (they never explode, so this
+  is the most that showed).
+- Calibration target: 96.0–96.5% RTP over base + feature. Any config or rule
+  change requires the calibration to be re-run and updated in the same PR (§2.6).
 
 ### 2.5 Module layout
 
@@ -153,74 +157,72 @@ src/shared/explosivo/
   evaluate.ts      # createEngine(): findClusters(), one spin with avalanche on a flat Int8Array (fast) or recorded
   spin.ts          # spin(rng, params): RoundOutcome — the only public entry; simulateRound/simulateFeature for maths
   events.ts        # SpinEvent union, ExplosivoSnapshot, roundEvents(outcome, startedAt)
-  calibration.ts   # recorded calibration run: fingerprint, RTP, 95% CI, components
+  calibration.ts   # recorded calibration run: fingerprint, RTP, 95% CI, components, bought-round value
   index.ts         # public surface
   spin.test.ts     # clusters, avalanche replay, wilds, free spins, ante, cap, chips, RTP regression
   events.test.ts   # event grammar and totals
 ```
 
 `RoundOutcome` carries everything the presenter needs: every spin's landed and
-final grid, every cascade's clusters, removed cells, wilds, holes, falls,
-entries and multiplier, scatters, free spins awarded, total win and the seed
+final grid, every avalanche's clusters, detonated wilds, blasted and removed
+cells, new wilds, holes, falls, entries and multiplier, scatters, free spins
+awarded, meter level and upgrade, total win and the seed
 (when seeded). The scene never recomputes any of it.
 
 ### 2.6 Calibration and verification (C1)
 
 There is no exact enumeration for cascades, so the RTP is established by Monte
 Carlo — but a plain 200,000-spin run is far too small: one round has a standard
-deviation of about 17× stake (the feature averages ~89× with σ ≈ 230×), so a
-200k-round estimate has a 95% interval of about **±7.4 points**. It cannot tell
-90% from 103%.
+deviation of about 12× stake (the feature averages ~78× with σ ≈ 147×), so a
+200k-round estimate has a 95% interval of about **±5 points**. It cannot tell
+91% from 101%.
 
-Method (scratchpad script, 8 worker threads, xoshiro128** streams):
+Method (scratchpad script, 16 worker threads, xoshiro128** streams):
 stratified estimate `RTP = (E[B] + P(T)·E[F]) / cost`, where `B` is the paid
 spin's win, `T` the trigger and `F` the feature win (each feature starts from a
-recorded triggering spin's win, so the round cap is exact). The variance is
-`Var(B + E[F]·T)/n + P(T)²·Var(F)/m`. Knobs: the paytable shape is set by hand;
-the free-spin wild weight sets the feature value and the ante scatter weight
-the ante trigger rate.
+recorded triggering spin's win and award, so the round cap is exact). The
+variance is `Var(B + E[F]·T)/n + P(T)²·Var(F)/m`. Knobs: the paytable shape is
+set by hand; the free-spin wild weight sets the feature value and the ante
+scatter weight the ante trigger rate.
 
-**Status (2026-11-28): calibrated; both 95% intervals lie inside 96.0–96.5%.**
-Config fingerprint `cb5524c2` (free wild weight 3275, ante scatter weight 1903),
-recorded in `src/shared/explosivo/calibration.ts`. 8 workers; base 4×10⁸ paid
-spins + 1.6×10⁷ features (188 s), ante 3×10⁸ + 1.6×10⁷ (153 s):
+**Status (2026-11-29): calibrated; both 95% intervals lie inside 96.0–96.5%.**
+Config fingerprint `8195c041` (paytable ×0.9 on the previous one, free wild
+weight 3250, ante scatter weight 1914), recorded in
+`src/shared/explosivo/calibration.ts`. Base 4×10⁸ paid spins + 1.6×10⁷
+features, ante 3×10⁸ + 1.6×10⁷:
 
 | Stake | RTP | 95% CI | Paid spin (of cost) | Feature (of cost) | Trigger | Hit rate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| base | 96.30% | 96.22–96.38% | 54.8% | 41.5% | 1 in 216 | 28.5% |
-| ante (1.25× cost) | 96.27% | 96.18–96.37% | 43.2% | 53.1% | 1 in 135 | 28.2% |
+| base | 96.27% | 96.20–96.34% | 56.4% | 39.9% | 1 in 196 | 29.6% |
+| ante (1.25× cost) | 96.33% | 96.24–96.41% | 44.3% | 52.0% | 1 in 121 | 29.3% |
 
-Feature: mean 89.7×, SD 230×, 0.32% of features hit the 2,000× cap, 10.4 free
-spins on average. SD of one full round is about 17×, so a plain 200k-round
-simulation has a 95% interval of about ±7.4 points: it cannot verify the band.
-An earlier run (fingerprint `b304fbcd`) measured base 95.96% and ante 96.39%
-[96.29–96.49]; the free wild and ante scatter weights were then adjusted.
+Feature: mean 78.2×, SD 147×, 0.085% of features hit the 2,000× cap, 13.9 free
+spins and meter level 3.07 on average.
 
-The committed test (`spin.test.ts`, ~3 s) does **not** claim to verify the band.
-It (1) fails if `configFingerprint()` differs from the recorded calibration, so
-any config change forces a recalibration; (2) asserts the recorded 95% interval
-lies inside 96.0–96.5% for both stakes; (3) re-measures the paid-spin value and
-trigger rate (200k seeded spins per stake) and the feature value (15k seeded
-features) and requires each to match the record within 4.5 standard errors;
-(4) runs 200k seeded full rounds as a smoke test and asserts no round pays more
-than 2,000×.
+The committed test (`spin.test.ts`) does **not** claim to verify the band. It
+(1) fails if `configFingerprint()` differs from the recorded calibration, so any
+config change forces a recalibration; (2) asserts the recorded 95% interval lies
+inside 96.0–96.5% for both stakes; (3) re-measures the paid-spin value, trigger
+rate, feature value and bought-round value from seeded runs and requires each to
+match the record; (4) asserts no seeded round pays more than 2,000×. The
+fingerprint covers the config only: a change to the rules in `evaluate.ts` or
+`spin.ts` needs a rerun too.
 
 ### 2.7 Feature buy
 
-`bonusBuy.costMultiplier = 93.4` chips per stake, buying `bonusBuy.award = 10`
-free spins (same 50-total cap and retriggers as an earned feature). As in the
-source game's Feature Buy, the purchase plays **one spin that lands at least three
-scatters and hands over the bonus**, then the free spins run. The engine tops the
-first drop up to three scatters, so they take part in the avalanches like any
-other tile and the trigger shown is the trigger decided. The price is
-`(CALIBRATION.buyTriggerSpin + CALIBRATION.featureMean) / 0.963 ≈ 93.4`
-(trigger spin 0.2628 stakes over 2×10⁷ spins), so the bought round returns ~96.3%
-and cannot be farmed for free chips. The round keeps the 2,000× cap, including
-the trigger spin's win.
+`bonusBuy.costMultiplier = 79.1` chips per stake. As in the source game's Feature
+Buy, the purchase plays **one spin that lands at least three scatters and hands
+over the bonus**, then the free spins run, with the same scatter awards, meter,
+retriggers and 50 cap as an earned feature. The engine tops the first drop up to
+three scatters, so they take part in the avalanches like any other tile and the
+trigger shown is the trigger decided. The price is
+`CALIBRATION.buyValue / 0.963 ≈ 79.1` (a bought round averages 76.22 stakes over
+2×10⁷ rounds, se 0.032), so it returns ~96.35% and cannot be farmed for free
+chips. The round keeps the 2,000× cap, including the trigger spin's win.
 `buyBonus()` in `spin.ts` is the single decision entry; the store debits the
 price, settles once, and presents the same event stream as any other round.
-Because the price is checked against the recorded feature mean in `spin.test.ts`,
-`bonusBuy` is excluded from `configFingerprint()` (it cannot change base/ante RTP).
+`bonusBuy` is excluded from `configFingerprint()` (it cannot change base/ante
+RTP); `spin.test.ts` checks the price against the recorded value.
 
 ## 3. Store and outcome-first wiring
 
@@ -236,7 +238,8 @@ Because the price is checked against the recorded feature mean in `spin.test.ts`
   `balance` (truth) but the HUD reads `visibleBalance` until the director
   resolves `play()`. The game store calls `revealPending()` after the await.
   Other game stores migrate to this in M0; Explosivo is the first consumer.
-- Events: `SPIN_START`, `CASCADE`, `WILD`, `FREE_SPINS`, `RESULT`. Each carries
+- Events: `SPIN_START`, `CASCADE`, `BLAST`, `WILD`, `DROP`, `UPGRADE`,
+  `FREE_SPINS`, `RESULT`. Each carries
   `roundId`, `startedAt` and the outcome slice, so a late joiner seeks with
   `startOffsetMs = serverNow - startedAt` (PLAN-3D.md §4.4).
 - With no presenter attached, `play()` resolves immediately — unit tests and
@@ -251,17 +254,20 @@ Because the price is checked against the recorded feature mean in `spin.test.ts`
   presenter detaching calls `channel.skip()`) or a failing presenter can never
   leave a win hidden. `visibleBalance` is a computed `balance − held deltas`, so
   other games' plain `applyDelta` calls are unaffected.
-- Added a sixth event, **`DROP`**: per step the order is `CASCADE` (clusters
-  explode, win added) → `WILD` (only when wilds are created) → `DROP` (falls,
-  entries, meter advances). Splitting the drop out gives the wild its own beat
-  and gives presenters clean seek boundaries. Full grammar:
-  `(SPIN_START (CASCADE WILD? DROP)* FREE_SPINS? RESULT)+`, the last `RESULT`
+- Per avalanche the order is `CASCADE` (clusters burst, win added; only when
+  something paid) → `BLAST` (wilds explode, the meter counts them; only when
+  wilds showed) → `WILD` (only when wilds are created) → `DROP` (falls,
+  entries, ladder advances). Separate events give each moment its own beat and
+  presenters clean seek boundaries. `UPGRADE` follows the spin that fills a
+  meter level. Full grammar:
+  `(SPIN_START ((CASCADE BLAST? WILD? | BLAST) DROP)* UPGRADE? FREE_SPINS? RESULT)+`, the last `RESULT`
   has `roundComplete: true`. The whole round is queued at once, so one
   `channel.skip()` drops all of it.
 - Store surface: `channel: StageChannel<SpinEvent>` (markRaw), `snapshot:
   ComputedRef<ExplosivoSnapshot>` (final resting state, already final while
   presenting), `shown` (HUD values that follow the presentation event by event:
-  grid, multiplier, ladder index, free spins left, round win, result),
+  grid, multiplier, ladder index, free spins left, meter level and wilds, round
+  win, result),
   `announcement` (aria-live text, set after the presentation), `bet`, `ante`,
   `cost`, `canSpin`, `presenting`, `spin()`, `skip()`, `setBet()`, `setAnte()`,
   `setRng()` (tests/lab only).
@@ -296,15 +302,20 @@ M2 cabinet kit; it **is** the M2 look-approval scene, not a second slot scene.
   1. button/lever → grid blur and fast drop;
   2. each winning cluster: outline pulse → explosion particles → tiles fall →
      multiplier meter advances;
-  3. Explosivo Wild creation: gold flash and a new tile with the wild face;
-  4. 3+ scatters: marquee takeover, room light shift, free-spins counter;
-  5. result: counter rolls up; big win adds coin burst and a slow camera push.
+  3. explosion: the wild swells and shakes, the 3×3 is outlined, then a flash,
+     a camera jolt and the caught tiles thrown outwards;
+  4. Explosivo Wild creation: gold flash and a new tile with the wild face;
+  5. meter upgrade: the ladder sweeps and comes back doubled;
+  6. 3+ scatters: marquee takeover, room light shift, free-spins counter;
+  7. result: counter rolls up; big win adds coin burst and a slow camera push.
 - **Cameras:** landscape three-quarter cabinet view; portrait crops to grid and
   button deck. Anchors: multiplier, free spins, win, bet. `emit()` cues the HUD
   for big wins.
 - **Idle:** marquee chase, flag sway, soft marigold pulse; no outcome randomness.
-- **Reduced motion / sync:** jump to the final grid with a short cross-fade, no
-  particles or camera move; every timeline honours `options.signal`.
+- **Reduced motion:** the scene owns it (`ownsReducedMotion`): each event is a
+  still picture with the paying or exploding tiles lit, held long enough to
+  read, with no travel, particles or camera move. Every timeline honours
+  `options.signal`.
 - **Disposal:** every geometry, material and texture created by the scene is
   disposed in `dispose()` (CLAUDE.md rule).
 
@@ -327,7 +338,9 @@ brand art). It is the WebGL2-less path and the screenshot-diff reference for the
 - Free spins have two cues (`src/components/slots/`): a large alert over the board
   for the length of the `FREE_SPINS` event, and a counter ("N left", "Spin 3 of
   10", "Last spin") beside the cabinet, or above the controls on tall screens,
-  from the award until the round settles. On phones it takes the place of the bet
+  from the award until the round settles. The counter also shows the wild meter
+  (lamps towards the next level and the current ×2ⁿ boost), and a banner
+  (`MeterUpgrade.vue`) announces each level. On phones it takes the place of the bet
   controls, which are disabled then.
 - Original Web Audio cues: maracas/tambor-lite clicks for drops, a pop with a
   bony clatter and brass stab for a cluster (`skull-burst`, a step higher with
@@ -370,8 +383,8 @@ No third-party artwork, logo or music. The game name is kept by group decision
 | :--- | :--- |
 | Cluster detection | All adjacency cases: 4/5/6 tiles, diagonal-only (no win), wild substitution, overlapping groups |
 | Avalanche | Every cascade step reproduces the recorded outcome; no duplicate tiles; grid always full at rest |
-| Wilds | Placement is in-cluster, seed-reproducible, multiplier bonus applies once |
-| Free spins | 3 scatters trigger 10, 2 retrigger 5, cap 50, no stake charged |
+| Wilds | All explode; 3×3 with the spared symbols; creation in place of a cluster skull; seed-reproducible |
+| Free spins | 10/12/14 by scatter count, 2 retrigger 5, meter levels and extra spins, cap 50, no stake charged |
 | Ante bet | +25% debit, scatter frequency measurably higher under the same seed set |
 | Economy | 200k-spin Monte Carlo: RTP 96.0–96.5%, max single win ≤2,000×, no negative balance |
 | Director | `play()` seek, abort, route change mid-cascade, late join, reduced motion |
@@ -438,7 +451,7 @@ stage event is broadcast.
 | Risk | Mitigation |
 | :--- | :--- |
 | IP/trademark infringement | Original name, symbols, sound and set; no copied art or marks; `ASSETS.md` provenance; C0 review before any scene work |
-| Economy inflation from cascades and 250× free-spin ladder | Seeded Monte Carlo gate at 96%, 2,000× hard cap in both rules and ledger |
+| Economy inflation from cascades and the ×1,024 meter ladder | Seeded Monte Carlo gate at 96%, 2,000× hard cap in both rules and ledger |
 | Scope creep (wild variant, ante bet, extra bonuses) | All features are in v1 but each is a config flag; C1 tests each independently before C2 animates it |
 | 25-tile grid + particles drops frames on phones | Instanced tiles, quality-tier particle counts, idle 30 fps, real-device pass at C4 |
 | Fast cascades hide information | Skip button, short timelines, reduced-motion sync, final win announced in DOM |
@@ -452,4 +465,5 @@ stage event is broadcast.
 1. ~~Final group-facing name~~ — decided: **Esqueleto Explosivo** by group decision (C0; IP note above).
 2. Keep `/games/slots` as the canonical route, or move to `/games/explosivo` with a redirect (§1).
 3. Ante bet cost: +25% kept; the ante scatter weight is calibrated so the ante stake lands in the same band (§2.6).
-4. Free-spin multiplier ladder ceiling: 250× is a starting value, not a promise. With the 2,000× round cap about 0.3% of features end at the cap (§2.6).
+4. Multiplier ceiling: ×1,024 with a full meter. With the 2,000× round cap about 0.085% of features end at the cap (§2.6).
+5. Not matched from the source: its three paid bet options (ours is the single +25% ante), 75× buy price, 94.22% return and 7,500× cap.

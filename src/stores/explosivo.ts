@@ -62,11 +62,16 @@ export const useExplosivoStore = defineStore('slots', () => {
   /** What the HUD shows: follows the presentation event by event. */
   const shown = reactive({
     grid: OPENING as Grid,
-    multiplier: config.ladder.base[0]!,
+    multiplier: config.ladder[0]!,
     ladderIndex: 0,
     free: false,
     freeSpinsLeft: 0,
     spinIndex: 0,
+    /** Free spins: the wild meter's level and the wilds collected so far. */
+    level: 0,
+    meterWilds: 0,
+    /** The meter filling right now: set only while that moment is presented. */
+    upgrade: null as null | { level: number; top: number; awarded: number },
     roundWin: 0,
     /** Free spins being awarded right now: set only while that moment is presented. */
     award: null as null | { awarded: number; retrigger: boolean; left: number },
@@ -84,9 +89,9 @@ export const useExplosivoStore = defineStore('slots', () => {
     bet: bet.value,
     ante: ante.value,
     grid: grid.value,
-    ladder: config.ladder.base,
+    ladder: config.ladder,
     ladderIndex: 0,
-    multiplier: config.ladder.base[0]!,
+    multiplier: config.ladder[0]!,
     freeSpinsLeft: 0,
     lastWin: lastWin.value,
     lastTier: lastTier.value,
@@ -97,6 +102,7 @@ export const useExplosivoStore = defineStore('slots', () => {
   function announce(event: SpinEvent) {
     shown.award =
       event.type === 'FREE_SPINS' ? { awarded: event.awarded, retrigger: event.retrigger, left: event.freeSpinsLeft } : null
+    shown.upgrade = event.type === 'UPGRADE' ? { level: event.level, top: event.ladder.at(-1)!, awarded: event.awarded } : null
   }
 
   function follow(event: SpinEvent) {
@@ -109,6 +115,8 @@ export const useExplosivoStore = defineStore('slots', () => {
         shown.multiplier = event.multiplier
         shown.freeSpinsLeft = event.freeSpinsLeft
         shown.roundWin = event.roundWin
+        shown.level = event.level
+        shown.meterWilds = event.meterWilds
         break
       case 'CASCADE':
         shown.roundWin = event.roundWin
@@ -117,6 +125,13 @@ export const useExplosivoStore = defineStore('slots', () => {
         shown.grid = event.grid
         shown.ladderIndex = event.ladderIndex
         shown.multiplier = event.multiplier
+        break
+      case 'BLAST':
+        shown.meterWilds = event.meterWilds
+        break
+      case 'UPGRADE':
+        shown.level = event.level
+        shown.freeSpinsLeft = event.freeSpinsLeft
         break
       case 'FREE_SPINS':
         shown.freeSpinsLeft = event.freeSpinsLeft
@@ -138,9 +153,12 @@ export const useExplosivoStore = defineStore('slots', () => {
     shown.freeSpinsLeft = 0
     shown.spinIndex = 0
     shown.ladderIndex = 0
-    shown.multiplier = config.ladder.base[0]!
+    shown.multiplier = config.ladder[0]!
+    shown.level = 0
+    shown.meterWilds = 0
     shown.roundWin = round.win
     shown.award = null
+    shown.upgrade = null
     shown.result = { win: round.win, multiplier: round.multiplier, tier: round.tier, freeSpins: round.freeSpins, capped: round.capped }
   }
 

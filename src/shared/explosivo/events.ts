@@ -7,10 +7,12 @@
  *
  *   for every spin (the paid spin, then each free spin):
  *     SPIN_START             a fresh grid drops in
- *     for every winning resolution:
- *       CASCADE              clusters light up and explode; the step's win is added
- *       WILD                 Explosivo Wilds appear where calavera clusters were
- *       DROP                 survivors slide down, new tiles enter from above; meter advances
+ *     for every avalanche
+ *       CASCADE              clusters light up and burst; the step's win is added
+ *       BLAST                every wild showing explodes, clearing the cells around it
+ *       WILD                 a new Explosivo Wild appears where a calavera cluster was
+ *       DROP                 survivors slide down, new tiles enter from above; multiplier advances
+ *     UPGRADE                free spins: the wild meter filled, multipliers double
  *     FREE_SPINS             3+ scatters (trigger) or 2+ during the feature (retrigger)
  *     RESULT                 the spin's win; `roundComplete` on the last spin of the round
  *
@@ -20,7 +22,7 @@
  * joiner can seek with `startOffsetMs = now - startedAt`.
  * Grids are `grid[col][row]`, row 0 at the top. Amounts are chips.
  */
-import { EXPLOSIVO_CONFIG, PAY_UNITS_PER_STAKE, type ExplosivoConfig } from './config'
+import { EXPLOSIVO_CONFIG, ladderFor, PAY_UNITS_PER_STAKE, type ExplosivoConfig } from './config'
 import { winTier } from './spin'
 import type { CascadeStep, Cluster, Grid, HoleGrid, Position, RoundOutcome, TileEntry, TileFall, WinTier } from './types'
 
@@ -43,6 +45,9 @@ export interface SpinStartEvent extends EventBase {
   ladder: readonly number[]
   ladderIndex: number
   multiplier: number
+  /** Meter level and wilds collected going into this spin. */
+  level: number
+  meterWilds: number
   /** Free spins left once this one has started (excludes anything it will award). */
   freeSpinsLeft: number
   /** Round win before this spin. */
@@ -56,6 +61,7 @@ export interface CascadeEvent extends EventBase {
   step: CascadeStep
   grid: Grid
   clusters: Cluster[]
+  /** The skulls that burst. Wilds in the clusters stay lit until their BLAST. */
   removed: Position[]
   multiplier: number
   /** Step win (cluster pays × multiplier) and round win after it. */
@@ -68,10 +74,21 @@ export interface WildEvent extends EventBase {
   type: 'WILD'
   stepIndex: number
   positions: Position[]
-  /** Grid after the explosion with the new wilds in place (holes are null). */
+  /** Grid after the bursts with the new wilds in place (holes are null). */
   holes: HoleGrid
-  /** Extra ladder steps this adds to the next resolution. */
-  bonusSteps: number
+}
+
+export interface BlastEvent extends EventBase {
+  type: 'BLAST'
+  stepIndex: number
+  /** Grid before the explosions (holes where this avalanche's clusters already burst). */
+  grid: HoleGrid
+  /** The wilds that explode. */
+  positions: Position[]
+  /** Every cell the explosions clear, the wilds included. */
+  removed: Position[]
+  /** Free spins: wilds collected including these ones (0 in the base game). */
+  meterWilds: number
 }
 
 export interface DropEvent extends EventBase {
@@ -85,6 +102,17 @@ export interface DropEvent extends EventBase {
   /** Meter after advancing. */
   ladderIndex: number
   multiplier: number
+}
+
+export interface UpgradeEvent extends EventBase {
+  type: 'UPGRADE'
+  /** The meter level reached; `ladder` applies from the next spin. */
+  level: number
+  ladder: readonly number[]
+  meterWilds: number
+  /** Free spins the upgrade added, and what is left with them. */
+  awarded: number
+  freeSpinsLeft: number
 }
 
 export interface FreeSpinsEvent extends EventBase {
@@ -114,7 +142,7 @@ export interface ResultEvent extends EventBase {
   final: Grid
 }
 
-export type SpinEvent = SpinStartEvent | CascadeEvent | WildEvent | DropEvent | FreeSpinsEvent | ResultEvent
+export type SpinEvent = SpinStartEvent | CascadeEvent | WildEvent | BlastEvent | DropEvent | UpgradeEvent | FreeSpinsEvent | ResultEvent
 export type SpinEventType = SpinEvent['type']
 
 /** Resting state a presenter can `sync` to. During a round it is already the final state. */
@@ -124,7 +152,7 @@ export interface ExplosivoSnapshot {
   ante: boolean
   /** Grid at rest (the last spin's final grid). */
   grid: Grid
-  /** Meter at rest: the base ladder start, since a round always ends back in the base game. */
+  /** Ladder at rest: the base ladder's start, since a round always ends back in the base game. */
   ladder: readonly number[]
   ladderIndex: number
   multiplier: number
@@ -144,10 +172,13 @@ export function roundEvents(round: RoundOutcome, startedAt: number, config: Expl
   const events: SpinEvent[] = []
   const { roundId, bet } = round
   let totalAwarded = 0
+  let collected = 0
   round.spins.forEach((result, position) => {
     const base: EventBase = { roundId, startedAt, spinIndex: result.index, free: result.free }
-    const ladder = result.free ? config.ladder.free : config.ladder.base
+    const ladder = ladderFor(result.level, config)
     const before = result.roundWin - result.win
+    // Spins left before this one awards anything.
+    const left = result.freeSpinsLeft - result.freeSpinsAwarded - (result.upgrade?.freeSpins ?? 0)
     events.push({
       ...base,
       type: 'SPIN_START',
@@ -156,34 +187,46 @@ export function roundEvents(round: RoundOutcome, startedAt: number, config: Expl
       cost: result.free ? 0 : round.cost,
       grid: result.grid,
       ladder,
-      ladderIndex: result.ladderStart,
-      multiplier: ladder[result.ladderStart]!,
-      freeSpinsLeft: result.freeSpinsLeft - result.freeSpinsAwarded,
+      ladderIndex: 0,
+      multiplier: ladder[0]!,
+      level: result.level,
+      meterWilds: collected,
+      freeSpinsLeft: left,
       roundWin: chips(before, bet),
     })
     for (const step of result.steps) {
-      events.push({
-        ...base,
-        type: 'CASCADE',
-        stepIndex: step.index,
-        step,
-        grid: step.grid,
-        clusters: step.clusters,
-        removed: step.removed,
-        multiplier: step.multiplier,
-        win: chips(step.win, bet),
-        roundWin: chips(step.roundWin, bet),
-        capped: step.capped,
-      })
-      if (step.wilds.length) {
+      const blasted = new Set(step.blasted.map(({ col, row }) => `${col}:${row}`))
+      const burst = step.removed.filter(({ col, row }) => !blasted.has(`${col}:${row}`))
+      if (step.clusters.length) {
         events.push({
           ...base,
-          type: 'WILD',
+          type: 'CASCADE',
           stepIndex: step.index,
-          positions: step.wilds,
-          holes: step.holes,
-          bonusSteps: step.wilds.length * config.wilds.ladderBonus,
+          step,
+          grid: step.grid,
+          clusters: step.clusters,
+          removed: burst,
+          multiplier: step.multiplier,
+          win: chips(step.win, bet),
+          roundWin: chips(step.roundWin, bet),
+          capped: step.capped,
         })
+      }
+      if (step.detonated.length) {
+        if (result.free) collected += step.detonated.length
+        const gone = new Set(burst.map(({ col, row }) => `${col}:${row}`))
+        events.push({
+          ...base,
+          type: 'BLAST',
+          stepIndex: step.index,
+          grid: step.grid.map((column, col) => column.map((symbol, row) => (gone.has(`${col}:${row}`) ? null : symbol))),
+          positions: step.detonated,
+          removed: step.blasted,
+          meterWilds: collected,
+        })
+      }
+      if (step.wilds.length) {
+        events.push({ ...base, type: 'WILD', stepIndex: step.index, positions: step.wilds, holes: step.holes })
       }
       events.push({
         ...base,
@@ -195,6 +238,18 @@ export function roundEvents(round: RoundOutcome, startedAt: number, config: Expl
         grid: step.after,
         ladderIndex: step.nextLadderIndex,
         multiplier: ladder[step.nextLadderIndex]!,
+      })
+    }
+    if (result.upgrade) {
+      totalAwarded += result.upgrade.freeSpins
+      events.push({
+        ...base,
+        type: 'UPGRADE',
+        level: result.upgrade.level,
+        ladder: ladderFor(result.upgrade.level, config),
+        meterWilds: Math.min(result.meterWilds, config.meter.levels * config.meter.wildsPerLevel),
+        awarded: result.upgrade.freeSpins,
+        freeSpinsLeft: left + result.upgrade.freeSpins,
       })
     }
     if (result.freeSpinsAwarded > 0) {

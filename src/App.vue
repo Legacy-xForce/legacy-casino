@@ -4,6 +4,7 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import '@fontsource-variable/jost/wght.css'
 import '@fontsource-variable/jost/wght-italic.css'
 import { Activity, ChevronLeft, CircleDot, Dices, Flame, LayoutGrid, LineChart, MessagesSquare, Palette, Spade, Trophy, Users } from '@lucide/vue'
+import AppSwitcher from '@/components/AppSwitcher.vue'
 import Avatar from '@/components/Avatar.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import LivePresence from '@/components/LivePresence.vue'
@@ -184,6 +185,7 @@ onUnmounted(() => window.clearInterval(ticker))
             <Palette :size="20" :stroke-width="1.75" />
           </button>
           <span class="ml-2 hidden lg:block"><Avatar :user="session.user" size="sm" show-online /></span>
+          <AppSwitcher current="casino" />
         </div>
       </header>
 

@@ -94,7 +94,9 @@ describe('explosivo store', () => {
     detach()
     const awards = during.filter(([type]) => type === 'FREE_SPINS')
     expect(awards.length).toBeGreaterThan(0)
-    expect(awards.reduce((sum, [, awarded]) => sum + awarded!, 0)).toBe(round.freeSpins)
+    // Scatter awards, plus whatever the wild meter added, make up the round's spins.
+    const upgraded = round.spins.reduce((sum, s) => sum + (s.upgrade?.freeSpins ?? 0), 0)
+    expect(awards.reduce((sum, [, awarded]) => sum + awarded!, 0) + upgraded).toBe(round.freeSpins)
     expect(during.filter(([type]) => type !== 'FREE_SPINS').every(([, awarded]) => awarded === null)).toBe(true)
     expect(game.shown.award).toBeNull()
   })
@@ -112,12 +114,12 @@ describe('explosivo store', () => {
     const game = useExplosivoStore()
     const session = useSessionStore()
     game.setRng(createSeededRng('store-buy'))
-    expect(game.bonusCost).toBe(9340)
+    expect(game.bonusCost).toBe(7910)
     const before = session.balance
     const round = (await game.buyFeature())!
     expect(round.bonusBuy).toBe(true)
-    expect(round.cost).toBe(9340)
-    expect(session.balance).toBe(before - 9340 + round.win)
+    expect(round.cost).toBe(7910)
+    expect(session.balance).toBe(before - 7910 + round.win)
     expect(session.visibleBalance).toBe(session.balance)
     expect(game.presenting).toBe(false)
     expect(round.spins[0]!.free).toBe(false)
@@ -128,9 +130,9 @@ describe('explosivo store', () => {
   it('refuses a feature buy it cannot pay for', async () => {
     const game = useExplosivoStore()
     const session = useSessionStore()
-    session.balance = 9000
+    session.balance = 7000
     expect(game.canBuyBonus).toBe(false)
     expect(await game.buyFeature()).toBeNull()
-    expect(session.balance).toBe(9000)
+    expect(session.balance).toBe(7000)
   })
 })
