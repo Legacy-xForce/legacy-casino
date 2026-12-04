@@ -116,6 +116,8 @@ function attachDirector(scene: GameScene | null) {
   })
   contextLost.value = false
   mode.value = 'ready'
+  // scripts/validate.mjs reads the budgets and memory counters from here.
+  if (import.meta.env.DEV) (window as unknown as { __stage?: unknown }).__stage = current
   emit('ready', scene)
 }
 
@@ -211,6 +213,10 @@ onBeforeUnmount(() => {
   motionQuery?.removeEventListener('change', onMotionChange)
   director?.dispose()
   director = null
+  if (import.meta.env.DEV) {
+    const global = window as unknown as { __stage?: unknown }
+    if (global.__stage === stage.value) delete global.__stage
+  }
   stage.value?.dispose()
   stage.value = null
 })

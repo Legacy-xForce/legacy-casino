@@ -83,7 +83,7 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | M0 data-layer fixes (shuffled shoe, real split/double, per-user Crazy bets, interleaved wheel, landing on `winningSegment`) | DONE | covered by shared and store tests |
 | M1 engine: stage, loop, quality tiers, look library, post, `/lab` | DONE | `src/three/README.md` |
 | M2 Explosivo scene (C0–C3: rules, 2D, scene, HUD, audio) | DONE | look approval: no record |
-| C4 validation: lab screenshots, budget assertions, leak test, three-device pass | MISSING / UNVERIFIED | only `scripts/shot.mjs` |
+| C4 validation: lab screenshots, budget assertions, leak test, three-device pass | PARTIAL | `scripts/validate.mjs`; three-device pass UNVERIFIED (T-32) |
 | M3 Blackjack, M4 Poker | DONE | budgets recorded in §11.5, §11.7 |
 | M5a Crazy Time wheel and top slot | DONE | two real clients UNVERIFIED |
 | M5b four 3D bonus rooms | MISSING | |
@@ -132,7 +132,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | ID | Task | Priority | Done when |
 | :--- | :--- | :--- | :--- |
 | T-30 | 3D Crazy Time bonus rooms, one at a time: Coin Flip, Cash Hunt, Pachinko, Crazy Time (§11.6) | medium | each lands every possible result; tests per outcome |
-| T-31 | Validation harness: Playwright screenshots on `/lab`, `renderer.info` and asset-size budgets in CI, 20-route-switch leak test | medium-high | runs in CI |
+| T-31 | Validation harness | PARTIAL: `npm run validate` (every 3D route at three tiers: budgets, console errors, screenshots; 20 route switches with GPU memory and canvas counts) and `npm run budget`; passes locally on GPU and SwiftShader. Left: first green `scenes` job on GitHub; asset-size budget covers `public/` only |
 | T-32 | Real-device pass (desktop, iPhone, mid Android) and look approval | medium | results written into §S.4 |
 | T-33 | Blackjack and poker disconnect / sit-out behaviour; poker buy-in range | with T-17 / T-21 | store tests |
 | T-34 | ~~Entry bundle~~ | DONE: 123 kB gzip (socket.io now loads only with `VITE_REALTIME_URL`); the rest is Vue, router, Pinia, and the game stores, engines and audio that must run outside their routes. `npm run budget` in CI (entry ≤130 kB, chunk ≤280 kB, `public/` ≤600 kB) |
@@ -715,9 +715,10 @@ rank) painted by `monitorScreen.ts` with DOM links (`LobbyMonitors.vue`,
 `lib/quad.ts`). Name plates are DOM links; click flies in then routes; drag or
 arrows walk stations, Enter opens, Escape returns; narrow screens show one
 station with a swipe card; 2D lobby without WebGL2. Code:
-`src/three/games/lobby/`, `LobbyView.vue`, `components/lobby/`. Measured (before
-or without a recorded re-measure for roulette): high ~187 calls / 498k tris,
-medium 127 / 340k, low 78 / 212k.
+`src/three/games/lobby/`, `LobbyView.vue`, `components/lobby/`. Measured 2026-12-04
+(`npm run validate`): high 197 calls / 497k tris, medium 136 / 336k, low
+88 / 214k. High has little headroom: surfaces facing up and flat dark panels are
+kept out of the floor mirror.
 
 ### 11.4 Explosivo scene (built)
 

@@ -13,10 +13,11 @@
  */
 import {
   AdditiveBlending,
-  HemisphereLight,
   Color,
   Fog,
+  FrontSide,
   Group,
+  HemisphereLight,
   InstancedMesh,
   Mesh,
   MeshBasicMaterial,
@@ -29,8 +30,8 @@ import {
   SpotLight,
   Vector3,
   type Material,
-  type Texture,
   type MeshStandardMaterial,
+  type Texture,
 } from 'three'
 import type { GameScene, PostSettings, StageContext, Viewport } from '@/three/core/types'
 import { CameraRig, createRng, DisposeBag, disposeObject, fitDistance, type CameraPose } from '@/three/core'
@@ -181,6 +182,20 @@ const SUITS = ['spades', 'hearts', 'diamonds', 'clubs'] as const
 const MAIN_ONLY = 1
 function mainOnly(object: Object3D) {
   object.traverse((o) => o.layers.set(MAIN_ONLY))
+}
+
+const UP = new Vector3(0, 1, 0)
+
+/** A one-sided flat surface facing up, above the floor: the floor mirror sees only its back. */
+function isUpwardSurface(mesh: Mesh): boolean {
+  const material = mesh.material as Material
+  if (Array.isArray(material) || material.side !== FrontSide) return false
+  mesh.geometry.computeBoundingBox()
+  const box = mesh.geometry.boundingBox!
+  if (box.max.y - box.min.y > 1e-4 || mesh.getWorldPosition(new Vector3()).y < 0.1) return false
+  const normal = mesh.geometry.getAttribute('normal')
+  if (!normal || normal.getY(0) < 0.99) return false
+  return UP.clone().applyQuaternion(mesh.getWorldQuaternion(new Quaternion())).y > 0.99
 }
 
 function isUnder(object: Object3D, ancestor: Object3D): boolean {
@@ -548,6 +563,9 @@ export function createLobbyScene(context: StageContext): LobbyScene {
     scene.traverse((o) => {
       const mesh = o as Mesh
       if (mesh.constructor !== Mesh || o === floor) return
+      if (isUpwardSurface(mesh)) return mainOnly(mesh)
+      // Flat dark panels (cabinet backs, smoked glass) are invisible in a dark mirror.
+      if (mesh.geometry.type === 'PlaneGeometry' && /lacquer|smoked-glass/.test((mesh.material as Material).name)) return mainOnly(mesh)
       const name = (mesh.material as Material).name ?? ''
       if (/lacquer|leather|matte/.test(name)) return void detail.push(o)
       mesh.geometry.computeBoundingSphere()
@@ -733,6 +751,8 @@ export function createLobbyScene(context: StageContext): LobbyScene {
   function applyDetail() {
     const full = context.settings.tier === 'high'
     for (const object of detail) object.traverse((o) => o.layers.set(full ? 0 : MAIN_ONLY))
+    // Things lying on a table top are hidden from the floor mirror at every tier.
+    scene.traverse((o) => o.name === 'tabletop' && mainOnly(o))
     if (key && !full) key.castShadow = false
   }
 
