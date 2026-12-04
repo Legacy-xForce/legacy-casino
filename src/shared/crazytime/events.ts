@@ -22,8 +22,9 @@
  *   -- every round --
  *   payout          settle up. Chips reach the visible balance after it resolves.
  *
- * Multipliers are total return on stake. `topMultiplier` is 1 when the top slot
- * does not apply; `multiplier` fields already include it and the 20,000× cap.
+ * Multipliers are the win on the stake (5× pays 5:1; the stake also comes back).
+ * `topMultiplier` is 1 when the top slot does not apply; `multiplier` fields
+ * already include it and the 20,000× cap.
  * The bonus outcome appears in the snapshot only once picks are closed.
  */
 import type { BonusOutcome, BonusPick, CoinColor, CrazyWheelSpin, PachinkoDrop } from './bonus'

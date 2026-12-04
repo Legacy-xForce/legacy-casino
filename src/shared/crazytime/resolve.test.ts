@@ -36,6 +36,7 @@ import {
   settleRound,
   spinOf,
   type CrazyRoundPayload,
+  payoutFor,
 } from './resolve'
 import { segmentAtAngle, segmentAtFlapper, wheelAngle } from './wheel'
 
@@ -120,8 +121,8 @@ describe('settlement', () => {
   it('pays each backer only their own stake', () => {
     const round = resolveRound({ ...payloadFor(ten), topSlot: { spot: 'ONE', multiplier: 5 } })
     expect(settleRound(round, bets).map(({ userId, stake, amount }) => ({ userId, stake, amount }))).toEqual([
-      { userId: 'a', stake: 120, amount: 1200 },
-      { userId: 'b', stake: 640, amount: 6400 },
+      { userId: 'a', stake: 120, amount: 1320 },
+      { userId: 'b', stake: 640, amount: 7040 },
     ])
   })
 
@@ -141,7 +142,7 @@ describe('settlement', () => {
     const best = tiles.indexOf(200)
     const [winner] = settleRound(round, [{ spot: 'CASH_HUNT', userId: 'a', amount: 10 }], { a: best })
     // 50x top slot on the 200 tile: 10,000× total, under the 20,000× ceiling.
-    expect(winner).toMatchObject({ multiplier: 10_000, amount: 100_000, capped: false, pickedByDefault: false })
+    expect(winner).toMatchObject({ multiplier: 10_000, amount: 100_010, capped: false, pickedByDefault: false })
     // Anything past the ceiling is held there.
     expect(applyTopSlot(1500, 50)).toEqual({ multiplier: MAX_MULTIPLIER, capped: true })
   })
@@ -155,7 +156,7 @@ describe('settlement', () => {
       expect(first!.pickedByDefault).toBe(true)
       expect(first).toEqual(junk)
       expect(first!.pick).toBe(defaultPick(round, 'a'))
-      expect(first!.amount).toBe(10 * finalMultiplier(round, first!.pick).multiplier)
+      expect(first!.amount).toBe(payoutFor(10, finalMultiplier(round, first!.pick).multiplier))
     }
   })
 })
@@ -225,8 +226,8 @@ describe('pachinko', () => {
       check(outcome)
       expect(outcome.drops).toHaveLength(11)
       expect(outcome.drops.slice(0, 10).every((drop) => drop.hit === special)).toBe(true)
-      // Ten doublings take the first bucket from 10 to 10,240, still under the cap.
-      expect(outcome.multiplier).toBe(special === 'DOUBLE' ? 10_240 : PACHINKO_BOARD[0])
+      // Ten doublings multiply the first bucket by 1,024, still under the cap.
+      expect(outcome.multiplier).toBe((PACHINKO_BOARD[0] as number) * (special === 'DOUBLE' ? 1024 : 1))
     }
   })
 

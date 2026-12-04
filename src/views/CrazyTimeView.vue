@@ -70,7 +70,7 @@ let popupTimer: number | undefined
 function onCue(cue: { type: string; [key: string]: unknown }) {
   if (cue.type === 'land') {
     const config = spotConfig(cue.spot as CrazySpot)
-    popup.value = { at: 'winner', text: config.multiplier ? `${config.multiplier}×` : config.label, color: config.color, key: Date.now() }
+    popup.value = { at: 'winner', text: config.multiplier ? `${config.multiplier}:1` : config.label, color: config.color, key: Date.now() }
   } else if (cue.type === 'top-slot' && cue.applies) {
     popup.value = { at: 'top-slot', text: `${cue.multiplier}×`, sub: 'Top slot', color: '#ffc14d', key: Date.now() }
   } else return
@@ -215,7 +215,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
             @click="bet(spot.spot)"
           >
             <span class="ct-spot__name">{{ spot.multiplier ? spot.short : spot.label }}</span>
-            <span class="ct-spot__pays">{{ spot.multiplier ? `${spot.multiplier}×` : 'Bonus' }}</span>
+            <span class="ct-spot__pays">{{ spot.multiplier ? `Pays ${spot.multiplier}:1` : 'Bonus' }}</span>
             <span class="ct-spot__bets">
               <span class="ct-spot__avatars" aria-hidden="true">
                 <Avatar v-for="stake in game.spotBets[spot.spot].stakes.slice(0, 3)" :key="stake.userId" :user="getUser(stake.userId)" size="xs" class="ring-1 ring-black" />
@@ -271,7 +271,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
         <li><strong class="text-ink">Crazy Time:</strong> pick a flapper (green, blue or yellow), then a bigger wheel spins.</li>
       </ul>
       <h3>Limits</h3>
-      <p>Multipliers are total return on stake. No result pays more than {{ format(MAX_MULTIPLIER) }}×.</p>
+      <p>A win pays your stake times the multiplier, and your stake comes back: 10 chips on a winning 5 returns 60. No win pays more than {{ format(MAX_MULTIPLIER) }}× the stake. Every bet returns between 96% and 97% on average.</p>
     </template>
   </GameShell>
 </template>

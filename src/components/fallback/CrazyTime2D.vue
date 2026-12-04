@@ -84,7 +84,7 @@ function wedge(index: number, outer: number, inner: number) {
 
 const segments = WHEEL_ORDER.map((spot, index) => ({ ...wedge(index, 142, 92), color: spotConfig(spot).color, label: spotConfig(spot).short }))
 const segmentColor = (value: CrazySegment) =>
-  typeof value !== 'number' ? '#ef4444' : value >= 50 ? '#facc15' : value >= 10 ? '#f472b6' : value >= 5 ? '#a78bfa' : value >= 2 ? '#60a5fa' : '#94a3b8'
+  typeof value !== 'number' ? '#ef4444' : value >= 100 ? '#facc15' : value >= 50 ? '#f472b6' : value >= 25 ? '#a78bfa' : value >= 15 ? '#60a5fa' : '#94a3b8'
 const bonusSegments = CRAZY_WHEEL_ORDER.map((value, index) => ({
   ...wedge(index, 142, 96),
   color: segmentColor(value),
@@ -293,7 +293,7 @@ defineExpose({ present, sync })
               <div v-for="side in (['red', 'blue'] as const)" :key="side" class="cf__side" :class="[`is-${side}`, { 'is-winner': coin.winner === side, 'is-loser': coin.winner !== null && coin.winner !== side }]">
                 <span class="cf__side__label">{{ side === 'red' ? 'Red' : 'Blue' }}</span>
                 <span class="cf__side__mult tabular">{{ coin[side] ? `${coin[side]}×` : '?' }}</span>
-                <span class="cf__side__tag">total return</span>
+                <span class="cf__side__tag">pays</span>
               </div>
             </div>
             <div class="cf__coin" :class="[coin.winner ? `is-${coin.winner}` : '', { flipping: coin.flipping, revealed: coin.winner !== null }]">

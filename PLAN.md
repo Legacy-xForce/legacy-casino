@@ -56,7 +56,7 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | Roulette | DONE, exact RTP | DONE | DONE | DONE | none found in mock scope |
 | Blackjack | DONE; 1M-round sim edge 0.358% | DONE | DONE | DONE | no disconnect / auto-sit-out handling; edge target conflict (D2) |
 | Poker | DONE; exhaustive 5-card, side-pot matrix, redaction tests | DONE | DONE | DONE | fixed 1,000 buy-in (no 40–200 BB range); no disconnect / sit-out handling |
-| Crazy Time | DONE; exact RTP enumeration | DONE | DONE | PARTIAL: wheel, top slot, set | **RTP far from contract (D1)**; four bonus rooms are DOM boards, no 3D (T-30) |
+| Crazy Time | DONE; exact RTP enumeration, all 8 spots 96.36–96.66% | DONE | DONE | PARTIAL: wheel, top slot, set | four bonus rooms are DOM boards, no 3D (T-30) |
 
 ### S.3 Product features (frontend)
 
@@ -104,9 +104,9 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 
 | ID | Task | Done when |
 | :--- | :--- | :--- |
-| T-01 | Land the uncommitted roulette ball change | committed; tests green |
+| T-01 | ~~Land the roulette ball change~~ | DONE: commit `eabd5a4` |
 | T-02 | CI on pull request: `npm ci`, typecheck, test, build; pin Node in one place; add Prettier + `format:check` | a red PR is visible and blocks merge |
-| T-03 | Resolve D1: owner decides Crazy Time tables or RTP contract, then retune | `rtp.test.ts` asserts the agreed band for all 8 spots |
+| T-03 | ~~Resolve D1 (Crazy Time RTP)~~ | DONE: real-table payouts and retuned tables; `src/shared/crazytime/rtp.test.ts` asserts 96–97% on all 8 spots |
 | T-04 | Resolve D2: blackjack edge band | §7.1 and `blackjack.test.ts` state the same band and the sim is inside it |
 
 ### B. Backend (the main missing work)
@@ -122,7 +122,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-16 | Phase 1 — Slots server rounds | T-14, T-15 | round settles atomically and is verifiable; calibration test green |
 | T-17 | Phase 2 — Blackjack server tables, timers, disconnects | T-15 | two clients play one hand; timeout/disconnect settle correctly |
 | T-18 | Phase 3 — Markets server, persisted price points, 48 h/admin fallback | T-15 | disputed market resolves by vote; net worth matches leaderboard; two-week chips in/out review scheduled |
-| T-19 | Phase 4 — Crazy Time 24/7 scheduler (needs T-03) | T-15 | all clients render one spin; restart resumes safely |
+| T-19 | Phase 4 — Crazy Time 24/7 scheduler (T-03 done) | T-15 | all clients render one spin; restart resumes safely |
 | T-20 | Roulette server rounds (not in the original phases; shares T-19's scheduler) | T-19 | `settleRound()` runs server-side with commit/reveal |
 | T-21 | Phase 5 — Poker server | T-15 | 10-player all-in splits exactly; no hole-card leak; second table opens without config change; hand history |
 | T-22 | Deploy to `casino.legacy-group.tech`, DB container, backups (§10.3) | T-16 | healthcheck gates the deploy |
@@ -131,7 +131,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 
 | ID | Task | Priority | Done when |
 | :--- | :--- | :--- | :--- |
-| T-30 | 3D Crazy Time bonus rooms, one at a time: Coin Flip, Cash Hunt, Pachinko, Crazy Time (§11.6) | medium, after T-03 | each lands every possible result; tests per outcome |
+| T-30 | 3D Crazy Time bonus rooms, one at a time: Coin Flip, Cash Hunt, Pachinko, Crazy Time (§11.6) | medium | each lands every possible result; tests per outcome |
 | T-31 | Validation harness: Playwright screenshots on `/lab`, `renderer.info` and asset-size budgets in CI, 20-route-switch leak test | medium-high | runs in CI |
 | T-32 | Real-device pass (desktop, iPhone, mid Android) and look approval | medium | results written into §S.4 |
 | T-33 | Blackjack and poker disconnect / sit-out behaviour; poker buy-in range | with T-17 / T-21 | store tests |
@@ -153,7 +153,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 
 | ID | Conflict |
 | :--- | :--- |
-| D1 | Crazy Time spec asks 96–97% RTP on every spot. Exact values pinned in `src/shared/crazytime/rtp.test.ts`: 1 → 98.48%, 2 → 93.82%, 5 → 97.92%, 10 → 95.69%, Coin Flip 67.44%, Cash Hunt 67.99%, Pachinko 98.38%, Crazy Time 20.97%. **No spot is inside the band.** The wheel counts and bonus tables cannot all reach it; needs an owner decision. |
+| D1 | RESOLVED 2026-12-04 (owner): wins pay like the real table (multiplier:1, stake returned); the top slot spot reel got its own weights, Pachinko buckets and the Crazy Time wheel were retuned. See §7.2. |
 | D2 | Blackjack spec says 0.45–0.55% house edge; the test accepts 0–1% and the seeded basic-strategy sim measures 0.358%. |
 | D3 | Spec: one token source and no hex in components. README claims it holds; hex literals exist in `.vue` files. |
 | D4 | Crazy Time rounds: spec every 2 min; mock feed 32 s (mock pacing — the server must use the spec). |
@@ -262,11 +262,11 @@ after two missed hands, restored from snapshot. Edge target: see D2.
 ### 7.2 Crazy Time — `src/shared/crazytime/`
 
 - 54 segments: 1×21, 2×13, 5×7, 10×4, Coin Flip×4, Cash Hunt×2, Pachinko×2, Crazy Time×1; fixed interleaved order in config.
-- Multipliers are **total return on stake**; never present as net odds.
-- Top slot: spot reel weighted by wheel counts + multiplier reel up to 50×; applies when the wheel result equals the top-slot spot (server comparison), to every backer, bonuses included.
+- A winning stake pays `multiplier`:1 **and comes back** (`payoutFor`): a 5 returns 6× the stake. Number spots pay 1, 2, 5, 10. Bonus and top-slot multipliers follow the same rule.
+- Top slot: spot reel with its own weights (`TOP_SLOT_SPOTS`, solved per spot for the RTP target, not the wheel counts) + multiplier reel up to 50×; applies when the wheel result equals the top-slot spot (server comparison), to every backer, bonuses included.
 - Betting 15 s. Rounds every 2 min, 24/7, durable round ids.
-- Bonuses: Coin Flip (two weighted sides, 50/50); Cash Hunt (108 tiles, 10 s pick, random default); Pachinko (buckets with DOUBLE/BONUS re-drops, max 10); Crazy Time (54-segment wheel with DOUBLE/TRIPLE, pick one of 3 flappers, max 10 re-spins; wheel counts 1×20, 2×13, 5×7, 10×4, 25×3, 50×2, 100×2, DOUBLE×2, TRIPLE×1). Cap 20,000×. Tables: `config.ts`.
-- RTP target 96–97% per spot including top slot and bonus EV, asserted by exhaustive enumeration — **currently violated, D1**. A table change must update `rtp.test.ts` in the same PR.
+- Bonuses: Coin Flip (two weighted sides, 50/50); Cash Hunt (108 tiles, 10 s pick, random default); Pachinko (buckets with DOUBLE/BONUS re-drops, max 10); Crazy Time (54-segment wheel with DOUBLE/TRIPLE, pick one of 3 flappers, max 10 re-spins; wheel counts 10×20, 15×13, 20×7, 25×4, 50×3, 100×2, 200×2, DOUBLE×2, TRIPLE×1). Cap 20,000×. Tables: `config.ts`.
+- RTP target 96–97% per spot including top slot and bonus EV, asserted by exhaustive enumeration in `rtp.test.ts`. A table change must update it in the same PR.
 - Payload: `{ roundId, seq, targetAngle/winningSegment, startedAt, durationMs, revealAt, topSlot, serverNow }`; clients derive angles, correct clock skew, seek on late join.
 - A Pachinko "rescue drop" was prototyped and rejected (pushed return too high).
 - Own wheel, logo and set: the name is another company's product; consider an in-group name.
@@ -755,7 +755,7 @@ tickets; PWA; no API tokens; no rake; LMSR subsidy; Hold'em 10-max with unlimite
 tables; 1,000 chips/day and `b = 700`, tune only after two weeks of data; two push
 events; big wins ≤1 activity event per user per 10 min above 100×.
 
-Open: Crazy Time tables (D1, now); blackjack band (D2, now); poker ante (Phase 5);
+Open: poker ante (Phase 5);
 chat-tag/big-win pushes (after v1); sit-and-go (after cash game settles); slots
 route alias.
 

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSeededRng } from '@/shared/rng'
 import { TIMING, WHEEL_ORDER, type CrazySpot } from '@/shared/crazytime/config'
 import type { CrazyEvent } from '@/shared/crazytime/events'
-import { createRoundPayload, defaultPick, finalMultiplier, resolveRound, type CrazyRoundPayload } from '@/shared/crazytime/resolve'
+import { createRoundPayload, defaultPick, finalMultiplier, payoutFor, resolveRound, type CrazyRoundPayload } from '@/shared/crazytime/resolve'
 import { segmentAtAngle } from '@/shared/crazytime/wheel'
 import { useCrazyTimeStore } from './crazyTime'
 import { useSessionStore } from './session'
@@ -55,8 +55,8 @@ describe('crazy time store', () => {
     store.placeBet('TEN', 100)
     const balance = session.balance
     expect(await store.startRound(roundOn('TEN', 'ten', { spot: 'TEN', multiplier: 3 }))).toBe(true)
-    expect(store.lastResult).toMatchObject({ winningSpot: 'TEN', stake: 100, multiplier: 30, won: 3000 })
-    expect(session.balance).toBe(balance + 3000)
+    expect(store.lastResult).toMatchObject({ winningSpot: 'TEN', stake: 100, multiplier: 30, won: 3100 })
+    expect(session.balance).toBe(balance + 3100)
     expect(segmentAtAngle(store.angle)).toBe(store.lastResult!.winningSegment)
     expect(store.history[0]).toBe('TEN')
     expect(store.bets).toEqual([])
@@ -101,7 +101,7 @@ describe('crazy time store', () => {
     await done
     expect(events.map((event) => event.type)).toEqual(['spin', 'top-slot', 'payout'])
     expect(await store.startRound(payload)).toBe(false)
-    expect(session.balance).toBe(balance + 1000)
+    expect(session.balance).toBe(balance + 1100)
   })
 
   it('pays once when the presenter goes away mid-round', async () => {
@@ -114,7 +114,7 @@ describe('crazy time store', () => {
     await vi.advanceTimersByTimeAsync(0)
     detach()
     await done
-    expect(session.balance).toBe(balance + 1000)
+    expect(session.balance).toBe(balance + 1100)
   })
 
   it('passes the elapsed time to a late joiner', async () => {
@@ -158,8 +158,8 @@ describe('crazy time store', () => {
     await vi.advanceTimersByTimeAsync(1)
     await done
     const tiles = payload.bonus!.kind === 'CASH_HUNT' ? payload.bonus!.tiles : []
-    expect(store.lastResult).toMatchObject({ pick: 40, pickedByDefault: false, won: 10 * tiles[40]! })
-    expect(session.balance).toBe(balance + 10 * tiles[40]!)
+    expect(store.lastResult).toMatchObject({ pick: 40, pickedByDefault: false, won: payoutFor(10, tiles[40]!) })
+    expect(session.balance).toBe(balance + payoutFor(10, tiles[40]!))
     expect(events.map((event) => event.type)).toEqual(['spin', 'top-slot', 'bonus-intro', 'bonus-pick', 'cash-hunt-reveal', 'payout'])
     expect(store.choosePick(5)).toBe(false)
   })
@@ -173,7 +173,7 @@ describe('crazy time store', () => {
     await done
     const round = resolveRound(payload)
     const choice = defaultPick(round, 'u-you')
-    expect(store.lastResult).toMatchObject({ pick: choice, pickedByDefault: true, won: 20 * finalMultiplier(round, choice).multiplier })
+    expect(store.lastResult).toMatchObject({ pick: choice, pickedByDefault: true, won: payoutFor(20, finalMultiplier(round, choice).multiplier) })
   })
 
   it('skip() closes the window at once', async () => {

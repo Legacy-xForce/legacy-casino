@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createSeededRng } from '../rng'
 import { bonusMultiplier, resolveBonus, type BonusPick } from './bonus'
-import { CRAZY_SPOTS, type BonusKind } from './config'
+import { CRAZY_SPOTS, TOP_SLOT_SPOTS, type BonusKind } from './config'
+import { topSlotSpin } from './resolve'
 import { baseDistribution, spotReturns } from './rtp'
 
 const mean = (spot: Parameters<typeof baseDistribution>[0]) =>
@@ -14,24 +15,38 @@ describe('return per spot', () => {
     }
   })
 
-  /**
-   * PLAN.md §7.2 asks for 96-97% on every spot, but its own wheel counts and bonus
-   * tables cannot give that (Crazy Time stays below 38% even with a 50× top slot on
-   * every match). These are the exact current values, pinned so that any table
-   * change is deliberate. The tables need a product decision.
-   */
+  it('keeps every spot inside the 96-97% contract (PLAN.md §7.2)', () => {
+    for (const { spot, rtp } of spotReturns()) {
+      expect(rtp, spot).toBeGreaterThanOrEqual(0.96)
+      expect(rtp, spot).toBeLessThanOrEqual(0.97)
+    }
+  })
+
+  /** Pinned so that any table change is deliberate. */
   it('matches the pinned exact values', () => {
     const returns = Object.fromEntries(spotReturns().map(({ spot, rtp }) => [spot, Number(rtp.toFixed(4))]))
     expect(returns).toEqual({
-      ONE: 0.9848,
-      TWO: 0.9382,
-      FIVE: 0.9792,
-      TEN: 0.9569,
-      COIN_FLIP: 0.6744,
-      CASH_HUNT: 0.6799,
-      PACHINKO: 0.9838,
-      CRAZY_TIME: 0.2097,
+      ONE: 0.9647,
+      TWO: 0.965,
+      FIVE: 0.9642,
+      TEN: 0.9666,
+      COIN_FLIP: 0.9643,
+      CASH_HUNT: 0.9646,
+      PACHINKO: 0.9666,
+      CRAZY_TIME: 0.9636,
     })
+  })
+
+  it('draws the top slot spot from its own reel weights', () => {
+    expect(TOP_SLOT_SPOTS.map(([spot]) => spot)).toEqual(CRAZY_SPOTS.map(({ spot }) => spot))
+    expect(TOP_SLOT_SPOTS.reduce((sum, [, weight]) => sum + weight, 0)).toBe(1000)
+    const rng = createSeededRng('top-slot-reel')
+    const seen: Partial<Record<string, number>> = {}
+    for (let i = 0; i < 100_000; i += 1) {
+      const { spot } = topSlotSpin(rng)
+      seen[spot] = (seen[spot] ?? 0) + 1
+    }
+    for (const [spot, weight] of TOP_SLOT_SPOTS) expect(Math.abs((seen[spot] ?? 0) / 100_000 - weight / 1000), spot).toBeLessThan(0.006)
   })
 
   it('never returns more than it takes on any spot', () => {
