@@ -1,5 +1,5 @@
 /**
- * Esqueleto Explosivo — the 3D presenter (PLAN-EXPLOSIVO.md §4).
+ * Esqueleto Explosivo — the 3D presenter (PLAN.md §11.4).
  *
  * Draws exactly what the store's events say; never decides anything. Every event
  * builds one gsap timeline from the event's own data (not from what is on screen),

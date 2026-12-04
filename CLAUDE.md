@@ -1,8 +1,8 @@
 # Legacy Casino — working notes
 
 Vue 3 + TypeScript + Vite + Pinia + Tailwind 4 + three.js 0.187. Frontend mockup
-on local mock data; no backend. Plans: `PLAN.md` (product, rules), `PLAN-3D.md`
-(3D scenes and interface redesign).
+on local mock data; no backend. Plan: `PLAN.md` is the single plan
+(status, ordered roadmap, spec). Read its §0 first; keep §S and §R current.
 
 ## Commands
 - `npm run typecheck`, `npm run test`, `npm run build`
@@ -11,8 +11,8 @@ on local mock data; no backend. Plans: `PLAN.md` (product, rules), `PLAN-3D.md`
 ## Layout
 - `src/shared/` — pure game rules and config. No Vue, no three.
 - `src/shared/stage.ts` — store → presenter channel. Outcome first, then animation.
-- `src/shared/explosivo/` — Esqueleto Explosivo rules, config, calibration (the slot game; `PLAN-EXPLOSIVO.md`). Scene: `src/three/games/explosivo/`, grid kit `src/three/kit/tileGrid.ts`. Store `src/stores/explosivo.ts` (id `slots`).
-- `src/shared/roulette/` — American roulette pockets, felt, resolver and exact RTP (`PLAN-ROULETTE.md`). Scene `src/three/games/roulette/`, 2D wheel `src/components/fallback/Roulette2D.vue`, store `src/stores/roulette.ts`. The felt lives in the DOM; the scene frames itself between the HUD insets.
+- `src/shared/explosivo/` — Esqueleto Explosivo rules, config, calibration (the slot game; `PLAN.md` §7.3). Scene: `src/three/games/explosivo/`, grid kit `src/three/kit/tileGrid.ts`. Store `src/stores/explosivo.ts` (id `slots`).
+- `src/shared/roulette/` — American roulette pockets, felt, resolver and exact RTP (`PLAN.md` §7.6). Scene `src/three/games/roulette/`, 2D wheel `src/components/fallback/Roulette2D.vue`, store `src/stores/roulette.ts`. The felt lives in the DOM; the scene frames itself between the HUD insets.
 - Poker: rules `src/shared/poker/`, store `src/stores/poker.ts`, scene `src/three/games/poker/` (`layout.ts` is pure maths, seats rotate so yours is bottom; a phone turns the table), view `src/views/PokerView.vue`, 2D fallback `Poker2D.vue`.
 - Session: `balance` is truth; HUD shows `visibleBalance`. `applyDelta(x, label, { defer: key })` + `revealPending(key)` hold a win until its presentation ends.
 - `src/stores/` — truth.

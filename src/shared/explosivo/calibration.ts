@@ -1,5 +1,5 @@
 /**
- * Recorded calibration of EXPLOSIVO_CONFIG (PLAN-EXPLOSIVO.md §2.6), 2026-11-29.
+ * Recorded calibration of EXPLOSIVO_CONFIG (PLAN.md §7.3 item 6), 2026-11-29.
  *
  * Method: stratified Monte Carlo on 16 worker threads, xoshiro128** streams.
  * RTP = (E[paid spin] + P(trigger) · E[feature]) / cost. Each feature run starts

@@ -1,5 +1,5 @@
 /**
- * Crazy Time — the 3D presenter (PLAN-3D.md §7.3) in the retrowave hall.
+ * Crazy Time — the 3D presenter (PLAN.md §11.6) in the retrowave hall.
  *
  * Draws what the store's events say and never decides anything:
  * - The wheel angle comes only from `wheelAngle(event.spin, t)`; a timeline drives `t`,

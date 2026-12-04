@@ -1,5 +1,5 @@
 /**
- * Poker — the 3D presenter (PLAN-3D.md §7.4) at a ten-seat table in the retrowave hall.
+ * Poker — the 3D presenter (PLAN.md §11.7) at a ten-seat table in the retrowave hall.
  *
  * Draws what the store says and never decides anything:
  * - The rest state is `layout(snapshot)`: card poses, chip stacks, the dealer button

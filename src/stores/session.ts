@@ -32,7 +32,7 @@ export const useSessionStore = defineStore('session', () => {
   const netWorth = computed(() => balance.value + marketValue.value)
 
   /**
-   * Outcome first (PLAN-3D.md §4 rule 2): `balance` is the ledger truth and moves at
+   * Outcome first (PLAN.md §11.2 rule 2): `balance` is the ledger truth and moves at
    * once; `visibleBalance` is what the HUD shows. A delta applied with `{ defer: key }`
    * stays out of `visibleBalance` (and its wallet line out of `history`) until
    * `revealPending(key)` — called by the game store once its presentation resolved.

@@ -42,8 +42,8 @@ npm run typecheck
 | `/activity` | Filterable group activity feed + table chat |
 | `/games/blackjack` | 5-seat table, dealer state machine, chip tray, hit/stand/double/split, hand journal |
 | `/games/crazy-time` | SVG 54-segment wheel, top slot, 8 bet spots with live presence, synchronized spin |
-| `/games/roulette` | American 38-pocket wheel, full felt (straight, split, street, corner, six line, first five, dozens, columns, even money), live presence, exact 5.26%/7.89% edges ([PLAN-ROULETTE.md](PLAN-ROULETTE.md)) |
-| `/games/slots` | Esqueleto Explosivo: 5×5 cluster pays, avalanches, multiplier ladder, Explosivo Wilds, a wild meter in free spins, ante bet and a 79.1× feature buy, in an original Día de Muertos skin ([PLAN-EXPLOSIVO.md](PLAN-EXPLOSIVO.md)) |
+| `/games/roulette` | American 38-pocket wheel, full felt (straight, split, street, corner, six line, first five, dozens, columns, even money), live presence, exact 5.26%/7.89% edges ([PLAN.md](PLAN.md) §7.6) |
+| `/games/slots` | Esqueleto Explosivo: 5×5 cluster pays, avalanches, multiplier ladder, Explosivo Wilds, a wild meter in free spins, ante bet and a 79.1× feature buy, in an original Día de Muertos skin ([PLAN.md](PLAN.md) §7.3) |
 | `/games/poker` | 10-seat tables, auto-seating, unlimited new tables, board/dealer button, actions |
 
 The shell has a sticky top bar with wallet pill, desktop left rail, desktop right
@@ -57,13 +57,13 @@ components.
 
 - `src/mock/data.ts` — friends, activity, chat, tables, wheel spots; `src/mock/markets.ts` — markets, built by replaying bets.
 - `src/shared/markets/` — LMSR market maker and market rules (`PLAN.md` §7.5).
-- `src/shared/explosivo/` — Esqueleto Explosivo rules, config and calibration record (see `PLAN-EXPLOSIVO.md`).
+- `src/shared/explosivo/` — Esqueleto Explosivo rules, config and calibration record (see `PLAN.md` §7.3).
 - `src/stores/` — Pinia stores own the session/wallet, presence, chat, activity,
   markets, and each game. Actions already follow the plan's rules (idempotent
   claims, buy/sell at LMSR prices, buy-ins, bet accounting, payout caps) but
   settle locally instead of through a backend.
 - `src/lib/cards.ts` — card drawing and blackjack hand totals.
-- `src/shared/roulette/` — American roulette rules, wheel maths, resolver and exact RTP table (see `PLAN-ROULETTE.md`). Scene: `src/three/games/roulette/`, 2D wheel `src/components/fallback/Roulette2D.vue`, store `src/stores/roulette.ts`.
+- `src/shared/roulette/` — American roulette rules, wheel maths, resolver and exact RTP table (see `PLAN.md` §7.6). Scene: `src/three/games/roulette/`, 2D wheel `src/components/fallback/Roulette2D.vue`, store `src/stores/roulette.ts`.
 
 ## Realtime (Socket.IO ready)
 
@@ -84,5 +84,5 @@ single-use socket tickets (the mock authenticates nobody).
 ## Not implemented yet
 
 Authentication (Legacy Auth OIDC), real ledger transactions, persisted data,
-server-authoritative game logic, RNG commit/reveal verification, tests, and CI.
-The backend plan lives in [PLAN.md](PLAN.md).
+server-authoritative game logic, RNG commit/reveal verification, and CI.
+Status, roadmap and backend spec live in [PLAN.md](PLAN.md).

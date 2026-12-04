@@ -1,5 +1,5 @@
 /**
- * Blackjack — the 3D presenter (PLAN-3D.md §7.2) at a hero table in the retrowave hall.
+ * Blackjack — the 3D presenter (PLAN.md §11.5) at a hero table in the retrowave hall.
  *
  * Draws what the store says and never decides anything:
  * - Every frame's rest state is `layout(snapshot)`: card poses, chip stacks, the turn
