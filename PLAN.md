@@ -128,7 +128,7 @@ Keep a checked-in token source (`src/shared/tokens.json`) that generates the CSS
 - All outcomes use a single server-side `Rng` abstraction backed by `crypto.randomInt()` / `crypto.randomBytes()`; tests inject a seeded deterministic implementation.
 - **Commit–reveal:** at round start persist `seedHash = sha256(seed + roundId)`; reveal `seed` at settlement. Clients can verify the outcome. `seed` is never sent before reveal.
 - `crypto.randomInt` is unbiased, so no modulo reduction is used for wheel segments, cards, reels or bonus picks.
-- Per-round payout ceilings are enforced in the ledger layer, not just in game code: no single settlement may exceed `MAX_PAYOUT` (default 2,000× stake, or 1,000× for Crazy Time bonuses). The LEDGER rejects anything above it and voids the round.
+- Per-round payout ceilings are enforced in the ledger layer, not just in game code: no single settlement may exceed `MAX_PAYOUT` (default 2,000× stake, or 20,000× for Crazy Time bonuses). The LEDGER rejects anything above it and voids the round.
 - Rate-limit intents per socket and per user; cap rapid market trades to prevent rounding-arbitrage probing.
 
 ---
@@ -146,11 +146,12 @@ Keep a checked-in token source (`src/shared/tokens.json`) that generates the CSS
 - **54-segment wheel (counts sum to 54):** 1 → 21, 2 → 13, 5 → 7, 10 → 4, Coin Flip → 4, Cash Hunt → 2, Pachinko → 2, Crazy Time → 1.
 - **Payout notation:** multipliers are **total return on stake** — 1× (stake back), 2× (1:1 net), 5× (4:1 net), 10× (9:1 net). Never write them as net odds in code or UI.
 - **Top slot:** a spot reel weighted by the wheel counts and a multiplier reel from `{2,3,4,5,7,10,15,20,25,50}`. It applies when the wheel result **matches the selected spot** — a server-side comparison, not client geometry (the old "aligned horizontally" wording was misleading). The multiplier applies to every backer of that spot, including bonus backers.
+- **Betting window:** 15s before the wheel spins (research: ~15s).
 - **Bonus rounds (all multiplier tables live in `src/shared/game-config.ts` and are asserted by the RTP test; these are the v1 calibration):**
   - **Coin Flip:** two sides each drawn from a weighted table `{2:10, 3:8, 4:6, 5:5, 7:4, 10:3, 15:2, 20:2, 25:1, 50:1}`; server executes a 50/50 flip.
   - **Cash Hunt:** 108 tiles `{1:20, 2:30, 5:20, 10:15, 25:10, 50:7, 100:4, 200:2}`. Each backer picks one tile within a 10s window; default pick is random server-side. Picks and reveal are broadcast together.
-  - **Pachinko:** buckets `{1, 2, 5, 10, 25, 50, 100, DOUBLE, BONUS}`; `DOUBLE` doubles all bucket values and re-drops, `BONUS` re-drops. Hard cap: 10 re-drops and 1,000× final multiplier, then settle at the cap.
-  - **Crazy Time:** 54-segment flapper wheel `{1:20, 2:13, 5:7, 10:4, 25:3, 50:2, 100:2, DOUBLE:2, TRIPLE:1}`; each backer picks one of Green/Blue/Yellow; `DOUBLE`/`TRIPLE` re-spin with the multiplier applied. Cap 1,000×.
+  - **Pachinko:** buckets `{1, 2, 5, 10, 25, 50, 100, DOUBLE, BONUS}`; `DOUBLE` doubles all bucket values and re-drops, `BONUS` re-drops. Hard cap: 10 re-drops and 20,000× final multiplier, then settle at the cap.
+  - **Crazy Time:** 54-segment flapper wheel `{1:20, 2:13, 5:7, 10:4, 25:3, 50:2, 100:2, DOUBLE:2, TRIPLE:1}`; each backer picks one of Green/Blue/Yellow; `DOUBLE`/`TRIPLE` re-spin with the multiplier applied. Cap 20,000×.
 - **RTP contract:** each bet spot targets 96–97% RTP including top-slot and bonus EV. A test exhaustively enumerates wheel × top-slot × bonus outcomes with exact weights and asserts the computed RTP is inside the band. Adjusting a multiplier table requires updating this test in the same PR.
 - **Scheduling:** automated rounds every 2 minutes, 24/7, even with no players (no bets, no payouts). Round IDs are durable in `GameRound`; a restart resumes from the last settled round. Publish `{ roundId, seq, targetAngle, durationMs, revealAt, topSlot, serverNow }` so every client renders identical physics; clients correct for clock skew using `serverNow` and fetch a snapshot on late join.
 

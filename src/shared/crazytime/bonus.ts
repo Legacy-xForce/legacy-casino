@@ -58,7 +58,7 @@ export interface PachinkoOutcome {
   kind: 'PACHINKO'
   /** At most 11. Only the last one lands on a number. */
   drops: PachinkoDrop[]
-  /** The number landed on, before the top slot. Never above 1,000. */
+  /** The number landed on, before the top slot. Never above 20,000. */
   multiplier: number
 }
 

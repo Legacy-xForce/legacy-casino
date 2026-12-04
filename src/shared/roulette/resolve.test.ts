@@ -9,7 +9,7 @@ import {
   winTier,
   yourReturn,
 } from './resolve'
-import { segmentAtAngle } from './wheel'
+import { restingBallAngle, segmentAtAngle } from './wheel'
 
 const straight = (pocket: number | '00') => `STRAIGHT:${pocket}`
 const bet = (key: string, amount: number, userId = 'u-you') => ({ key, amount, userId })
@@ -23,7 +23,7 @@ describe('roulette resolver', () => {
     expect(payload.winningSegment).toBeLessThan(38)
     const round = resolveRound(payload, 45)
     expect(round.winningPocket).toBe(WHEEL_ORDER[payload.winningSegment])
-    expect(segmentAtAngle(round.targetAngle)).toBe(payload.winningSegment)
+    expect(segmentAtAngle(round.targetAngle - restingBallAngle(round.roundId))).toBe(payload.winningSegment)
     expect(isValidPayload({ ...payload, winningSegment: 38 })).toBe(false)
     expect(isValidPayload({ ...payload, durationMs: 0 })).toBe(false)
   })

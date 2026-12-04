@@ -9,7 +9,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { pocketColor, pocketKey, SEGMENT_DEG, WHEEL_ORDER } from '@/shared/roulette/config'
 import type { RouletteEvent } from '@/shared/roulette/events'
-import { wheelAngle } from '@/shared/roulette/wheel'
+import { buildBallRun, BALL_REST_R, BALL_RIM_R } from '@/shared/roulette/ball'
+import { restingBallAngle, wheelAngle } from '@/shared/roulette/wheel'
 import type { PlayOptions } from '@/shared/stage'
 import { useRouletteStore } from '@/stores/roulette'
 import { animate, prefersReducedMotion, wait } from './present'
@@ -17,9 +18,11 @@ import { animate, prefersReducedMotion, wait } from './present'
 const game = useRouletteStore()
 const angle = ref(game.angle)
 const landed = ref<number | null>(null)
-/** Ball angle in `polar` degrees (0 = under the pointer, at the top) and distance from centre. */
+/** Ball angle in `polar` degrees (0 = top) and distance from centre. */
 const ballDeg = ref(0)
 const ballRadius = ref(108)
+/** World angle of the ball while nothing is moving. */
+const ballRest = ref(0)
 let detach: (() => void) | null = null
 
 function polar(deg: number, radius: number): [number, number] {
@@ -55,6 +58,16 @@ const segments = WHEEL_ORDER.map((pocket, index) => ({
 
 const winningLabel = computed(() => (landed.value === null ? null : pocketKey(WHEEL_ORDER[landed.value]!)))
 const winningColor = computed(() => (landed.value === null ? 'var(--c-muted)' : (segments[landed.value]!.color as string)))
+/** Ball centre radius at rest, and while it rides the rim, in SVG units. */
+const R2D_REST = 108
+const R2D_RIM = 116
+/** Metal frets between the pockets, drawn at every segment boundary. */
+const dividers = WHEEL_ORDER.map((_, index) => {
+  const a = index * SEGMENT_DEG
+  const [x1, y1] = polar(a, 86)
+  const [x2, y2] = polar(a, 132)
+  return { x1, y1, x2, y2 }
+})
 const ballPosition = computed(() => polar(ballDeg.value, ballRadius.value))
 
 /** Jump to a stored state with nothing moving. */
@@ -62,8 +75,9 @@ function sync() {
   const state = game.snapshot
   angle.value = state.angle
   landed.value = state.round?.winningSegment ?? null
-  ballDeg.value = 0
-  ballRadius.value = 108
+  ballRest.value = restingBallAngle(state.round?.roundId)
+  ballDeg.value = ballRest.value
+  ballRadius.value = R2D_REST
 }
 
 async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOptions) {
@@ -71,17 +85,20 @@ async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOpti
   const still = prefersReducedMotion()
   if (event.type === 'spin') {
     landed.value = null
-    ballDeg.value = 0
-    ballRadius.value = 124
+    ballRest.value = restingBallAngle(event.roundId)
+    ballDeg.value = ballRest.value
+    ballRadius.value = R2D_REST
+    // The same deterministic physics run as the 3D scene: genuine fret impacts.
+    const run = buildBallRun(event.roundId, event.spin)
     const duration = event.spin.durationMs
     const roll = (elapsed: number) => {
       angle.value = still ? event.spin.toAngle : wheelAngle(event.spin, elapsed)
       if (still) return
-      const u = Math.min(1, elapsed / duration)
-      // Four turns against the wheel, slowing down; then drop into the pocket.
-      ballDeg.value = -1440 * (1 - (1 - u) ** 2)
-      const drop = Math.max(0, (u - 0.86) / 0.14)
-      ballRadius.value = 124 - 16 * drop + (drop === 0 ? Math.sin(elapsed / 90) * 1.5 * (1 - u) : 0)
+      const frame = run.at(elapsed)
+      // Local (rotor-frame) angle plus the wheel's rotation is the world angle.
+      ballDeg.value = frame.angle + angle.value
+      const ride = (frame.radius - BALL_REST_R) / (BALL_RIM_R - BALL_REST_R)
+      ballRadius.value = R2D_REST + (R2D_RIM - R2D_REST) * Math.max(0, Math.min(1, ride))
     }
     if (still) {
       roll(duration)
@@ -89,8 +106,8 @@ async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOpti
     } else {
       await animate(duration, startOffsetMs, signal, roll)
     }
-    ballDeg.value = 0
-    ballRadius.value = 108
+    ballDeg.value = ballRest.value
+    ballRadius.value = R2D_REST
   } else {
     landed.value = event.winningSegment
     angle.value = game.angle
@@ -112,6 +129,8 @@ onUnmounted(() => detach?.())
       <circle cx="150" cy="150" r="136" class="r2d__rail" />
       <g :style="{ transform: `rotate(${angle}deg)`, transformOrigin: '150px 150px' }">
         <path v-for="(segment, index) in segments" :key="index" :d="segment.path" :style="{ fill: segment.color }" class="r2d__pocket" />
+        <line v-for="(line, index) in dividers" :key="`fret-${index}`" :x1="line.x1" :y1="line.y1" :x2="line.x2" :y2="line.y2" class="r2d__fret" />
+        <circle v-for="(line, index) in dividers" :key="`cap-${index}`" :cx="line.x2" :cy="line.y2" r="1.8" class="r2d__fret-cap" />
         <text
           v-for="(segment, index) in segments"
           :key="`l-${index}`"
@@ -128,7 +147,6 @@ onUnmounted(() => detach?.())
         <text x="150" y="166" class="r2d__brand r2d__brand--sub">CASINO</text>
       </g>
       <circle :cx="ballPosition[0]" :cy="ballPosition[1]" r="5.5" class="r2d__ball" />
-      <path d="M 143 5 L 157 5 L 150 22 Z" class="r2d__pointer" />
     </svg>
     <div v-if="winningLabel" class="r2d__win tabular" :style="{ '--tint': winningColor }">
       <span>{{ winningLabel }}</span>
@@ -163,6 +181,17 @@ onUnmounted(() => detach?.())
 .r2d__pocket {
   stroke: var(--c-line-strong);
   stroke-width: 0.7;
+}
+.r2d__fret {
+  stroke: var(--c-accent-2);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0.95;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.8));
+}
+.r2d__fret-cap {
+  fill: var(--c-accent-2);
+  opacity: 0.95;
 }
 .r2d__label {
   fill: var(--c-ink);
@@ -200,11 +229,6 @@ onUnmounted(() => detach?.())
   stroke: var(--c-accent-2);
   stroke-width: 1.5;
   filter: drop-shadow(0 0 5px var(--c-accent-2));
-}
-.r2d__pointer {
-  fill: var(--c-accent);
-  stroke: var(--c-accent-hi);
-  stroke-width: 1;
 }
 .r2d__win {
   position: absolute;

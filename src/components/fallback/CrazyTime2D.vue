@@ -287,16 +287,21 @@ defineExpose({ present, sync })
           </div>
         </div>
 
-        <div v-if="room === 'COIN_FLIP'" class="flex flex-col items-center gap-5 py-4">
-          <div class="flex gap-3">
-            <div v-for="side in (['red', 'blue'] as const)" :key="side" class="card-2 w-28 py-3 text-center" :class="{ '!border-gold': coin.winner === side }">
-              <p class="text-xs font-bold" :class="side === 'red' ? 'text-lose' : 'text-info'">{{ side === 'red' ? 'Red' : 'Blue' }}</p>
-              <p class="text-2xl font-extrabold tabular">{{ coin[side] ? `${coin[side]}×` : '?' }}</p>
+        <div v-if="room === 'COIN_FLIP'" class="cf">
+          <div class="cf__arena">
+            <div class="cf__sides">
+              <div v-for="side in (['red', 'blue'] as const)" :key="side" class="cf__side" :class="[`is-${side}`, { 'is-winner': coin.winner === side, 'is-loser': coin.winner !== null && coin.winner !== side }]">
+                <span class="cf__side__label">{{ side === 'red' ? 'Red' : 'Blue' }}</span>
+                <span class="cf__side__mult tabular">{{ coin[side] ? `${coin[side]}×` : '?' }}</span>
+                <span class="cf__side__tag">total return</span>
+              </div>
+            </div>
+            <div class="cf__coin" :class="[coin.winner ? `is-${coin.winner}` : '', { flipping: coin.flipping, revealed: coin.winner !== null }]">
+              <span class="cf__coin__rim" />
+              <span class="cf__coin__face tabular">{{ coin.flipping ? '' : coin.winner ? `${coin[coin.winner]}×` : '?' }}</span>
             </div>
           </div>
-          <div class="coin grid size-24 place-items-center rounded-full border-4 border-gold text-xl font-extrabold text-white" :class="{ flipping: coin.flipping }" :style="{ background: coin.winner === 'blue' ? '#2563eb' : coin.winner === 'red' ? '#dc2626' : '#6b5321' }">
-            {{ coin.winner ? `${coin[coin.winner]}×` : '' }}
-          </div>
+          <p class="cf__hint" :class="{ invisible: coin.winner !== null }">The coin decides — the side facing up takes the multiplier.</p>
         </div>
 
         <div v-else-if="room === 'CASH_HUNT'" class="grid gap-0.5" :style="{ gridTemplateColumns: `repeat(${CASH_HUNT_COLUMNS}, minmax(0, 1fr))` }">
@@ -421,16 +426,165 @@ button.ct2d__tile--back:hover {
 .ct2d__pickable {
   cursor: pointer;
 }
-.coin.flipping {
-  animation: flip 0.4s linear infinite;
+/* ── Coin flip bonus board ── */
+.cf {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1rem 0;
 }
-@keyframes flip {
+.cf__arena {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  width: 100%;
+  padding: 1.25rem 1rem;
+  border-radius: 18px;
+  background: radial-gradient(130% 150% at 50% 0%, rgb(64 12 84 / 0.9), rgb(8 2 20 / 0.95) 72%);
+  border: 1px solid rgb(255 42 138 / 0.45);
+  box-shadow:
+    0 0 30px -8px rgb(255 42 138 / 0.55),
+    inset 0 0 44px -22px rgb(255 42 138 / 0.55);
+}
+.cf__sides {
+  display: flex;
+  gap: 0.75rem;
+}
+.is-red {
+  --side: var(--c-lose);
+}
+.is-blue {
+  --side: var(--c-info);
+}
+.cf__side {
+  position: relative;
+  width: 7.5rem;
+  padding: 0.85rem 0.5rem 0.75rem;
+  border-radius: 14px;
+  text-align: center;
+  border: 1px solid color-mix(in oklab, var(--side) 45%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--side) 30%, transparent), color-mix(in oklab, var(--side) 9%, transparent));
+  transition:
+    box-shadow 350ms,
+    transform 350ms,
+    opacity 350ms;
+}
+.cf__side.is-winner {
+  transform: translateY(-4px);
+  box-shadow:
+    0 0 26px -4px var(--side),
+    inset 0 0 0 1px var(--side);
+}
+.cf__side.is-loser {
+  opacity: 0.45;
+}
+.cf__side__label {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--side);
+}
+.cf__side__mult {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 2.3rem;
+  font-weight: 900;
+  line-height: 1.05;
+  color: var(--c-ink);
+  text-shadow: 0 0 20px color-mix(in oklab, var(--side) 60%, transparent);
+}
+.cf__side__tag {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+.cf__coin {
+  position: relative;
+  width: 7rem;
+  height: 7rem;
+  display: grid;
+  place-items: center;
+}
+.cf__coin__face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 3px solid var(--c-gold);
+  box-shadow:
+    0 0 30px -6px var(--c-gold),
+    inset 0 0 20px rgb(0 0 0 / 0.55),
+    inset 0 -10px 18px rgb(0 0 0 / 0.45);
+  background: var(--c-surface-3);
+  font-size: 2rem;
+  font-weight: 900;
+  color: var(--c-ink);
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.85);
+}
+.cf__coin__rim {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  border: 2px dashed color-mix(in oklab, var(--c-ink) 30%, transparent);
+}
+.cf__coin.flipping .cf__coin__rim {
+  animation: coin-rim 1.2s linear infinite;
+}
+@keyframes coin-rim {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.cf__coin.flipping .cf__coin__face {
+  background: var(--c-base);
+  animation: coin-flip 0.5s linear infinite;
+}
+@keyframes coin-flip {
   from {
-    transform: rotateX(0);
+    transform: rotateX(0deg);
   }
   to {
     transform: rotateX(360deg);
   }
+}
+.cf__coin.revealed .cf__coin__face {
+  /* Winner's colour; the pop plays once as it appears. */
+  background: radial-gradient(circle at 35% 30%, var(--side), color-mix(in oklab, var(--side) 45%, var(--c-base)) 75%);
+  animation: coin-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes coin-pop {
+  0% {
+    transform: scale(0.45) rotateX(90deg);
+    opacity: 0.25;
+  }
+  60% {
+    transform: scale(1.08) rotateX(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotateX(0deg);
+    opacity: 1;
+  }
+}
+.cf__hint {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--c-muted);
 }
 .tile {
   animation: reveal 0.35s ease-out both;

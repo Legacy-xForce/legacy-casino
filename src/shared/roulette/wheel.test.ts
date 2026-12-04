@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { SEGMENT_COUNT, WHEEL_ORDER } from './config'
-import { landingAngle, mod, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
+import { SEGMENT_COUNT, SEGMENT_DEG, WHEEL_ORDER } from './config'
+import { jitterFor, landingAngle, mod, planSpin, pointerFor, restingBallAngle, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
 
 describe('roulette wheel geometry', () => {
   it('has 38 distinct pockets, red/black alternating around the zeroes', () => {
@@ -21,6 +21,47 @@ describe('roulette wheel geometry', () => {
       expect(segmentAtAngle(landingAngle(segment))).toBe(segment)
       expect(segmentAtAngle(landingAngle(segment, 0.3))).toBe(segment)
       expect(segmentAtAngle(landingAngle(segment, -0.3))).toBe(segment)
+    }
+  })
+
+  it('rests the ball at the pocket centre, not on a fret', () => {
+    for (const seed of ['round-a', 'round-b', 'round-c']) {
+      const phase = mod(restingBallAngle(seed) + jitterFor(seed) * SEGMENT_DEG, SEGMENT_DEG) / SEGMENT_DEG
+      // pointerFor's small jitter is all that remains, never near a divider.
+      expect(phase).toBeGreaterThan(0.4)
+      expect(phase).toBeLessThan(0.6)
+    }
+  })
+
+  it('gives every round a reproducible, varying ball landing place', () => {
+    const first = pointerFor('round-a')
+    expect(pointerFor('round-a')).toBe(first)
+    expect(pointerFor('round-b')).not.toBe(first)
+    expect(first).toBeGreaterThanOrEqual(0)
+    expect(first).toBeLessThan(360)
+    // A resting ball sits near a pocket centre, never on a divider.
+    const phase = mod(first, SEGMENT_DEG) / SEGMENT_DEG
+    expect(phase).toBeGreaterThan(0.4)
+    expect(phase).toBeLessThan(0.6)
+    expect(restingBallAngle(null)).toBe(SEGMENT_DEG / 2)
+  })
+
+  it('stops the winning pocket under the ball, spin after spin, without a jump', () => {
+    let from = 0
+    for (const [index, seed] of ['round-a', 'round-b', 'round-c', 'round-d'].entries()) {
+      const segment = index * 11
+      const spin = planSpin(from, segment, seed, 6500)
+      // The wheel starts exactly where the last round left it.
+      expect(wheelAngle(spin, 0)).toBe(from)
+      expect(segmentAtAngle(spin.toAngle - restingBallAngle(seed))).toBe(segment)
+      from = mod(spin.toAngle, 360)
+    }
+  })
+
+  it('keeps the resting ball in the upper part of the wheel, clear of the felt', () => {
+    for (let i = 0; i < 200; i += 1) {
+      const angle = pointerFor(`round-${i}`)
+      expect(Math.min(angle, 360 - angle)).toBeLessThan(80)
     }
   })
 

@@ -8,7 +8,6 @@
 import {
   CircleGeometry,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   Fog,
   Group,
@@ -23,9 +22,10 @@ import {
   Vector3,
 } from 'three'
 import { sfx } from '@/audio'
+import { buildBallRun, BALL_REST_R, BALL_REST_Y, type BallRun } from '@/shared/roulette/ball'
 import { TIMING } from '@/shared/roulette/config'
 import type { RouletteEvent, RouletteSnapshot } from '@/shared/roulette/events'
-import { wheelAngle } from '@/shared/roulette/wheel'
+import { restingBallAngle, wheelAngle, type WheelSpin } from '@/shared/roulette/wheel'
 import type { PlayOptions } from '@/shared/stage'
 import { createTimeline, DisposeBag, playTimeline, wait, type Timeline } from '@/three/core'
 import type { GameScene, PostSettings, StageContext, Viewport } from '@/three/core/types'
@@ -42,7 +42,6 @@ export interface RouletteScene extends GameScene<RouletteSnapshot, RouletteEvent
 }
 
 const HUB_Y = 0.94
-const BALL_R = 1.22
 /** A three-quarter view from above (about 60 degrees), aimed just under the rotor. */
 const AIM = new Vector3(0, 0.74, 0)
 const VIEW = new Vector3(0, 0.877, 0.48).normalize()
@@ -91,23 +90,30 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   let insets = { top: 0, bottom: 0 }
   let lastViewport: Viewport = { width: 1440, height: 900, pixelRatio: 1, portrait: false }
 
-  /** Ball runs counter to the wheel around the rim, then drops into the pocket. */
-  const ballState = { deg: 0, radius: BALL_R, y: HUB_Y + 0.085 }
+  /** The physics run for the current spin, and the wheel clock it shares. */
+  let ballRun: BallRun | null = null
+  let activeSpin: WheelSpin | null = null
+  /** World angle of the ball while nothing is moving. */
+  let ballRest = restingBallAngle(null)
 
   function setRotor(degrees: number) {
     rotor.rotation.y = -MathUtils.degToRad(degrees)
   }
 
-  function applyBall() {
-    const rad = MathUtils.degToRad(ballState.deg)
-    ball.position.set(Math.sin(rad) * ballState.radius, ballState.y, -Math.cos(rad) * ballState.radius)
+  /** Place the ball from the physics run and the wheel's own clock. */
+  function applyBall(elapsedMs: number) {
+    if (!ballRun || !activeSpin) return
+    const frame = ballRun.at(elapsedMs)
+    const world = frame.angle + wheelAngle(activeSpin, elapsedMs)
+    const rad = MathUtils.degToRad(world)
+    ball.position.set(Math.sin(rad) * frame.radius, HUB_Y + BALL_REST_Y + frame.y, -Math.cos(rad) * frame.radius)
   }
 
   function restBall() {
-    ballState.deg = 0
-    ballState.radius = 1.04
-    ballState.y = HUB_Y + 0.02
-    applyBall()
+    ballRun = null
+    activeSpin = null
+    const rad = MathUtils.degToRad(ballRest)
+    ball.position.set(Math.sin(rad) * BALL_REST_R, HUB_Y + BALL_REST_Y, -Math.cos(rad) * BALL_REST_R)
   }
 
   function build() {
@@ -173,12 +179,6 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     innerMesh.position.y = HUB_Y + 0.045
     scene.add(innerMesh)
 
-    const pointer = bag.track(new ConeGeometry(0.075, 0.2, 4))
-    const pointerMesh = new Mesh(pointer, chrome)
-    pointerMesh.rotation.x = Math.PI / 2
-    pointerMesh.position.set(0, HUB_Y + 0.1, -1.26)
-    scene.add(pointerMesh)
-
     const ballGeometry = bag.track(new SphereGeometry(0.055, 20, 14))
     const ballMaterial = bag.track(materials.chrome({ roughness: 0.06 }))
     ballMaterial.envMapIntensity = 1.9
@@ -226,34 +226,37 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     const duration = event.spin.durationMs / 1000
     const clock = { ms: 0 }
     const tl = createTimeline()
+    // One clock drives the wheel and the ball, so they cannot drift apart. The
+    // ball run is simulated in the rotor's frame; the wheel angle is added on top.
+    activeSpin = event.spin
+    ballRun = buildBallRun(event.roundId, event.spin)
     tl.fromTo(
       clock,
       { ms: 0 },
-      { ms: event.spin.durationMs, duration, ease: 'none', onUpdate: () => setRotor(wheelAngle(event.spin, clock.ms)) },
+      {
+        ms: event.spin.durationMs,
+        duration,
+        ease: 'none',
+        onUpdate: () => {
+          setRotor(wheelAngle(event.spin, clock.ms))
+          applyBall(clock.ms)
+        },
+      },
       0,
     )
-    // The ball is launched against the wheel's direction, runs the rim with a
-    // tiny vertical chatter, then leaves it and drops/bounces into the pocket.
-    // Four whole turns end at the same angle (mod 360) as the winning pocket.
-    ballState.deg = 0
-    ballState.radius = BALL_R
-    ballState.y = HUB_Y + 0.085
-    tl.to(ballState, {
-      deg: -1440,
-      duration: duration * 0.86,
-      ease: 'power2.out',
-      onUpdate: () => {
-        ballState.y = HUB_Y + 0.085 + Math.sin(ballState.deg * 0.055) * 0.012
-        applyBall()
-      },
-    }, 0)
-    tl.to(ballState, { radius: 1.04, y: HUB_Y + 0.02, duration: duration * 0.14, ease: 'power2.in', onUpdate: applyBall }, duration * 0.86)
-    tl.to(ballState, { y: HUB_Y + 0.07, duration: 0.1, ease: 'power2.out', yoyo: true, repeat: 1, onUpdate: applyBall }, duration * 0.95)
-    // Roulette is a ball clicking round the rim, not the Crazy Time bearing: no
-    // looping air bed. Quiet ticks that thin out and fade as the wheel settles.
+    // Roulette is a ball clicking round the rim: quiet ticks that thin out as the
+    // wheel settles, plus a click on every fret the ball actually strikes.
     for (let t = 0.4; t < duration - 0.3; t += 0.52) {
       const fade = 1 - t / duration
       tl.call(() => sfx.play('wheel-tick', { volume: 0.12 + 0.26 * fade, rate: 0.94 + 0.09 * fade }), [], t)
+    }
+    for (const hit of ballRun.hits) {
+      const strength = Math.min(1, hit.strength)
+      tl.call(
+        () => sfx.play('wheel-tick', { volume: 0.06 + 0.22 * strength, rate: 0.86 + 0.16 * strength }),
+        [],
+        hit.atMs / 1000,
+      )
     }
     tl.call(() => sfx.play('coin', { volume: 0.4 }), [], duration - 0.04)
     return tl
@@ -262,6 +265,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   async function play(event: RouletteEvent, options: PlayOptions): Promise<void> {
     if (!loaded) return
     if (event.type === 'spin') {
+      ballRest = restingBallAngle(event.roundId)
       await playTimeline(spinTimeline(event), options)
       setRotor(event.spin.toAngle)
       restBall()
@@ -285,6 +289,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
 
   function sync(snapshot: RouletteSnapshot) {
     if (!loaded) return
+    ballRest = restingBallAngle(snapshot.round?.roundId)
     setRotor(snapshot.angle)
     restBall()
     coins.stop()
