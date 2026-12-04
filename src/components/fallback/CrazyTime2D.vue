@@ -323,7 +323,7 @@ defineExpose({ present, sync })
       <section
         v-if="room"
         class="ct2d__room animate-in space-y-3"
-        :class="{ 'sr-only': isStaged && !game.pick?.open, 'ct2d__room--bar': isStaged }"
+        :class="{ 'sr-only': isStaged && !game.pick?.open && room !== 'CRAZY_TIME', 'ct2d__room--bar': isStaged }"
         :aria-label="roomTitle"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -437,7 +437,7 @@ defineExpose({ present, sync })
         </div>
 
         <div v-else>
-          <svg viewBox="0 0 300 300" class="mx-auto w-full max-w-72" aria-hidden="true">
+          <svg v-if="!isStaged" viewBox="0 0 300 300" class="mx-auto w-full max-w-72" aria-hidden="true">
             <g :transform="`rotate(${bonusAngle} 150 150)`">
               <g v-for="(segment, i) in bonusSegments" :key="i">
                 <path :d="segment.path" :fill="segment.color" stroke="rgba(0,0,0,0.4)" stroke-width="0.6" />

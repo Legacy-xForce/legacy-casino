@@ -6,8 +6,7 @@
  *   so a late joiner seeks straight to the right angle. Flapper and ticks follow the
  *   angle (pegs push the flapper; a tick when one snaps off it).
  * - The top slot reels land on the event's top slot.
- * - Coin Flip, Cash Hunt and Pachinko are 3D rooms (rooms/) that take the wheel's place. The other bonus
- *   rounds are DOM boards over the stage for now, with the room dimmed behind them.
+ * - The four bonus rounds are 3D rooms (rooms/) that take the wheel's place.
  *   Every bonus event also goes to `setDom().present` (captions, banners, picks).
  * `sync(snapshot)` puts everything at rest for the snapshot. Cosmetic randomness is
  * seeded from the round id.
@@ -27,6 +26,7 @@ import { buildHall, NEON_ROOM, type Hall } from '@/three/kit/retroHall'
 import { buildHeroWheel, FRAME_R, HUB_Y, WHEEL_R, type HeroSegment, type HeroWheel } from './heroWheel'
 import { buildCashHuntRoom } from './rooms/cashHuntRoom'
 import { buildCoinFlipRoom, COIN_Y } from './rooms/coinFlipRoom'
+import { buildCrazyRoom } from './rooms/crazyRoom'
 import { buildPachinkoRoom } from './rooms/pachinkoRoom'
 import type { BonusRoom } from './rooms/types'
 import { angleFor, buildTopSlot, SLOT_H, SLOT_W, type ReelFace, type TopSlot } from './topSlot'
@@ -47,7 +47,6 @@ export interface CrazyTimeScene extends GameScene<CrazySnapshot, CrazyEvent> {
 
 const SLOT_Y = HUB_Y + FRAME_R + 0.1 + SLOT_H / 2
 const WINNER_Y = HUB_Y + WHEEL_R * 0.83
-const BONUS_EXPOSURE = 0.62
 const DOOR_EXPOSURE = 0.08
 
 const BASE_POST: PostSettings = {
@@ -203,6 +202,7 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     rooms.set('COIN_FLIP', buildCoinFlipRoom(bag, { envMap: env }))
     rooms.set('CASH_HUNT', buildCashHuntRoom(bag, { envMap: env }))
     rooms.set('PACHINKO', buildPachinkoRoom(bag, { envMap: env }))
+    rooms.set('CRAZY_TIME', buildCrazyRoom(bag, { envMap: env }))
     for (const built of rooms.values()) {
       built.group.visible = false
       scene.add(built.group)
@@ -398,11 +398,7 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     tl.to(glow, { surge: 1, duration: 0.3 }, 0)
     tl.to(glow, { surge: 0.25, duration: 0.8 }, 0.5)
     tl.to(push, { value: 0, duration: 0.9, ease: 'sine.inOut' }, 0.2)
-    const next = rooms.get(event.bonus)
-    if (!next) {
-      tl.to(post, { exposure: BONUS_EXPOSURE, duration: 0.9, ease: 'sine.inOut' }, 0.3)
-      return
-    }
+    const next = rooms.get(event.bonus)!
     openRoom(next)
     next.enter(tl, 0.95, event.roundId)
     // Through the door: dip to black, swap the wheel for the room, come back up.
@@ -419,9 +415,11 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
           ? 'CASH_HUNT'
           : event.type === 'pachinko-drop'
             ? 'PACHINKO'
-            : event.type === 'bonus-pick'
-              ? event.bonus
-              : null
+            : event.type === 'crazy-spin'
+              ? 'CRAZY_TIME'
+              : event.type === 'bonus-pick'
+                ? event.bonus
+                : null
     const staged = kind ? rooms.get(kind) : undefined
     if (staged) {
       // A late joiner arrives with no intro: the room is simply there.
@@ -645,7 +643,7 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
         openRoom(staged)
         staged.sync(snapshot)
       }
-      post.exposure = bonus && !staged ? BONUS_EXPOSURE : BASE_POST.exposure
+      post.exposure = BASE_POST.exposure
       dom?.sync()
       context.invalidate()
     },
@@ -704,7 +702,7 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
         anchorsDirty = true
         frame()
       }
-      onStage?.update()
+      onStage?.update(dt, context.reducedMotion ? 0 : elapsed)
 
       // Wheel.
       const previous = angle

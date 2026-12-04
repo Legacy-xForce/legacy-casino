@@ -34,7 +34,7 @@ Checks run on 2026-12-04 (including the uncommitted change):
 | `npm test` | 31 files, 417 tests pass |
 | `vite build` | passes; entry chunk 385 kB / 135 kB gzip; largest lazy chunk 741 kB / 267 kB gzip (post-processing); Vite warns above 500 kB |
 | CI | `.github/workflows/ci.yml`; not yet run on GitHub |
-| Latest run | `format:check`, typecheck, build, `budget`, `validate` pass; 34 files, 436 tests pass, 1 skipped (`calibrate`, on demand) |
+| Latest run | `format:check`, typecheck, build, `budget`, `validate` pass; 37 files, 443 tests pass, 1 skipped (`calibrate`, on demand) |
 
 ### S.1 Backend and ecosystem — all MISSING
 
@@ -56,7 +56,7 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | Roulette | DONE, exact RTP | DONE | DONE | DONE | none found in mock scope |
 | Blackjack | DONE; edge 0.363% ± 0.005% (320M rounds), checked by seeded 1M-round test | DONE | DONE | DONE | no disconnect / auto-sit-out handling |
 | Poker | DONE; exhaustive 5-card, side-pot matrix, redaction tests | DONE | DONE | DONE | real disconnect handling needs a server (T-21) |
-| Crazy Time | DONE; exact RTP enumeration, all 8 spots 96.36–96.66% | DONE | DONE | PARTIAL: wheel, top slot, set | Coin Flip and Cash Hunt have 3D rooms; Pachinko and Crazy Time are DOM boards (T-30) |
+| Crazy Time | DONE; exact RTP enumeration, all 8 spots 96.36–96.66% | DONE | DONE | DONE: wheel, top slot, set, four bonus rooms | look approval and real-device pass (T-32) |
 
 ### S.3 Product features (frontend)
 
@@ -86,7 +86,7 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | C4 validation: lab screenshots, budget assertions, leak test, three-device pass | PARTIAL | `scripts/validate.mjs`; three-device pass UNVERIFIED (T-32) |
 | M3 Blackjack, M4 Poker | DONE | budgets recorded in §11.5, §11.7 |
 | M5a Crazy Time wheel and top slot | DONE | two real clients UNVERIFIED |
-| M5b four 3D bonus rooms | PARTIAL: Coin Flip, Cash Hunt | |
+| M5b four 3D bonus rooms | DONE | |
 | M6 lobby hall | DONE | five stations incl. roulette |
 | M6 remaining pages restyle | DONE | retrowave |
 | M6 performance + a11y pass on real devices | UNVERIFIED | |
@@ -131,7 +131,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 
 | ID | Task | Priority | Done when |
 | :--- | :--- | :--- | :--- |
-| T-30 | 3D Crazy Time bonus rooms, one at a time: Coin Flip, Cash Hunt, Pachinko, Crazy Time (§11.6) | medium | each lands every possible result; tests per outcome. PARTIAL: Coin Flip and Cash Hunt done (`rooms/*Motion.test.ts`, `validate` bonus checks) |
+| T-30 | 3D Crazy Time bonus rooms, one at a time: Coin Flip, Cash Hunt, Pachinko, Crazy Time (§11.6) | medium | each lands every possible result; tests per outcome. DONE (`rooms/*.test.ts` land every outcome; `validate` forces each bonus on every tier) |
 | T-31 | Validation harness | PARTIAL: `npm run validate` (every 3D route at three tiers: budgets, console errors, screenshots; 20 route switches with GPU memory and canvas counts) and `npm run budget`; passes locally on GPU and SwiftShader. Left: first green `scenes` job on GitHub; asset-size budget covers `public/` only |
 | T-32 | Real-device pass (desktop, iPhone, mid Android) and look approval | medium | results written into §S.4 |
 | T-33 | Disconnect / sit-out; poker buy-in range | with T-17 / T-21 | PARTIAL: poker buy-in 40–200 BB and sit-out after three timed-out hands (`stores/tables.test.ts`). Blackjack auto-sit-out and real disconnects need server-run rounds (the mock deals only when you press Deal) |
@@ -744,14 +744,13 @@ time-based easing so any client seeks.
 
 Bonus rooms live in `three/games/crazytime/rooms/` (`BonusRoom` in `types.ts`):
 the wheel set is hidden and the camera frames the room behind an exposure "door".
-Built: Coin Flip (heavy coin on a cradle, two value plaques) and Cash Hunt (108
+Built: Coin Flip (heavy coin on a cradle, two value plaques), Cash Hunt (108
 instanced tiles, deal, shuffle, column flip; DOM picker `CashHuntPicker.vue` laid
-over a level camera). Their motion files are pure and tested. A new room goes
-into the scene's `rooms` map, `STAGED_ROOMS` in `CrazyTimeView.vue` (its DOM
-board becomes screen-reader text) and `BONUS_ROOMS` in `scripts/validate.mjs`
-(budget: high 72 calls / 73k, medium 59 / 73k, low 32 / 41k). Missing (T-30),
-still DOM boards via `setDom()`: Pachinko peg wall with path computed back from the bucket; Crazy Time door
-to a second wheel with three flappers.
+over a level camera), Pachinko (peg wall; path computed back from the bucket,
+DOUBLE repaints the buckets) and Crazy Time (doors part on a second wheel with
+three flappers; picks and readings are the DOM bar). A room is registered in the
+scene's `rooms` map, `STAGED_ROOMS` in `CrazyTimeView.vue` (its DOM board becomes
+screen-reader text) and `BONUS_ROOMS` in `scripts/validate.mjs`.
 
 ### 11.7 Poker scene (built)
 

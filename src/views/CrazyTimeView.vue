@@ -46,7 +46,7 @@ const players = computed(() => new Set(game.bets.map((bet) => bet.userId)).size)
 // ---- 3D stage
 const factory = () => import('@/three/games/crazytime').then((m) => m.createScene)
 /** Bonus rooms the 3D scene draws itself. */
-const STAGED_ROOMS = ['COIN_FLIP', 'CASH_HUNT', 'PACHINKO'] as const
+const STAGED_ROOMS = ['COIN_FLIP', 'CASH_HUNT', 'PACHINKO', 'CRAZY_TIME'] as const
 const staged = computed(
   () => game.phase.startsWith('bonus') && !!game.round && (STAGED_ROOMS as readonly string[]).includes(game.round.winningSpot),
 )

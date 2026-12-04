@@ -22,5 +22,6 @@ export interface BonusRoom {
   bounds(portrait: boolean): { width: number; bottom: number; top: number }
   /** World points the DOM follows while the room is on stage. */
   anchors?(): { id: string; position: Vector3 }[]
-  update(): void
+  /** `elapsed` is 0 under reduced motion: idle lights then hold still. */
+  update(dt: number, elapsed: number): void
 }

@@ -51,6 +51,8 @@ export interface HeroSegment {
   color: string
   label: string
   kind: 'number' | 'bonus'
+  /** Font size of a radial (bonus) label on the 2048 px face. Default 56. */
+  size?: number
 }
 
 /** Face radius (outer edge of the segments). */
@@ -149,7 +151,7 @@ function label(g: Ctx, seg: HeroSegment, mid: number, emissive: boolean) {
     if ('letterSpacing' in g) (g as unknown as { letterSpacing: string }).letterSpacing = two ? '-4px' : '0px'
     const y = -px(WHEEL_R * 0.84)
     // Two digits are set condensed to fit the segment.
-    if (two) g.scale(0.66, 1)
+    if (two) g.scale(seg.label.length > 2 ? 0.48 : 0.66, 1)
     if (emissive) {
       g.fillStyle = ink === 'dark' ? '#000' : 'rgba(255,255,255,0.9)'
     } else {
@@ -162,7 +164,7 @@ function label(g: Ctx, seg: HeroSegment, mid: number, emissive: boolean) {
   } else {
     // Bonus names read outward along the radius.
     g.rotate(-Math.PI / 2)
-    g.font = `700 56px ${SANS_FONT}`
+    g.font = `700 ${seg.size ?? 56}px ${SANS_FONT}`
     g.textAlign = 'right'
     g.textBaseline = 'middle'
     if ('letterSpacing' in g) (g as unknown as { letterSpacing: string }).letterSpacing = '5px'
@@ -316,7 +318,7 @@ export function buildHeroWheel(
   rotor.add(plate)
 
   // Segments.
-  const key = segments.map((s) => s.color + s.label).join('|')
+  const key = segments.map((s) => s.color + s.label + s.kind + (s.size ?? '')).join('|')
   // Painted in SIZE units; the canvas itself is scaled up so close shots stay sharp.
   const res = Math.round(SIZE * (options.detail ?? 1))
   const painter = (emissive: boolean) => (g: Ctx) => {
