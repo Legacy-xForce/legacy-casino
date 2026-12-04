@@ -105,7 +105,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | ID | Task | Done when |
 | :--- | :--- | :--- |
 | T-01 | ~~Land the roulette ball change~~ | DONE: commit `eabd5a4` |
-| T-02 | CI on pull request | PARTIAL: `.github/workflows/ci.yml` (format check, typecheck, test, build; Node from `.nvmrc`). Left: first green run on GitHub and a branch protection rule on `main` that requires it (repository owner) |
+| T-02 | CI on pull request | PARTIAL: `.github/workflows/ci.yml` (jobs `web` and `scenes`; Node from `.nvmrc`), first green run on PR #2. Left: a branch protection rule on `main` that requires it (repository owner) |
 | T-03 | ~~Resolve D1 (Crazy Time RTP)~~ | DONE: real-table payouts and retuned tables; `src/shared/crazytime/rtp.test.ts` asserts 96–97% on all 8 spots |
 | T-04 | ~~Resolve D2 (blackjack edge band)~~ | DONE: rules kept; `src/shared/blackjack/calibration.ts`, band 0.35–0.38% in `blackjack.test.ts` |
 
@@ -132,8 +132,8 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | ID | Task | Priority | Done when |
 | :--- | :--- | :--- | :--- |
 | T-30 | 3D Crazy Time bonus rooms, one at a time: Coin Flip, Cash Hunt, Pachinko, Crazy Time (§11.6) | medium | each lands every possible result; tests per outcome. DONE (`rooms/*.test.ts` land every outcome; `validate` forces each bonus on every tier) |
-| T-31 | Validation harness | PARTIAL: `npm run validate` (every 3D route at three tiers: budgets, console errors, screenshots; 20 route switches with GPU memory and canvas counts) and `npm run budget`; passes locally on GPU and SwiftShader. Left: first green `scenes` job on GitHub; asset-size budget covers `public/` only |
-| T-32 | Real-device pass (desktop, iPhone, mid Android) and look approval | medium | results written into §S.4 |
+| T-31 | Validation harness | DONE: `npm run validate` (every 3D route at three tiers and every bonus room: budgets, console errors, screenshots; 20 route switches with GPU memory and canvas counts), `npm run a11y` and `npm run budget`, green in CI on PR #2. Budgets are measured at 1280×800 only; asset-size budget covers `public/` only |
+| T-32 | Real-device pass (desktop, iPhone, mid Android) and look approval | medium | results written into §S.4. Known: the slot at medium tier exceeds 150 draw calls in short landscape windows (156 at 844×390, 173 at 640×400; 138 at 1280×800) |
 | T-33 | Disconnect / sit-out; poker buy-in range | with T-17 / T-21 | PARTIAL: poker buy-in 40–200 BB and sit-out after three timed-out hands (`stores/tables.test.ts`). Blackjack auto-sit-out and real disconnects need server-run rounds (the mock deals only when you press Deal) |
 | T-34 | ~~Entry bundle~~ | DONE: 123 kB gzip (socket.io now loads only with `VITE_REALTIME_URL`); the rest is Vue, router, Pinia, and the game stores, engines and audio that must run outside their routes. `npm run budget` in CI (entry ≤130 kB, chunk ≤280 kB, `public/` ≤600 kB) |
 | T-35 | ~~Token source file, remove non-artwork hex literals~~ | low-medium | contrast test reads generated CSS. DONE |
