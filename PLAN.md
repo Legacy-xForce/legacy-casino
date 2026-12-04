@@ -54,7 +54,7 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Esqueleto Explosivo | DONE, calibrated | DONE | DONE | DONE | validation (S.4) |
 | Roulette | DONE, exact RTP | DONE | DONE | DONE | none found in mock scope |
-| Blackjack | DONE; 1M-round sim edge 0.358% | DONE | DONE | DONE | no disconnect / auto-sit-out handling; edge target conflict (D2) |
+| Blackjack | DONE; edge 0.363% ± 0.005% (320M rounds), checked by seeded 1M-round test | DONE | DONE | DONE | no disconnect / auto-sit-out handling |
 | Poker | DONE; exhaustive 5-card, side-pot matrix, redaction tests | DONE | DONE | DONE | fixed 1,000 buy-in (no 40–200 BB range); no disconnect / sit-out handling |
 | Crazy Time | DONE; exact RTP enumeration, all 8 spots 96.36–96.66% | DONE | DONE | PARTIAL: wheel, top slot, set | four bonus rooms are DOM boards, no 3D (T-30) |
 
@@ -107,7 +107,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-01 | ~~Land the roulette ball change~~ | DONE: commit `eabd5a4` |
 | T-02 | CI on pull request: `npm ci`, typecheck, test, build; pin Node in one place; add Prettier + `format:check` | a red PR is visible and blocks merge |
 | T-03 | ~~Resolve D1 (Crazy Time RTP)~~ | DONE: real-table payouts and retuned tables; `src/shared/crazytime/rtp.test.ts` asserts 96–97% on all 8 spots |
-| T-04 | Resolve D2: blackjack edge band | §7.1 and `blackjack.test.ts` state the same band and the sim is inside it |
+| T-04 | ~~Resolve D2 (blackjack edge band)~~ | DONE: rules kept; `src/shared/blackjack/calibration.ts`, band 0.35–0.38% in `blackjack.test.ts` |
 
 ### B. Backend (the main missing work)
 
@@ -154,7 +154,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | ID | Conflict |
 | :--- | :--- |
 | D1 | RESOLVED 2026-12-04 (owner): wins pay like the real table (multiplier:1, stake returned); the top slot spot reel got its own weights, Pachinko buckets and the Crazy Time wheel were retuned. See §7.2. |
-| D2 | Blackjack spec says 0.45–0.55% house edge; the test accepts 0–1% and the seeded basic-strategy sim measures 0.358%. |
+| D2 | RESOLVED 2026-12-04 (owner): rules kept, target fixed to the measured edge. See §7.1. |
 | D3 | Spec: one token source and no hex in components. README claims it holds; hex literals exist in `.vue` files. |
 | D4 | Crazy Time rounds: spec every 2 min; mock feed 32 s (mock pacing — the server must use the spec). |
 
@@ -257,7 +257,9 @@ hands; split aces one card each, one resplit; post-split 21 pays 1:1; no
 surrender; dealer peeks; insurance 2:1; even money offered. 5 seats, bets
 10–5,000. Flow: betting 15 s → deal → turns (15 s; timeout stands, never hits) →
 dealer → payout. Disconnected seat is protected for the hand, auto-sits-out
-after two missed hands, restored from snapshot. Edge target: see D2.
+after two missed hands, restored from snapshot. House edge with basic strategy,
+insurance declined: **0.35–0.38%** of initial bets (measured 0.363%,
+`calibration.ts`; a rules change needs a new run).
 
 ### 7.2 Crazy Time — `src/shared/crazytime/`
 
