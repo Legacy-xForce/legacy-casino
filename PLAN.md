@@ -34,7 +34,7 @@ Checks run on 2026-12-04 (including the uncommitted change):
 | `npm test` | 31 files, 417 tests pass |
 | `vite build` | passes; entry chunk 385 kB / 135 kB gzip; largest lazy chunk 741 kB / 267 kB gzip (post-processing); Vite warns above 500 kB |
 | CI | `.github/workflows/ci.yml`; not yet run on GitHub |
-| Latest run | `format:check`, typecheck, build pass; 33 files, 430 tests pass, 1 skipped (`calibrate`, on demand) |
+| Latest run | `format:check`, typecheck, build, `budget` pass; 33 files, 430 tests pass, 1 skipped (`calibrate`, on demand) |
 
 ### S.1 Backend and ecosystem — all MISSING
 
@@ -90,7 +90,7 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | M6 lobby hall | DONE | five stations incl. roulette |
 | M6 remaining pages restyle | DONE | retrowave |
 | M6 performance + a11y pass on real devices | UNVERIFIED | |
-| Entry bundle not growing (was ~71 kB gzip) | FAILED target | now 135 kB gzip |
+| Entry bundle budget | DONE | 123 kB gzip, `scripts/budget.mjs` (the old ~71 kB target predates the game stores) |
 | Old `PLAN-LOBBY.md` neon arcade (fixed shot, 3 cabinets, 4-channel monitor, `src/shared/lobby/`, lobby synth pad) | SUPERSEDED | by the lobby hall, §11.3 |
 
 ## R. Roadmap — ordered
@@ -135,10 +135,10 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-31 | Validation harness: Playwright screenshots on `/lab`, `renderer.info` and asset-size budgets in CI, 20-route-switch leak test | medium-high | runs in CI |
 | T-32 | Real-device pass (desktop, iPhone, mid Android) and look approval | medium | results written into §S.4 |
 | T-33 | Blackjack and poker disconnect / sit-out behaviour; poker buy-in range | with T-17 / T-21 | store tests |
-| T-34 | Entry bundle: find why it is 135 kB gzip, set a budget | low-medium | budget asserted |
+| T-34 | ~~Entry bundle~~ | DONE: 123 kB gzip (socket.io now loads only with `VITE_REALTIME_URL`); the rest is Vue, router, Pinia, and the game stores, engines and audio that must run outside their routes. `npm run budget` in CI (entry ≤130 kB, chunk ≤280 kB, `public/` ≤600 kB) |
 | T-35 | Token source file, remove non-artwork hex literals | low-medium | contrast test reads generated CSS |
 | T-36 | axe pass, haptics | low | axe clean |
-| T-37 | Housekeeping: drop unused deps (`troika-three-text`; check `stats-gl`), compress `public/stills` (5.7 MB), update README "Not implemented yet" (it says there are no tests) | low | build and tests green |
+| T-37 | ~~Housekeeping~~ | DONE: `troika-three-text` and `stats-gl` removed; stills are WebP (5.7 MB → 0.4 MB); README updated |
 
 ### Z. Last
 

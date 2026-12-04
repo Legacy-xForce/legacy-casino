@@ -1,4 +1,3 @@
-import { io } from 'socket.io-client'
 import { ACTIVITY, USERS } from '@/mock/data'
 import { createCrazyFeed } from '@/shared/crazytime/feed'
 import { createRouletteFeed } from '@/shared/roulette/feed'
@@ -100,7 +99,45 @@ class MockSocket implements RealtimeSocket {
   }
 }
 
+/**
+ * The real client, fetched only when a backend is configured so the mock build does
+ * not carry it. Calls made before it arrives are applied in order.
+ */
+class LazySocket implements RealtimeSocket {
+  private client: RealtimeSocket | null = null
+  private queue: ((client: RealtimeSocket) => void)[] = []
+
+  constructor(url: string) {
+    void import('socket.io-client').then(({ io }) => {
+      const client = io(url, { transports: ['websocket'], autoConnect: true }) as RealtimeSocket
+      this.client = client
+      this.queue.splice(0).forEach((run) => run(client))
+    })
+  }
+
+  get connected() {
+    return this.client?.connected ?? false
+  }
+
+  private run(call: (client: RealtimeSocket) => void) {
+    if (this.client) call(this.client)
+    else this.queue.push(call)
+  }
+
+  on(event: string, handler: Handler) {
+    this.run((client) => client.on(event, handler))
+  }
+
+  off(event: string, handler: Handler) {
+    this.run((client) => client.off(event, handler))
+  }
+
+  emit(event: string, payload?: unknown) {
+    this.run((client) => client.emit(event, payload))
+  }
+}
+
 const url = (import.meta.env.VITE_REALTIME_URL as string | undefined)?.trim()
 
 export const isMockRealtime = !url
-export const socket: RealtimeSocket = url ? (io(url, { transports: ['websocket'], autoConnect: true }) as RealtimeSocket) : new MockSocket()
+export const socket: RealtimeSocket = url ? new LazySocket(url) : new MockSocket()
