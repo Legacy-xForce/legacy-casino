@@ -162,14 +162,14 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .lab {
-  background: #020202;
+  background: var(--c-stage);
 }
 .lab-label {
   display: block;
   margin-top: 0.25rem;
   font-size: 0.95rem;
   font-style: italic;
-  color: color-mix(in srgb, var(--c-accent, #ff6ab5) 70%, #ffffff 0%);
+  color: color-mix(in srgb, var(--c-accent) 70%, white 0%);
   opacity: 0.72;
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.9);
 }
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(6px);
 }
 .lab-stats b {
-  color: #fff;
+  color: white;
 }
 .lab-stats__pipe {
   max-width: 260px;

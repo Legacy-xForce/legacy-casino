@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import tokens from '@/shared/tokens.json'
 import { computed } from 'vue'
 import { usePresenceStore } from '@/stores/presence'
 import type { User } from '@/types'
@@ -19,7 +20,7 @@ const initials = computed(
       .toUpperCase() ?? '?',
 )
 const online = computed(() => (props.user ? presence.isOnline(props.user.id) : false))
-const color = computed(() => props.user?.color ?? '#8a8070')
+const color = computed(() => props.user?.color ?? tokens.data.avatarFallback)
 const sizeClass = computed(
   () =>
     ({

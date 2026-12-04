@@ -70,7 +70,7 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | Activity feed, table chat | DONE (mock) | big-win limit tested (`stores/activity.test.ts`); server must enforce it |
 | Shell: desktop rail, mobile bottom nav, wallet pill, social drawer | DONE | |
 | Themes Synthwave / Midnight / Vaporwave | DONE | CSS blocks in `src/style.css`; contrast test `src/style.contrast.test.ts` |
-| Single token source `src/shared/tokens.json` | MISSING | several `.vue` files (many are artwork) contain hex literals |
+| Single token source `src/shared/tokens.json` | DONE | `npm run tokens` writes `src/tokens.css`; `tokens.test.ts` refuses hex literals outside artwork |
 | Accessibility: keyboard hotkeys, aria-live, reduced motion | PARTIAL | widely implemented; no axe run, no audit record |
 | Haptics (`navigator.vibrate`) | MISSING | |
 | PWA | MISSING | |
@@ -136,7 +136,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-32 | Real-device pass (desktop, iPhone, mid Android) and look approval | medium | results written into §S.4 |
 | T-33 | Disconnect / sit-out; poker buy-in range | with T-17 / T-21 | PARTIAL: poker buy-in 40–200 BB and sit-out after three timed-out hands (`stores/tables.test.ts`). Blackjack auto-sit-out and real disconnects need server-run rounds (the mock deals only when you press Deal) |
 | T-34 | ~~Entry bundle~~ | DONE: 123 kB gzip (socket.io now loads only with `VITE_REALTIME_URL`); the rest is Vue, router, Pinia, and the game stores, engines and audio that must run outside their routes. `npm run budget` in CI (entry ≤130 kB, chunk ≤280 kB, `public/` ≤600 kB) |
-| T-35 | Token source file, remove non-artwork hex literals | low-medium | contrast test reads generated CSS |
+| T-35 | ~~Token source file, remove non-artwork hex literals~~ | low-medium | contrast test reads generated CSS. DONE |
 | T-36 | axe pass, haptics | low | axe clean |
 | T-37 | ~~Housekeeping~~ | DONE: `troika-three-text` and `stats-gl` removed; stills are WebP (5.7 MB → 0.4 MB); README updated |
 
@@ -219,7 +219,7 @@ loads a snapshot.
 
 - **Style:** retrowave across shell and pages ("the Legacy club after dark"). Jost only; wide capitals, chrome-sunset titles, sunset primary buttons, smoked panels with a neon top edge. (An earlier brass/Art Deco direction is SUPERSEDED.)
 - **Themes:** Synthwave (default), Midnight, Vaporwave via `data-theme`. Themes style the HUD; scene colours come from `src/three/look/palette.ts` and do not follow themes.
-- Intended single token source `src/shared/tokens.json` generating CSS/Tailwind/JS; contrast test asserts WCAG AA.
+- Single token source `src/shared/tokens.json`; `npm run tokens` writes `src/tokens.css` (themes, gradients, neon, `.neon-dress`). The contrast test reads that CSS and asserts WCAG AA. Hex literals belong only in artwork components.
 - Shell: mobile top bar (wallet pill, claim badge) + bottom nav; desktop rail + stage + drawer/sidebar. Game routes are immersive (`GameShell`, `src/components/stage/hud/README.md`).
 - Chip tray: chips add to the bet; Max, Undo, Clear, Rebet. Haptics only where supported.
 - **Accessibility (required):** keyboard-operable actions with visible focus; `aria-live="polite"` for balances and results; timers in text; `prefers-reduced-motion` shortens or removes motion with identical outcomes; targets ≥44px; tabular numerals; never colour alone; no flashing above 3 Hz; no emoji as game art; no third-party brand artwork.

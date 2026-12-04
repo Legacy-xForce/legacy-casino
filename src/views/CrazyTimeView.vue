@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import tokens from '@/shared/tokens.json'
 /**
  * Crazy Time at /games/crazy-time: the 3D studio wheel (GameStage) in the shared
  * GameShell, in the lobby's retrowave dress (neon tokens, Jost capitals, scoped here).
@@ -78,7 +79,7 @@ function onCue(cue: { type: string; [key: string]: unknown }) {
     const config = spotConfig(cue.spot as CrazySpot)
     popup.value = { at: 'winner', text: config.multiplier ? `${config.multiplier}:1` : config.label, color: config.color, key: Date.now() }
   } else if (cue.type === 'top-slot' && cue.applies) {
-    popup.value = { at: 'top-slot', text: `${cue.multiplier}×`, sub: 'Top slot', color: '#ffc14d', key: Date.now() }
+    popup.value = { at: 'top-slot', text: `${cue.multiplier}×`, sub: 'Top slot', color: tokens.data.popupGold, key: Date.now() }
   } else return
   window.clearTimeout(popupTimer)
   popupTimer = window.setTimeout(() => (popup.value = null), 1700)
@@ -162,7 +163,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
       @ready="onReady"
     />
   </div>
-  <GameShell v-else v-model:drawer="drawer" class="ct-neon" title="Crazy Time" drawer-title="How it works" @insets="onInsets">
+  <GameShell v-else v-model:drawer="drawer" class="neon-dress ct-neon" title="Crazy Time" drawer-title="How it works" @insets="onInsets">
     <template #stage>
       <div class="ct-stage">
         <GameStage
@@ -339,24 +340,6 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
 
 <style scoped>
 /* ── Retrowave dress, scoped to this page (as on the slot): shared tokens re-pointed at the neon. ── */
-.ct-neon {
-  --c-accent: var(--c-neon-pink);
-  --c-accent-hi: #ff86c4;
-  --c-accent-lo: #8a1552;
-  --c-on-accent: #1a0010;
-  --c-gold: var(--c-neon-amber);
-  --c-focus: var(--c-neon-cyan);
-  --c-overlay: rgb(8 2 20 / 0.7);
-  --c-overlay-ink: var(--c-neon-ink);
-  --c-line: rgb(167 123 255 / 0.28);
-  --c-line-strong: rgb(25 211 255 / 0.6);
-  --c-muted: #b7a8d6;
-  --c-scrim: 5, 1, 13;
-  --color-accent: var(--c-neon-pink);
-  --color-accent-hi: #ff86c4;
-  --color-on-accent: #1a0010;
-  background: #030008;
-}
 .ct-neon :deep(.hud-plate) {
   box-shadow:
     0 0 0 1px rgb(167 123 255 / 0.08),
@@ -404,12 +387,18 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #1a0010;
-  background: linear-gradient(180deg, #fff1c8 0%, var(--c-neon-amber) 38%, var(--c-neon-pink) 82%, #b0127a 100%);
+  color: var(--c-on-neon-pink);
+  background: linear-gradient(
+    180deg,
+    var(--c-neon-amber-pale) 0%,
+    var(--c-neon-amber) 38%,
+    var(--c-neon-pink) 82%,
+    var(--c-neon-magenta) 100%
+  );
   border-color: transparent;
   text-shadow: none;
   box-shadow:
-    0 0 0 3px #030008,
+    0 0 0 3px var(--c-stage),
     0 0 0 5px var(--c-neon-cyan),
     0 0 26px 2px rgb(25 211 255 / 0.45),
     inset 0 2px 0 rgb(255 255 255 / 0.5),
@@ -427,7 +416,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: #030008;
+  background: var(--c-stage);
 }
 .ct-stage {
   position: relative;
@@ -466,7 +455,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
   padding: calc(var(--hud-top, 0px) + 0.75rem) 0.75rem calc(var(--hud-bottom, 0px) + 0.75rem);
   background:
     radial-gradient(70% 60% at 50% 45%, rgb(255 42 138 / 0.14), transparent 70%),
-    radial-gradient(120% 90% at 50% 100%, #1a0628, #030008 70%);
+    radial-gradient(120% 90% at 50% 100%, var(--c-stage-glow), var(--c-stage) 70%);
 }
 .ct-fallback__board {
   width: min(100%, 520px);
@@ -721,7 +710,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
 .ct-chip.is-on {
   transform: translateY(-3px);
   box-shadow:
-    0 0 0 2px #030008,
+    0 0 0 2px var(--c-stage),
     0 0 0 4px var(--c-neon-cyan),
     0 0 16px rgb(25 211 255 / 0.6);
 }

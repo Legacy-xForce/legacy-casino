@@ -269,7 +269,7 @@ onUnmounted(() => window.clearInterval(ticker))
   position: absolute;
   inset: 0 -1px 0 auto;
   width: 1px;
-  background: linear-gradient(180deg, var(--c-accent), #a77bff 45%, var(--c-accent-2) 80%, transparent);
+  background: linear-gradient(180deg, var(--c-accent), var(--c-neon-violet) 45%, var(--c-accent-2) 80%, transparent);
   opacity: 0.75;
 }
 .rail__brand {

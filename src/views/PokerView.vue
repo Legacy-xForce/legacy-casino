@@ -272,7 +272,7 @@ onMounted(() => game.resume())
       @ready="onReady"
     />
   </div>
-  <GameShell v-else v-model:drawer="drawer" class="pk-neon" title="Poker" drawer-title="Table rules" @insets="onInsets">
+  <GameShell v-else v-model:drawer="drawer" class="neon-dress pk-neon" title="Poker" drawer-title="Table rules" @insets="onInsets">
     <template #stage>
       <div class="pk-stage">
         <GameStage
@@ -560,24 +560,6 @@ onMounted(() => game.resume())
 
 <style scoped>
 /* ── Retrowave dress, scoped to this page (as on blackjack). ── */
-.pk-neon {
-  --c-accent: var(--c-neon-pink);
-  --c-accent-hi: #ff86c4;
-  --c-accent-lo: #8a1552;
-  --c-on-accent: #1a0010;
-  --c-gold: var(--c-neon-amber);
-  --c-focus: var(--c-neon-cyan);
-  --c-overlay: rgb(8 2 20 / 0.7);
-  --c-overlay-ink: var(--c-neon-ink);
-  --c-line: rgb(167 123 255 / 0.28);
-  --c-line-strong: rgb(25 211 255 / 0.6);
-  --c-muted: #b7a8d6;
-  --c-scrim: 5, 1, 13;
-  --color-accent: var(--c-neon-pink);
-  --color-accent-hi: #ff86c4;
-  --color-on-accent: #1a0010;
-  background: #030008;
-}
 .pk-neon :deep(.hud-plate) {
   box-shadow:
     0 0 0 1px rgb(167 123 255 / 0.08),
@@ -637,7 +619,7 @@ onMounted(() => game.resume())
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: #030008;
+  background: var(--c-stage);
 }
 .pk-stage {
   position: relative;
@@ -653,7 +635,7 @@ onMounted(() => game.resume())
   padding: calc(var(--hud-top, 0px) + 0.75rem) 0.75rem calc(var(--hud-bottom, 0px) + 0.75rem);
   background:
     radial-gradient(70% 60% at 50% 45%, rgb(25 211 255 / 0.12), transparent 70%),
-    radial-gradient(120% 90% at 50% 100%, #1a0628, #030008 70%);
+    radial-gradient(120% 90% at 50% 100%, var(--c-stage-glow), var(--c-stage) 70%);
 }
 .pk-fallback__board {
   width: min(100%, 940px);
@@ -722,7 +704,7 @@ onMounted(() => game.resume())
   transform: translateX(-50%);
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
-  background: #1c0c38;
+  background: var(--c-seat);
   box-shadow: inset 0 0 0 1px rgb(167 123 255 / 0.55);
   font-size: 0.625rem;
   font-weight: 700;
@@ -737,17 +719,17 @@ onMounted(() => game.resume())
 }
 .pk-seat__badge.is-raise,
 .pk-seat__badge.is-allin {
-  color: #1a0010;
+  color: var(--c-on-neon-pink);
   background: var(--c-neon-pink);
   box-shadow: 0 0 12px rgb(255 42 138 / 0.7);
 }
 .pk-seat__badge.is-shown {
   color: var(--c-neon-ink);
-  background: #34146a;
+  background: var(--c-seat-shown);
 }
 .pk-seat__badge.is-win {
-  color: #1a0b00;
-  background: linear-gradient(180deg, #ffe2a6, var(--c-neon-amber));
+  color: var(--c-on-neon-amber);
+  background: linear-gradient(180deg, var(--c-neon-amber-hi), var(--c-neon-amber));
   box-shadow: 0 0 14px rgb(255 179 71 / 0.8);
   font-size: 0.6875rem;
 }
@@ -799,7 +781,7 @@ onMounted(() => game.resume())
 .pk-sit:hover:not(:disabled),
 .pk-sit:focus-visible {
   background: var(--c-neon-cyan);
-  color: #00131a;
+  color: var(--c-on-neon-cyan);
   outline: none;
 }
 .pk-sit:disabled {
@@ -1049,7 +1031,7 @@ onMounted(() => game.resume())
 }
 .pk-preset.is-on {
   background: var(--c-neon-cyan);
-  color: #00131a;
+  color: var(--c-on-neon-cyan);
 }
 .pk-slider {
   appearance: none;
@@ -1075,7 +1057,7 @@ onMounted(() => game.resume())
   margin-top: -7px;
   border-radius: 999px;
   border: 3px solid var(--c-neon-ink);
-  background: #1c0c38;
+  background: var(--c-seat);
   box-shadow: 0 0 12px rgb(25 211 255 / 0.8);
 }
 .pk-slider::-moz-range-thumb {
@@ -1083,7 +1065,7 @@ onMounted(() => game.resume())
   height: 12px;
   border-radius: 999px;
   border: 3px solid var(--c-neon-ink);
-  background: #1c0c38;
+  background: var(--c-seat);
   box-shadow: 0 0 12px rgb(25 211 255 / 0.8);
 }
 .pk-amount {

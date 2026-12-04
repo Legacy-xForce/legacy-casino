@@ -442,7 +442,7 @@ const COMBO_LABEL: Record<BetKind, string> = {
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: #030008;
+  background: var(--c-stage);
 }
 .rv-stage {
   position: relative;

@@ -350,7 +350,7 @@ function walkTo(id: StationId) {
   min-height: 520px;
   overflow: hidden;
   touch-action: pan-y;
-  background: #030008;
+  background: var(--c-stage);
   /* Station colours for the DOM that floats over the scene. */
   --tint-slots: var(--c-neon-pink);
   --tint-blackjack: var(--c-neon-cyan);
@@ -363,7 +363,7 @@ function walkTo(id: StationId) {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: #000;
+  background: black;
   opacity: 0;
   transition: opacity 0.5s ease-in 0.55s;
 }
@@ -443,7 +443,7 @@ function walkTo(id: StationId) {
   border-radius: 3px;
   font-size: 0.625rem;
   letter-spacing: 0.18em;
-  color: #1a0010;
+  color: var(--c-on-neon-pink);
   background: var(--c-neon-pink);
   text-shadow: none;
   box-shadow: 0 0 10px var(--c-neon-pink);

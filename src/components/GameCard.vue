@@ -110,7 +110,7 @@ export function findStill(name: string): Promise<string | null> {
   min-height: 100%;
   overflow: hidden;
   border-radius: var(--r);
-  background: #08031a;
+  background: var(--c-card-back);
   color: var(--c-overlay-ink);
   container-type: inline-size;
   box-shadow:

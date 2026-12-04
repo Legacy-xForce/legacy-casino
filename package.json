@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "budget": "node scripts/budget.mjs",
+    "tokens": "node scripts/tokens.mjs",
     "validate": "node scripts/validate.mjs"
   },
   "dependencies": {

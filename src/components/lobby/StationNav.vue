@@ -333,7 +333,7 @@ defineExpose({ step })
 }
 .station:hover :deep(.enter),
 .station:focus-visible :deep(.enter) {
-  color: #0a0012;
+  color: var(--c-nav-ink);
   background: var(--tint);
 }
 @media (prefers-reduced-motion: reduce) {

@@ -3,11 +3,11 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 /**
- * WCAG AA checks for the theme tokens in style.css. Each theme block is marked with
+ * WCAG AA checks for the generated theme tokens (tokens.css). Each theme block is marked with
  * a `/* contrast:theme <name> *\/` comment. Translucent colours are composited over
  * the background they sit on before measuring.
  */
-const css = readFileSync(fileURLToPath(new URL('./style.css', import.meta.url)), 'utf8')
+const css = readFileSync(fileURLToPath(new URL('./tokens.css', import.meta.url)), 'utf8')
 
 type Rgba = [number, number, number, number]
 
@@ -65,7 +65,7 @@ function themes() {
 const all = themes()
 const WHITE: Rgba = [255, 255, 255, 1]
 
-describe('style.css theme contrast (WCAG AA)', () => {
+describe('theme contrast (WCAG AA)', () => {
   it('finds the three themes', () => {
     expect(Object.keys(all).sort()).toEqual(['midnight', 'synthwave', 'vaporwave'])
   })

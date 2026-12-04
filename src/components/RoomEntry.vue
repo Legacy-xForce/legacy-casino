@@ -73,7 +73,7 @@ onMounted(async () => {
   overflow: hidden;
   min-height: 15rem;
   border-radius: 4px;
-  background: #050403;
+  background: var(--c-entry);
   isolation: isolate;
   outline-offset: 3px;
 }
@@ -123,13 +123,13 @@ onMounted(async () => {
   font-size: clamp(1.9rem, 3.2vw, 2.6rem);
   line-height: 1;
   letter-spacing: -0.02em;
-  color: #f6efe0;
+  color: var(--c-entry-ink);
   text-shadow: 0 2px 12px rgb(0 0 0 / 0.6);
 }
 .room__line {
   margin-top: 0.45rem;
   font-size: 0.9375rem;
-  color: #d9cfbb;
+  color: var(--c-entry-muted);
 }
 .room__go {
   display: grid;
@@ -138,7 +138,7 @@ onMounted(async () => {
   height: 44px;
   border-radius: 999px;
   border: 1px solid rgb(214 178 110 / 0.45);
-  color: #ecd08f;
+  color: var(--c-entry-brass-hi);
   background: rgb(0 0 0 / 0.35);
   transition:
     background-color 0.25s ease,
@@ -147,8 +147,8 @@ onMounted(async () => {
 }
 .room:hover .room__go,
 .room:focus-visible .room__go {
-  background: #d0aa64;
-  color: #1a1207;
+  background: var(--c-entry-brass);
+  color: var(--c-entry-on-brass);
   transform: translateX(3px);
 }
 @media (prefers-reduced-motion: reduce) {

@@ -167,7 +167,7 @@ defineExpose({ openDrawer, insets })
   width: 100%;
   overflow: hidden;
   isolation: isolate;
-  background: #030008;
+  background: var(--c-stage);
   color: var(--c-overlay-ink);
 }
 .game-shell__stage {

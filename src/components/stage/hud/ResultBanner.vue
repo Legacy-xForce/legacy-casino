@@ -217,7 +217,7 @@ function dismiss() {
   inset-inline: 0;
   height: 5px;
   border-block: 1px solid var(--c-accent);
-  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 20%, black 80%, transparent);
 }
 .result--huge::before {
   top: 0;
@@ -231,7 +231,7 @@ function dismiss() {
 }
 .result--huge .result__amount {
   font-size: clamp(3.5rem, 17vw, 6.5rem);
-  background: linear-gradient(180deg, #fff6d8 0%, var(--c-gold) 45%, var(--c-accent) 70%, var(--c-accent-hi) 100%);
+  background: linear-gradient(180deg, var(--c-banner-hi) 0%, var(--c-gold) 45%, var(--c-accent) 70%, var(--c-accent-hi) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -249,7 +249,7 @@ function dismiss() {
   translate: -50% -50%;
   color: var(--c-accent);
   opacity: 0.45;
-  mask-image: radial-gradient(closest-side, #000 30%, transparent);
+  mask-image: radial-gradient(closest-side, black 30%, transparent);
   animation: burst-spin 40s linear infinite;
   pointer-events: none;
 }
