@@ -289,12 +289,13 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     if (event.type === 'coin-flip') {
       tl.call(() => play('coin-flip'), [], 1.2)
       tl.call(() => play('coin', { volume: 0.8 }), [], 2.8)
-      tl.call(() => {
-        // Coin burst on the reveal.
-        coins.emit({ origin: new Vector3(0, WINNER_Y, 0.5), direction: [0, 1, 0.25], spread: 0.6, speed: [2.6, 4.6], size: [0.04, 0.055], time: 0, seed: `${event.roundId}:coinflip`, life: 2.8, stagger: 0.6 })
-        burstClock.coins = -1
-      }, [], 2.6)
-      tl.fromTo(burstClock, { coins: 0 }, { coins: 3.6, duration: 3.6, ease: 'none', immediateRender: false }, 2.6)
+      if (!context.reducedMotion) {
+        // Coin burst as the overlay reveals the winning side.
+        tl.call(() => {
+          coins.emit({ origin: new Vector3(0, WINNER_Y, 0.5), direction: [0, 1, 0.25], spread: 0.6, speed: [2.6, 4.6], size: [0.04, 0.055], time: 0, seed: `${event.roundId}:coinflip`, life: 2.8, stagger: 0.6 })
+        }, [], 2.8)
+        tl.fromTo(burstClock, { coins: 0 }, { coins: 3.6, duration: 3.6, ease: 'none', immediateRender: false }, 2.8)
+      }
     } else if (event.type === 'cash-hunt-reveal') {
       for (let k = 0; k < 6; k += 1) tl.call(() => play('tile-flip', { rate: 0.9 + k * 0.05, volume: 0.7 }), [], k * 0.12)
     } else if (event.type === 'pachinko-drop') {
@@ -350,7 +351,7 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     const hero = shot === 'hero'
     const fov = portrait ? 36 : 30
     const tan = Math.tan((fov * Math.PI) / 360)
-    const free = hero ? 1 : Math.max(0.7, (height - insets.top - insets.bottom) / height)
+    const free = hero ? 1 : Math.max(0.35, (height - insets.top - insets.bottom) / height)
     const usedTop = hero ? 0 : insets.top
     const usedBottom = hero ? 0 : insets.bottom
     const top = SLOT_Y + SLOT_H / 2 + (hero ? 0.4 : portrait ? 0.08 : 0.12)

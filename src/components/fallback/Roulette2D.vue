@@ -10,7 +10,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { pocketColor, pocketKey, SEGMENT_DEG, WHEEL_ORDER } from '@/shared/roulette/config'
 import type { RouletteEvent } from '@/shared/roulette/events'
 import { buildBallRun, BALL_REST_R, BALL_RIM_R } from '@/shared/roulette/ball'
-import { pointerFor, restingBallAngle, wheelAngle } from '@/shared/roulette/wheel'
+import { restingBallAngle, wheelAngle } from '@/shared/roulette/wheel'
 import type { PlayOptions } from '@/shared/stage'
 import { useRouletteStore } from '@/stores/roulette'
 import { animate, prefersReducedMotion, wait } from './present'
@@ -21,8 +21,7 @@ const landed = ref<number | null>(null)
 /** Ball angle in `polar` degrees (0 = top) and distance from centre. */
 const ballDeg = ref(0)
 const ballRadius = ref(108)
-/** The wheel's seeded extra turn, and the pocket centre the ball settles on. */
-const rotorOffset = ref(0)
+/** World angle of the ball while nothing is moving. */
 const ballRest = ref(0)
 let detach: (() => void) | null = null
 
@@ -76,8 +75,7 @@ function sync() {
   const state = game.snapshot
   angle.value = state.angle
   landed.value = state.round?.winningSegment ?? null
-  rotorOffset.value = pointerFor(state.roundId)
-  ballRest.value = restingBallAngle(state.roundId)
+  ballRest.value = restingBallAngle(state.round?.roundId)
   ballDeg.value = ballRest.value
   ballRadius.value = R2D_REST
 }
@@ -87,7 +85,6 @@ async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOpti
   const still = prefersReducedMotion()
   if (event.type === 'spin') {
     landed.value = null
-    rotorOffset.value = pointerFor(event.roundId)
     ballRest.value = restingBallAngle(event.roundId)
     ballDeg.value = ballRest.value
     ballRadius.value = R2D_REST
@@ -99,7 +96,7 @@ async function present(event: RouletteEvent, { signal, startOffsetMs }: PlayOpti
       if (still) return
       const frame = run.at(elapsed)
       // Local (rotor-frame) angle plus the wheel's rotation is the world angle.
-      ballDeg.value = frame.angle + angle.value + rotorOffset.value
+      ballDeg.value = frame.angle + angle.value
       const ride = (frame.radius - BALL_REST_R) / (BALL_RIM_R - BALL_REST_R)
       ballRadius.value = R2D_REST + (R2D_RIM - R2D_REST) * Math.max(0, Math.min(1, ride))
     }
@@ -130,10 +127,10 @@ onUnmounted(() => detach?.())
     <svg class="r2d__wheel" viewBox="0 0 300 300" role="img">
       <circle cx="150" cy="150" r="143" class="r2d__base" />
       <circle cx="150" cy="150" r="136" class="r2d__rail" />
-      <g :style="{ transform: `rotate(${angle + rotorOffset}deg)`, transformOrigin: '150px 150px' }">
+      <g :style="{ transform: `rotate(${angle}deg)`, transformOrigin: '150px 150px' }">
         <path v-for="(segment, index) in segments" :key="index" :d="segment.path" :style="{ fill: segment.color }" class="r2d__pocket" />
         <line v-for="(line, index) in dividers" :key="`fret-${index}`" :x1="line.x1" :y1="line.y1" :x2="line.x2" :y2="line.y2" class="r2d__fret" />
-        <circle v-for="(line, index) in dividers" :key="`cap-${index}`" :cx="line.x2" :cy="line.y2" r="2.6" class="r2d__fret-cap" />
+        <circle v-for="(line, index) in dividers" :key="`cap-${index}`" :cx="line.x2" :cy="line.y2" r="1.8" class="r2d__fret-cap" />
         <text
           v-for="(segment, index) in segments"
           :key="`l-${index}`"
@@ -187,7 +184,7 @@ onUnmounted(() => detach?.())
 }
 .r2d__fret {
   stroke: var(--c-accent-2);
-  stroke-width: 3.2;
+  stroke-width: 1.8;
   stroke-linecap: round;
   opacity: 0.95;
   filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.8));

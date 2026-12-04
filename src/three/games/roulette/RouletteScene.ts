@@ -25,7 +25,7 @@ import { sfx } from '@/audio'
 import { buildBallRun, BALL_REST_R, BALL_REST_Y, type BallRun } from '@/shared/roulette/ball'
 import { TIMING } from '@/shared/roulette/config'
 import type { RouletteEvent, RouletteSnapshot } from '@/shared/roulette/events'
-import { pointerFor, restingBallAngle, wheelAngle, type WheelSpin } from '@/shared/roulette/wheel'
+import { restingBallAngle, wheelAngle, type WheelSpin } from '@/shared/roulette/wheel'
 import type { PlayOptions } from '@/shared/stage'
 import { createTimeline, DisposeBag, playTimeline, wait, type Timeline } from '@/three/core'
 import type { GameScene, PostSettings, StageContext, Viewport } from '@/three/core/types'
@@ -93,28 +93,18 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   /** The physics run for the current spin, and the wheel clock it shares. */
   let ballRun: BallRun | null = null
   let activeSpin: WheelSpin | null = null
-  /**
-   * Two seeded angles, and they differ by the rotor's own jitter: the extra turn
-   * that puts the winning pocket near a varied spot, and the pocket centre where
-   * the ball must sit. Using one value for both is what left it on a fret.
-   */
-  let rotorOffset = 0
-  let ballRest = 0
-
-  function applyOffset(seed: string | null | undefined) {
-    rotorOffset = pointerFor(seed)
-    ballRest = restingBallAngle(seed)
-  }
+  /** World angle of the ball while nothing is moving. */
+  let ballRest = restingBallAngle(null)
 
   function setRotor(degrees: number) {
-    rotor.rotation.y = -MathUtils.degToRad(degrees + rotorOffset)
+    rotor.rotation.y = -MathUtils.degToRad(degrees)
   }
 
   /** Place the ball from the physics run and the wheel's own clock. */
   function applyBall(elapsedMs: number) {
     if (!ballRun || !activeSpin) return
     const frame = ballRun.at(elapsedMs)
-    const world = frame.angle + wheelAngle(activeSpin, elapsedMs) + rotorOffset
+    const world = frame.angle + wheelAngle(activeSpin, elapsedMs)
     const rad = MathUtils.degToRad(world)
     ball.position.set(Math.sin(rad) * frame.radius, HUB_Y + BALL_REST_Y + frame.y, -Math.cos(rad) * frame.radius)
   }
@@ -225,7 +215,6 @@ export function createRouletteScene(context: StageContext): RouletteScene {
     coins = bag.track(new ParticleBurst({ kind: 'coins', count: Math.round(160 * s.particleScale), material: coinMaterial }))
     scene.add(coins)
 
-    applyOffset(null)
     setRotor(0)
     restBall()
     loaded = true
@@ -276,7 +265,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
   async function play(event: RouletteEvent, options: PlayOptions): Promise<void> {
     if (!loaded) return
     if (event.type === 'spin') {
-      applyOffset(event.roundId)
+      ballRest = restingBallAngle(event.roundId)
       await playTimeline(spinTimeline(event), options)
       setRotor(event.spin.toAngle)
       restBall()
@@ -300,7 +289,7 @@ export function createRouletteScene(context: StageContext): RouletteScene {
 
   function sync(snapshot: RouletteSnapshot) {
     if (!loaded) return
-    applyOffset(snapshot.roundId)
+    ballRest = restingBallAngle(snapshot.round?.roundId)
     setRotor(snapshot.angle)
     restBall()
     coins.stop()

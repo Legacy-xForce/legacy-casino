@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSeededRng } from '@/shared/rng'
 import { evenMoneyKey, MAX_BET, TIMING, WHEEL_ORDER } from '@/shared/roulette/config'
 import { createRoundPayload, type RouletteRoundPayload } from '@/shared/roulette/resolve'
-import { segmentAtAngle } from '@/shared/roulette/wheel'
+import { restingBallAngle, segmentAtAngle } from '@/shared/roulette/wheel'
 import { useRouletteStore } from './roulette'
 import { useSessionStore } from './session'
 
@@ -72,7 +72,7 @@ describe('roulette store', () => {
     expect(await store.startRound(roundOn(WHEEL_ORDER[5], 'straight'))).toBe(true)
     expect(store.lastResult).toMatchObject({ stake: 100, won: 3600, multiplier: 36 })
     expect(session.balance).toBe(balance + 3600)
-    expect(segmentAtAngle(store.angle)).toBe(store.lastResult!.winningSegment)
+    expect(segmentAtAngle(store.angle - restingBallAngle(store.lastResult!.roundId))).toBe(store.lastResult!.winningSegment)
     expect(store.history[0]).toBe(WHEEL_ORDER[5])
     expect(store.bets).toEqual([])
     expect(store.phase).toBe('betting')

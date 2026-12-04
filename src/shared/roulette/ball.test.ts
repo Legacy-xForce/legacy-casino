@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SEGMENT_DEG } from './config'
-import { pointerFor, planSpin, mod, restingBallAngle } from './wheel'
+import { planSpin, mod, restingBallAngle } from './wheel'
 import { buildBallRun } from './ball'
 
 /** Signed distance between two angles, in (-180, 180]. */
@@ -70,9 +70,9 @@ describe('roulette ball physics', () => {
       const phase = mod(frame.angle, SEGMENT_DEG) / SEGMENT_DEG
       expect(phase).toBeCloseTo(0.5, 4)
       expect(Math.floor(mod(frame.angle, 360) / SEGMENT_DEG)).toBe(segment)
-      // Add the wheel's final turn and its seeded offset: the presenter's rest
-      // angle must match, or the ball would be drawn on a fret.
-      const world = frame.angle + spin.toAngle + pointerFor(seed)
+      // Add the wheel's final turn: the presenter's rest angle must match, or
+      // the ball would be drawn on a fret.
+      const world = frame.angle + spin.toAngle
       expect(Math.abs(delta(world, restingBallAngle(seed)))).toBeLessThan(1e-6)
       expect(frame.speed).toBe(0)
       expect(frame.y).toBe(0)

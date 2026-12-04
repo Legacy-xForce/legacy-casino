@@ -67,13 +67,6 @@ const yourFlapper = ref<FlapperColor | null>(null)
 
 const FLAPPER_FILL: Record<FlapperColor, string> = { green: '#22c55e', blue: '#3b82f6', yellow: '#facc15' }
 
-/** Tint per coin side: label, glow and panel fill. */
-function sideTint(side: 'red' | 'blue') {
-  return side === 'red'
-    ? { text: '#fca5a5', glow: 'rgb(248 113 113 / 0.55)', fill: 'linear-gradient(180deg, rgb(220 38 38 / 0.26), rgb(220 38 38 / 0.08))' }
-    : { text: '#93c5fd', glow: 'rgb(96 165 250 / 0.55)', fill: 'linear-gradient(180deg, rgb(37 99 235 / 0.26), rgb(37 99 235 / 0.08))' }
-}
-
 function polar(deg: number, radius: number): [number, number] {
   const rad = ((deg - 90) * Math.PI) / 180
   return [150 + radius * Math.cos(rad), 150 + radius * Math.sin(rad)]
@@ -294,22 +287,21 @@ defineExpose({ present, sync })
           </div>
         </div>
 
-        <div v-if="room === 'COIN_FLIP'" class="cf space-y-5 py-4">
+        <div v-if="room === 'COIN_FLIP'" class="cf">
           <div class="cf__arena">
             <div class="cf__sides">
-              <div v-for="side in (['red', 'blue'] as const)" :key="side" class="cf__side" :class="{ 'is-winner': coin.winner === side, 'is-loser': coin.winner !== null && coin.winner !== side }" :style="sideTint(side)">
+              <div v-for="side in (['red', 'blue'] as const)" :key="side" class="cf__side" :class="[`is-${side}`, { 'is-winner': coin.winner === side, 'is-loser': coin.winner !== null && coin.winner !== side }]">
                 <span class="cf__side__label">{{ side === 'red' ? 'Red' : 'Blue' }}</span>
                 <span class="cf__side__mult tabular">{{ coin[side] ? `${coin[side]}×` : '?' }}</span>
                 <span class="cf__side__tag">total return</span>
               </div>
             </div>
-            <div class="cf__coin" :class="{ flipping: coin.flipping, won: coin.winner === 'red', lost: coin.winner === 'blue' }">
-              <span class="cf__coin__face" :style="coin.flipping ? { background: '#000' } : coin.winner ? { background: coin.winner === 'blue' ? 'radial-gradient(circle at 35% 30%, #60a5fa, #1d4ed8 70%)' : 'radial-gradient(circle at 35% 30%, #f87171, #b91c1c 70%)' } : {}">
-                {{ coin.flipping ? '' : (coin.winner ? `${coin[coin.winner]}×` : '?') }}
-              </span>
+            <div class="cf__coin" :class="[coin.winner ? `is-${coin.winner}` : '', { flipping: coin.flipping, revealed: coin.winner !== null }]">
+              <span class="cf__coin__rim" />
+              <span class="cf__coin__face tabular">{{ coin.flipping ? '' : coin.winner ? `${coin[coin.winner]}×` : '?' }}</span>
             </div>
           </div>
-          <p class="cf__hint">The coin decides — the side facing up takes the multiplier.</p>
+          <p class="cf__hint" :class="{ invisible: coin.winner !== null }">The coin decides — the side facing up takes the multiplier.</p>
         </div>
 
         <div v-else-if="room === 'CASH_HUNT'" class="grid gap-0.5" :style="{ gridTemplateColumns: `repeat(${CASH_HUNT_COLUMNS}, minmax(0, 1fr))` }">
@@ -440,7 +432,7 @@ button.ct2d__tile--back:hover {
   flex-direction: column;
   align-items: center;
   gap: 1.25rem;
-  padding: 0.5rem 0;
+  padding: 1rem 0;
 }
 .cf__arena {
   position: relative;
@@ -461,12 +453,20 @@ button.ct2d__tile--back:hover {
   display: flex;
   gap: 0.75rem;
 }
+.is-red {
+  --side: var(--c-lose);
+}
+.is-blue {
+  --side: var(--c-info);
+}
 .cf__side {
   position: relative;
   width: 7.5rem;
   padding: 0.85rem 0.5rem 0.75rem;
   border-radius: 14px;
   text-align: center;
+  border: 1px solid color-mix(in oklab, var(--side) 45%, transparent);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--side) 30%, transparent), color-mix(in oklab, var(--side) 9%, transparent));
   transition:
     box-shadow 350ms,
     transform 350ms,
@@ -475,8 +475,8 @@ button.ct2d__tile--back:hover {
 .cf__side.is-winner {
   transform: translateY(-4px);
   box-shadow:
-    0 0 26px -4px var(--c-gold, #f5c451),
-    inset 0 0 0 1px rgb(255 255 255 / 0.1);
+    0 0 26px -4px var(--side),
+    inset 0 0 0 1px var(--side);
 }
 .cf__side.is-loser {
   opacity: 0.45;
@@ -487,6 +487,7 @@ button.ct2d__tile--back:hover {
   font-weight: 800;
   letter-spacing: 0.3em;
   text-transform: uppercase;
+  color: var(--side);
 }
 .cf__side__mult {
   display: block;
@@ -494,9 +495,8 @@ button.ct2d__tile--back:hover {
   font-size: 2.3rem;
   font-weight: 900;
   line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-  color: var(--c-neon-ink, #fff);
-  text-shadow: 0 0 20px rgb(255 42 138 / 0.5);
+  color: var(--c-ink);
+  text-shadow: 0 0 20px color-mix(in oklab, var(--side) 60%, transparent);
 }
 .cf__side__tag {
   display: block;
@@ -521,23 +521,33 @@ button.ct2d__tile--back:hover {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  border: 3px solid var(--c-gold, #f5c451);
+  border: 3px solid var(--c-gold);
   box-shadow:
-    0 0 30px -6px var(--c-gold, #f5c451),
+    0 0 30px -6px var(--c-gold),
     inset 0 0 20px rgb(0 0 0 / 0.55),
     inset 0 -10px 18px rgb(0 0 0 / 0.45);
+  background: var(--c-surface-3);
   font-size: 2rem;
   font-weight: 900;
-  color: #fff;
+  color: var(--c-ink);
   text-shadow: 0 2px 8px rgb(0 0 0 / 0.85);
 }
 .cf__coin__rim {
   position: absolute;
   inset: -12px;
   border-radius: 50%;
-  border: 2px dashed rgb(255 255 255 / 0.28);
+  border: 2px dashed color-mix(in oklab, var(--c-ink) 30%, transparent);
+}
+.cf__coin.flipping .cf__coin__rim {
+  animation: coin-rim 1.2s linear infinite;
+}
+@keyframes coin-rim {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .cf__coin.flipping .cf__coin__face {
+  background: var(--c-base);
   animation: coin-flip 0.5s linear infinite;
 }
 @keyframes coin-flip {
@@ -548,7 +558,9 @@ button.ct2d__tile--back:hover {
     transform: rotateX(360deg);
   }
 }
-.cf__coin.won .cf__coin__face {
+.cf__coin.revealed .cf__coin__face {
+  /* Winner's colour; the pop plays once as it appears. */
+  background: radial-gradient(circle at 35% 30%, var(--side), color-mix(in oklab, var(--side) 45%, var(--c-base)) 75%);
   animation: coin-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 @keyframes coin-pop {
@@ -565,10 +577,6 @@ button.ct2d__tile--back:hover {
     opacity: 1;
   }
 }
-.cf__coin.lost .cf__coin__face {
-  opacity: 0.45;
-  filter: saturate(0.35);
-}
 .cf__hint {
   margin: 0;
   font-size: 0.72rem;
@@ -577,10 +585,6 @@ button.ct2d__tile--back:hover {
   text-transform: uppercase;
   text-align: center;
   color: var(--c-muted);
-}
-.hidden {
-  opacity: 0;
-  pointer-events: none;
 }
 .tile {
   animation: reveal 0.35s ease-out both;

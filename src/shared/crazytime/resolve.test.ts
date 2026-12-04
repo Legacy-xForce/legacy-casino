@@ -225,7 +225,8 @@ describe('pachinko', () => {
       check(outcome)
       expect(outcome.drops).toHaveLength(11)
       expect(outcome.drops.slice(0, 10).every((drop) => drop.hit === special)).toBe(true)
-      expect(outcome.multiplier).toBeLessThanOrEqual(MAX_MULTIPLIER)
+      // Ten doublings take the first bucket from 10 to 10,240, still under the cap.
+      expect(outcome.multiplier).toBe(special === 'DOUBLE' ? 10_240 : PACHINKO_BOARD[0])
     }
   })
 

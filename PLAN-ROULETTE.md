@@ -91,11 +91,12 @@ Payouts are integer chips; `settleRound()` applies the ledger-level cap
   description of the spin): the ball is launched **against** the wheel's rotation,
   runs the outer rim with a small vertical chatter while losing momentum, then
   leaves the rim and drops/bounces into the winning pocket. The landing place on
-  the rim is seeded per round (`pointerFor(roundId)`); the presenter rotates the
-  whole wheel by that amount so the decided pocket is under the ball wherever it
-  stops — the ball no longer always drops at the top. The wheel's seeded `jitter`
-  is kept separate from the ball's rest angle, so the pocket **centre** ends up
-  under the ball and it can never sit on a fret.
+  the rim is seeded per round (`pointerFor(roundId)`) and is part of the spin
+  (`planSpin`), so the wheel turns there continuously and the ball no longer always
+  drops at the top (it stays within about 75 degrees of it, clear of the felt).
+  The wheel's seeded `jitter` is kept separate from the ball's rest angle
+  (`restingBallAngle`), so the pocket **centre** ends up under the ball and it can
+  never sit on a fret.
   The ball itself (`shared/roulette/ball.ts`) is a real deterministic simulation in
   the rotor's frame, not a scripted curve: a fixed-step integrator gives it angular
   speed, rolling drag, height and vertical velocity. While fast it rides the outer

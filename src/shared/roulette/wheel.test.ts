@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SEGMENT_COUNT, SEGMENT_DEG, WHEEL_ORDER } from './config'
-import { jitterFor, landingAngle, mod, pointerFor, restingBallAngle, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
+import { jitterFor, landingAngle, mod, planSpin, pointerFor, restingBallAngle, segmentAtAngle, spinProgress, wheelAngle, type WheelSpin } from './wheel'
 
 describe('roulette wheel geometry', () => {
   it('has 38 distinct pockets, red/black alternating around the zeroes', () => {
@@ -43,7 +43,26 @@ describe('roulette wheel geometry', () => {
     const phase = mod(first, SEGMENT_DEG) / SEGMENT_DEG
     expect(phase).toBeGreaterThan(0.4)
     expect(phase).toBeLessThan(0.6)
-    expect(pointerFor(null)).toBe(0)
+    expect(restingBallAngle(null)).toBe(SEGMENT_DEG / 2)
+  })
+
+  it('stops the winning pocket under the ball, spin after spin, without a jump', () => {
+    let from = 0
+    for (const [index, seed] of ['round-a', 'round-b', 'round-c', 'round-d'].entries()) {
+      const segment = index * 11
+      const spin = planSpin(from, segment, seed, 6500)
+      // The wheel starts exactly where the last round left it.
+      expect(wheelAngle(spin, 0)).toBe(from)
+      expect(segmentAtAngle(spin.toAngle - restingBallAngle(seed))).toBe(segment)
+      from = mod(spin.toAngle, 360)
+    }
+  })
+
+  it('keeps the resting ball in the upper part of the wheel, clear of the felt', () => {
+    for (let i = 0; i < 200; i += 1) {
+      const angle = pointerFor(`round-${i}`)
+      expect(Math.min(angle, 360 - angle)).toBeLessThan(80)
+    }
   })
 
   it('mod handles negative angles', () => {

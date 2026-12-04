@@ -14,7 +14,7 @@
  */
 import { createSeededRng } from '../rng'
 import { SEGMENT_DEG } from './config'
-import { jitterFor, mod, type WheelSpin } from './wheel'
+import { mod, restingBallAngle, type WheelSpin } from './wheel'
 
 /** Fixed physics step. Small enough that a fret is never skipped at rattle speed. */
 const DT = 1 / 480
@@ -88,8 +88,6 @@ interface Hit {
 interface Simulation {
   /** Angle at the end of the window (already frozen if the ball stopped). */
   finalAngle: number
-  stopMs: number
-  speed: number
   peak: number
   hits: Hit[]
   samples?: {
@@ -131,7 +129,6 @@ function simulate(seed: string, startAngle: number, launchSpeed: number, duratio
   let vy = 0
   let riding = true
   let stopped = false
-  let stopMs = durationMs
   let peak = y
   const hits: Hit[] = []
   let nextFrame = 0
@@ -206,19 +203,15 @@ function simulate(seed: string, startAngle: number, launchSpeed: number, duratio
 
     if (Math.abs(speed) === 0 && !riding && y === 0) {
       stopped = true
-      stopMs = tMs
     }
   }
 
-  return { finalAngle: angle, stopMs, speed: Math.abs(speed), peak, hits, samples }
+  return { finalAngle: angle, peak, hits, samples }
 }
 
+/** How far from the target pocket centre a run ends, degrees. */
 function score(sim: Simulation, target: number): number {
-  // Pocket error first; a small penalty keeps the ball moving longer when two
-  // launch speeds land on the same number.
-  const error = Math.abs(signedDiff(sim.finalAngle, target))
-  const early = Math.max(0, 0.68 - sim.stopMs / 1000) * 2
-  return error + early
+  return Math.abs(signedDiff(sim.finalAngle, target))
 }
 
 /**
@@ -227,12 +220,11 @@ function score(sim: Simulation, target: number): number {
  * bounce path stays a genuine product of the collisions.
  */
 export function buildBallRun(seed: string, spin: WheelSpin): BallRun {
-  // The wheel stops with the winning pocket's centre `jitter` off the top; the
-  // ball must ride that offset out and settle in the middle of the pocket, not
-  // against the fret the jitter would otherwise leave it on.
-  const jitter = jitterFor(seed) * SEGMENT_DEG
-  const target = mod(-spin.toAngle - jitter, 360)
-  const start = mod(-spin.fromAngle - jitter, 360)
+  // Rotor-frame angles: where the ball must end up (the middle of the winning
+  // pocket once the wheel has stopped) and where it is launched from.
+  const rest = restingBallAngle(seed)
+  const target = mod(rest - spin.toAngle, 360)
+  const start = mod(rest - spin.fromAngle, 360)
   const base = 2050 + createSeededRng(`${seed}:roulette:ball`).next() * 550
 
   let best: { sim: Simulation; speed: number; score: number } | null = null
