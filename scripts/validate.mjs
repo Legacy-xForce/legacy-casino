@@ -29,7 +29,7 @@ const BUDGETS = {
 }
 const READY_MS = 120_000
 /** Crazy Time bonuses that have their own 3D room. */
-const BONUS_ROOMS = ['COIN_FLIP']
+const BONUS_ROOMS = ['COIN_FLIP', 'CASH_HUNT']
 
 const failures = []
 const fail = (message) => {

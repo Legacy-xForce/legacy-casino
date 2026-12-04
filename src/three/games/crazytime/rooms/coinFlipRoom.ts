@@ -22,6 +22,7 @@ import type { DisposeBag } from '@/three/core'
 import { color, materials, palette } from '@/three/look'
 import { canvasTexture, css, fan, paintOnce, SANS_FONT } from '@/three/kit/canvas'
 import { coinPose } from './coinFlipMotion'
+import type { BonusRoom } from './types'
 
 const R = 0.62
 const THICK = 0.15
@@ -31,24 +32,13 @@ export const COIN_Y = 2.05
 const SIDE = { red: palette.ruby, blue: palette.sapphire } as const
 const SIDES = ['red', 'blue'] as const
 
-export interface CoinRoomState {
+interface CoinRoomState {
   /** Plaques turned to face the room, 0..1. */
   reveal: number
   flight: number
   settle: number
   /** The winner lights up, 0..1. */
   win: number
-}
-
-export interface CoinFlipRoom {
-  group: Group
-  state: CoinRoomState
-  /** Null values show question marks; a null winner leaves the coin untossed. */
-  set(values: Record<CoinColor, number> | null, winner: CoinColor | null): void
-  setPortrait(portrait: boolean): void
-  /** What the camera must fit, centred on (0, centreY). */
-  bounds(portrait: boolean): { width: number; bottom: number; top: number }
-  update(): void
 }
 
 function paintFace(side: CoinColor, label: string) {
@@ -97,7 +87,7 @@ function paintPlaque(side: CoinColor, label: string) {
   })
 }
 
-export function buildCoinFlipRoom(bag: DisposeBag, options: { envMap: Texture }): CoinFlipRoom {
+export function buildCoinFlipRoom(bag: DisposeBag, options: { envMap: Texture }): BonusRoom {
   const group = new Group()
   group.name = 'coin-flip-room'
 
@@ -220,16 +210,35 @@ export function buildCoinFlipRoom(bag: DisposeBag, options: { envMap: Texture })
   }
   update()
 
+  /** Null values show question marks; a null winner leaves the coin untossed. */
+  function set(values: Record<CoinColor, number> | null, next: CoinColor | null) {
+    winner = next
+    for (const side of SIDES) {
+      const label = values ? `${values[side]}×` : '?'
+      faces[side].paint(paintFace(side, label))
+      plaques[side].print.paint(paintPlaque(side, label))
+    }
+  }
+
   return {
     group,
-    state,
-    set(values, next) {
-      winner = next
-      for (const side of SIDES) {
-        const label = values ? `${values[side]}×` : '?'
-        faces[side].paint(paintFace(side, label))
-        plaques[side].print.paint(paintPlaque(side, label))
-      }
+    enter() {
+      set(null, null)
+      Object.assign(state, { reveal: 0, flight: 0, settle: 0, win: 0 })
+    },
+    play(tl, event) {
+      if (event.type !== 'coin-flip') return
+      set(event, event.winner)
+      tl.fromTo(state, { reveal: 0, flight: 0, settle: 0, win: 0 }, { reveal: 1, duration: 0.7, ease: 'back.out(1.4)' }, 0.1)
+      tl.fromTo(state, { flight: 0 }, { flight: 1, duration: 1.6, ease: 'none', immediateRender: false }, 1.2)
+      tl.fromTo(state, { settle: 0 }, { settle: 1, duration: 0.8, ease: 'none', immediateRender: false }, 2.8)
+      tl.fromTo(state, { win: 0 }, { win: 1, duration: 0.35, ease: 'power2.out', immediateRender: false }, 2.85)
+      tl.to({}, { duration: 0.01 }, 4.2)
+    },
+    sync(snapshot) {
+      const outcome = snapshot.bonus?.kind === 'COIN_FLIP' ? snapshot.bonus : null
+      set(outcome, outcome?.winner ?? null)
+      Object.assign(state, { reveal: 1, flight: 1, settle: 1, win: outcome ? 1 : 0 })
     },
     setPortrait(next) {
       portrait = next

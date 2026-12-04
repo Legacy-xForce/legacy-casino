@@ -13,6 +13,7 @@ import { useRoute } from 'vue-router'
 import { FastForward } from '@lucide/vue'
 import Avatar from '@/components/Avatar.vue'
 import CrazyTime2D from '@/components/fallback/CrazyTime2D.vue'
+import CashHuntPicker from '@/components/stage/CashHuntPicker.vue'
 import GameStage from '@/components/stage/GameStage.vue'
 import ActionButton from '@/components/stage/hud/ActionButton.vue'
 import CasinoChip from '@/components/stage/hud/CasinoChip.vue'
@@ -45,7 +46,7 @@ const players = computed(() => new Set(game.bets.map((bet) => bet.userId)).size)
 // ---- 3D stage
 const factory = () => import('@/three/games/crazytime').then((m) => m.createScene)
 /** Bonus rooms the 3D scene draws itself. */
-const STAGED_ROOMS = ['COIN_FLIP'] as const
+const STAGED_ROOMS = ['COIN_FLIP', 'CASH_HUNT'] as const
 const staged = computed(
   () => game.phase.startsWith('bonus') && !!game.round && (STAGED_ROOMS as readonly string[]).includes(game.round.winningSpot),
 )
@@ -180,6 +181,9 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
                 <CrazyTime2D />
               </div>
             </div>
+          </template>
+          <template #overlay="{ anchors }">
+            <CashHuntPicker v-if="game.pick?.open && game.pick.canPick && game.pick.kind === 'CASH_HUNT'" :anchors="anchors" />
           </template>
           <template #anchor="{ anchor }">
             <span

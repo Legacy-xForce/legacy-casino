@@ -320,7 +320,12 @@ defineExpose({ present, sync })
         <polygon points="150,26 141,3 159,3" fill="#facc15" stroke="#0b0e14" stroke-width="2" />
       </svg>
 
-      <section v-if="room" class="ct2d__room animate-in space-y-3" :class="{ 'sr-only': isStaged }" :aria-label="roomTitle">
+      <section
+        v-if="room"
+        class="ct2d__room animate-in space-y-3"
+        :class="{ 'sr-only': isStaged && !game.pick?.open, 'ct2d__room--bar': isStaged }"
+        :aria-label="roomTitle"
+      >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="ct2d__title">{{ roomTitle }}</p>
           <div v-if="game.pick?.open" class="flex items-center gap-2">
@@ -345,7 +350,12 @@ defineExpose({ present, sync })
           </div>
         </div>
 
-        <div v-if="room === 'COIN_FLIP'" class="cf">
+        <!-- A staged pick board lives on the 3D stage; only the bar above stays here. -->
+        <p v-if="isStaged && room === 'CASH_HUNT'" class="sr-only">
+          {{ tiles.length && yourTile !== null ? `Your tile ${yourTile + 1} shows ${tiles[yourTile]} times.` : 'The tiles are on stage.' }}
+        </p>
+
+        <div v-else-if="room === 'COIN_FLIP'" class="cf">
           <div class="cf__arena">
             <div class="cf__sides">
               <div
@@ -515,6 +525,13 @@ defineExpose({ present, sync })
 }
 .ct2d__caption {
   min-height: 6.5rem;
+}
+.ct2d--overlay .ct2d__room--bar {
+  padding: 0.6rem 0.75rem;
+}
+.ct2d--overlay .ct2d__room--bar .ct2d__title {
+  font-size: 0.875rem;
+  letter-spacing: 0.14em;
 }
 .ct2d__tile--back {
   background: rgb(25 211 255 / 0.2);
