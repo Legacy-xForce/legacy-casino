@@ -264,8 +264,8 @@ defineExpose({ openDrawer, insets })
 }
 .game-shell__status {
   order: 7;
-  flex: 0 1 auto;
-  min-width: 0;
+  /* Timers and turn state must stay readable: on a phone the info plate gives way. */
+  flex: none;
   padding: 0.4rem 0.75rem;
   font-size: 0.875rem;
   line-height: 1.35;
@@ -298,6 +298,10 @@ defineExpose({ openDrawer, insets })
   .game-shell__info,
   .game-shell__status {
     white-space: normal;
+  }
+  .game-shell__status {
+    flex: 0 1 auto;
+    min-width: 0;
   }
   .game-shell__title {
     flex: 0 1 auto;

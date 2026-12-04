@@ -578,9 +578,14 @@ const COMBO_LABEL: Record<BetKind, string> = {
   color: var(--c-muted);
   font-size: 0.75rem;
 }
+@media (max-width: 389px) {
+  .rv-history__chip:nth-child(n + 3) {
+    display: none;
+  }
+}
 @media (max-width: 479px) {
   .rv-status__players,
-  .rv-history__chip:nth-child(n + 6) {
+  .rv-history__chip:nth-child(n + 4) {
     display: none;
   }
 }

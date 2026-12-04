@@ -242,7 +242,10 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
             @click="bet(spot.spot)"
           >
             <span class="ct-spot__name">{{ spot.multiplier ? spot.short : spot.label }}</span>
-            <span class="ct-spot__pays">{{ spot.multiplier ? `Pays ${spot.multiplier}:1` : 'Bonus' }}</span>
+            <span class="ct-spot__pays">
+              <template v-if="spot.multiplier"><span class="ct-spot__word">Pays </span>{{ spot.multiplier }}:1</template>
+              <template v-else>Bonus</template>
+            </span>
             <span class="ct-spot__bets">
               <span class="ct-spot__avatars" aria-hidden="true">
                 <Avatar
@@ -523,7 +526,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 55%, transparent);
 }
 @media (max-width: 479px) {
-  .ct-history__chip:nth-child(n + 6) {
+  .ct-history__chip:nth-child(n + 4) {
     display: none;
   }
 }
@@ -677,8 +680,13 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
     display: none;
   }
   .ct-spot.is-bonus .ct-spot__name {
+    grid-column: 1 / -1;
     font-size: 0.62rem;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
+  }
+  /* No room beside the name; the button's label still says it. */
+  .ct-spot.is-bonus .ct-spot__pays {
+    display: none;
   }
 }
 .ct-row {
@@ -737,6 +745,20 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
     display: none;
   }
 }
+/* Narrow phones: keep the title, the odds and whole history chips. */
+@media (max-width: 389px) {
+  .ct-neon :deep(.game-shell__title) {
+    font-size: 0.82rem;
+    letter-spacing: 0.06em;
+  }
+  .ct-spot__word {
+    display: none;
+  }
+  .ct-history__chip:nth-child(n + 3) {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ct-popup {
     animation: none;
