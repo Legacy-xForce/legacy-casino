@@ -46,19 +46,39 @@ const software = argv.includes('--software')
 const gpu = software ? ['--use-angle=swiftshader'] : ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu']
 const browser = await chromium.launch({ executablePath, args: [...gpu, '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] })
 
-async function openPage(options = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options })
-  const page = await context.newPage()
+// Software frames are slow. Half resolution on the same layout draws a quarter of the
+// pixels and submits the same scene to the GPU.
+const CONTEXT = { viewport: { width: 1280, height: 800 }, deviceScaleFactor: software ? 0.5 : 1 }
+
+async function openPage() {
+  const browserContext = await browser.newContext(CONTEXT)
+  const page = await browserContext.newPage()
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
-  return { context, page, errors }
+  return { context: browserContext, page, errors }
+}
+
+/**
+ * Screenshots are for people to look at. A runner too slow to deliver one is
+ * reported and does not fail the checks.
+ */
+async function shoot(page, name) {
+  if (!shots) return
+  try {
+    await page.screenshot({ path: `${shots}/${name}.png`, timeout: 90_000 })
+  } catch (error) {
+    console.log(`warn no screenshot ${name}: ${error.message.split('\n')[0]}`)
+  }
 }
 
 /** Waits for the scene and a few frames, then reads the stage counters. */
 async function stats(page) {
   await page.waitForFunction(() => window.__stage?.stats.triangles > 0, null, { timeout: READY_MS })
   await page.waitForTimeout(1500)
+  // The counters describe the last rendered frame, and a software frame can take
+  // longer than that wait: make sure two more have been drawn.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
   return page.evaluate(() => ({ ...window.__stage.stats }))
 }
 
@@ -102,7 +122,7 @@ try {
         for (const key of ['triangles', 'drawCalls']) {
           if (seen[key] > budget[key]) fail(`${label}: ${seen[key]} ${key}, budget ${budget[key]}`)
         }
-        if (shots) await page.screenshot({ path: `${shots}/${route.replace(/\W+/g, '-').replace(/^-|-$/g, '') || 'lobby'}-${tier}.png` })
+        await shoot(page, `${route.replace(/\W+/g, '-').replace(/^-|-$/g, '') || 'lobby'}-${tier}`)
       } catch (error) {
         fail(`${label}: ${error.message.split('\n')[0]}`)
       }
@@ -114,9 +134,7 @@ try {
   for (const spot of BONUS_ROOMS) {
     for (const [tier, budget] of Object.entries(BUDGETS)) {
       const label = `bonus ${spot} ${tier}`
-      // Software frames are slow; a small viewport keeps them cheap without changing
-      // the draw calls or triangles being measured.
-      const { context, page, errors } = await openPage(software ? { viewport: { width: 640, height: 400 } } : {})
+      const { context, page, errors } = await openPage()
       try {
         await page.goto(`${base}/games/crazy-time?tier=${tier}`)
         await stats(page)
@@ -126,7 +144,7 @@ try {
         for (const key of ['triangles', 'drawCalls']) {
           if (seen[key] > budget[key]) fail(`${label}: ${seen[key]} ${key}, budget ${budget[key]}`)
         }
-        if (shots) await page.screenshot({ path: `${shots}/bonus-${spot.toLowerCase()}-${tier}.png` })
+        await shoot(page, `bonus-${spot.toLowerCase()}-${tier}`)
       } catch (error) {
         fail(`${label}: ${error.message.split('\n')[0]}`)
       }
