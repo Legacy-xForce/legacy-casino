@@ -6,7 +6,7 @@
  *   so a late joiner seeks straight to the right angle. Flapper and ticks follow the
  *   angle (pegs push the flapper; a tick when one snaps off it).
  * - The top slot reels land on the event's top slot.
- * - Coin Flip and Cash Hunt are 3D rooms (rooms/) that take the wheel's place. The other bonus
+ * - Coin Flip, Cash Hunt and Pachinko are 3D rooms (rooms/) that take the wheel's place. The other bonus
  *   rounds are DOM boards over the stage for now, with the room dimmed behind them.
  *   Every bonus event also goes to `setDom().present` (captions, banners, picks).
  * `sync(snapshot)` puts everything at rest for the snapshot. Cosmetic randomness is
@@ -27,6 +27,7 @@ import { buildHall, NEON_ROOM, type Hall } from '@/three/kit/retroHall'
 import { buildHeroWheel, FRAME_R, HUB_Y, WHEEL_R, type HeroSegment, type HeroWheel } from './heroWheel'
 import { buildCashHuntRoom } from './rooms/cashHuntRoom'
 import { buildCoinFlipRoom, COIN_Y } from './rooms/coinFlipRoom'
+import { buildPachinkoRoom } from './rooms/pachinkoRoom'
 import type { BonusRoom } from './rooms/types'
 import { angleFor, buildTopSlot, SLOT_H, SLOT_W, type ReelFace, type TopSlot } from './topSlot'
 
@@ -201,6 +202,7 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
 
     rooms.set('COIN_FLIP', buildCoinFlipRoom(bag, { envMap: env }))
     rooms.set('CASH_HUNT', buildCashHuntRoom(bag, { envMap: env }))
+    rooms.set('PACHINKO', buildPachinkoRoom(bag, { envMap: env }))
     for (const built of rooms.values()) {
       built.group.visible = false
       scene.add(built.group)
@@ -415,9 +417,11 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
         ? 'COIN_FLIP'
         : event.type === 'cash-hunt-reveal'
           ? 'CASH_HUNT'
-          : event.type === 'bonus-pick'
-            ? event.bonus
-            : null
+          : event.type === 'pachinko-drop'
+            ? 'PACHINKO'
+            : event.type === 'bonus-pick'
+              ? event.bonus
+              : null
     const staged = kind ? rooms.get(kind) : undefined
     if (staged) {
       // A late joiner arrives with no intro: the room is simply there.
@@ -455,7 +459,7 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     } else if (event.type === 'pachinko-drop') {
       const rng = createRng(`${event.roundId}:pachinko:${event.drop.index}`)
       for (let k = 0; k < 7; k += 1)
-        tl.call(() => play('peg-hit', { rate: 0.9 + rng.next() * 0.3, pan: rng.next() - 0.5 }), [], 0.3 + k * 0.16 + rng.next() * 0.05)
+        tl.call(() => play('peg-hit', { rate: 0.9 + rng.next() * 0.3, pan: rng.next() - 0.5 }), [], 0.35 + Math.sqrt(k / 7) * 1.15)
     } else if (event.type === 'crazy-spin') {
       bonusSpin = event.spin.spin
       bonusPegs = pegsPassed(event.spin.spin.fromAngle)

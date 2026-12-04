@@ -355,6 +355,10 @@ defineExpose({ present, sync })
           {{ tiles.length && yourTile !== null ? `Your tile ${yourTile + 1} shows ${tiles[yourTile]} times.` : 'The tiles are on stage.' }}
         </p>
 
+        <p v-else-if="isStaged && room === 'PACHINKO'" class="sr-only">
+          {{ ball.resting ? `The ball is in the ${pocketLabel(pockets[ball.column]!)} bucket.` : 'The ball is on the peg wall.' }}
+        </p>
+
         <div v-else-if="room === 'COIN_FLIP'" class="cf">
           <div class="cf__arena">
             <div class="cf__sides">
