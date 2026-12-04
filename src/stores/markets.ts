@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { USERS, YOU, displayName } from '@/mock/data'
+import { ADMIN, USERS, YOU, displayName } from '@/mock/data'
 import { MOCK_MARKETS } from '@/mock/markets'
 import { buy, emptyBook, quoteSell, sell, sellValue } from '@/shared/markets/book'
 import {
@@ -11,6 +11,7 @@ import {
   cancellationDeltas,
   holdings,
   juryFor,
+  resolverAt,
   settlementPayouts,
   tallyVotes,
   tradingBlocker,
@@ -178,12 +179,24 @@ export const useMarketsStore = defineStore('markets', () => {
     announce('MARKET_RESOLVED', 'Market cancelled', market.question, market.resolverId)
   }
 
+  /** Who may declare this market's result right now (the resolver, or whoever took over). */
+  const resolverOf = (market: Market, now = Date.now()) => resolverAt(market, ADMIN.id, now)
+
   /** The resolver names the winner; payment waits for the dispute window. */
-  function declare(marketId: string, optionId: string, note: string, now = Date.now()): string | null {
+  function declare(
+    marketId: string,
+    optionId: string,
+    note: string,
+    now = Date.now(),
+    extra: { by?: string; photo?: string } = {},
+  ): string | null {
     const market = byId(marketId)
     if (!market || (market.status !== 'OPEN' && market.status !== 'LOCKED')) return 'This market cannot be resolved now.'
     if (!market.options.some((option) => option.id === optionId)) return 'Pick an outcome.'
     if (!note.trim()) return 'Add a short note explaining the result.'
+    const allowed = resolverOf(market, now)
+    const by = extra.by ?? allowed
+    if (by !== allowed) return `Only ${displayName(allowed)} can declare this result now.`
     closeTrading(marketId, now)
     if (bettors(market.trades).length < MARKET_RULES.minBettors) {
       cancel(market)
@@ -192,6 +205,8 @@ export const useMarketsStore = defineStore('markets', () => {
     market.status = 'PENDING_SETTLEMENT'
     market.winningOptionId = optionId
     market.resolutionNote = note.trim()
+    market.resolutionPhoto = extra.photo
+    market.declaredBy = by
     market.settlesAt = now + MARKET_RULES.settlementDelayMs
     market.disputedBy = []
     market.votes = {}
@@ -217,7 +232,7 @@ export const useMarketsStore = defineStore('markets', () => {
   function flag(marketId: string, userId: string = YOU.id, now = Date.now()) {
     const market = byId(marketId)
     if (!market || market.status !== 'PENDING_SETTLEMENT') return
-    if (market.disputedBy.includes(userId) || !canDispute(market.trades, market.resolverId, userId)) return
+    if (market.disputedBy.includes(userId) || !canDispute(market.trades, market.declaredBy ?? market.resolverId, userId)) return
     market.disputedBy.push(userId)
     if (market.disputedBy.length >= MARKET_RULES.disputesNeeded) {
       market.status = 'DISPUTED'
@@ -229,7 +244,7 @@ export const useMarketsStore = defineStore('markets', () => {
     return juryFor(
       USERS.map((user) => user.id),
       market.trades,
-      market.resolverId,
+      market.declaredBy ?? market.resolverId,
     )
   }
 
@@ -284,6 +299,7 @@ export const useMarketsStore = defineStore('markets', () => {
     createMarket,
     closeTrading,
     declare,
+    resolverOf,
     finalise,
     flag,
     jury,

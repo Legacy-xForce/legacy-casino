@@ -23,6 +23,11 @@ const feedback = ref('')
 const declared = ref('')
 const note = ref('')
 const demoError = ref('')
+const photo = ref<string>()
+function pickPhoto(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  photo.value = file ? URL.createObjectURL(file) : undefined
+}
 
 watch(
   market,
@@ -77,13 +82,24 @@ function sellHeld(fraction: number) {
 
 const jurors = computed(() => (market.value ? store.jury(market.value) : []))
 const flagged = computed(() => market.value?.disputedBy.includes(YOU.id) ?? false)
-const mayFlag = computed(() => !!market.value && canDispute(market.value.trades, market.value.resolverId, YOU.id))
+const mayFlag = computed(
+  () => !!market.value && canDispute(market.value.trades, market.value.declaredBy ?? market.value.resolverId, YOU.id),
+)
+
+/** Who may declare now, and whether the named resolver has handed over. */
+const acting = computed(() => (market.value ? store.resolverOf(market.value) : ''))
+const handedOver = computed(
+  () => !!market.value && (market.value.status === 'LOCKED' || market.value.status === 'OPEN') && acting.value !== market.value.resolverId,
+)
 
 /* Demo controls stand in for the other members. */
 function declare() {
   if (!market.value) return
-  demoError.value = store.declare(market.value.id, declared.value, note.value) ?? ''
-  if (!demoError.value) note.value = ''
+  demoError.value = store.declare(market.value.id, declared.value, note.value, Date.now(), { photo: photo.value }) ?? ''
+  if (!demoError.value) {
+    note.value = ''
+    photo.value = undefined
+  }
 }
 function otherFlag() {
   if (!market.value) return
@@ -145,6 +161,13 @@ function postComment() {
             <Avatar :user="getUser(market.resolverId)" size="xs" />{{ getUser(market.resolverId)?.displayName }}
           </dd>
         </div>
+        <div v-if="handedOver">
+          <dt class="label">Now declares</dt>
+          <dd class="flex items-center gap-1.5">
+            <Avatar :user="getUser(acting)" size="xs" />{{ getUser(acting)?.displayName }}
+            <span class="text-muted">(resolver quiet for {{ MARKET_RULES.resolverIdleMs / 3_600_000 }} h)</span>
+          </dd>
+        </div>
         <div>
           <dt class="label">Created by</dt>
           <dd class="flex items-center gap-1.5">
@@ -163,7 +186,14 @@ function postComment() {
       <p v-if="market.resolutionNote" class="mt-4 max-w-2xl border-l-2 border-accent pl-3">
         <span class="font-semibold">{{ optionOf(market.winningOptionId)?.label }}.</span>
         {{ market.resolutionNote }}
+        <span v-if="market.declaredBy" class="block text-sm text-muted">Declared by {{ getUser(market.declaredBy)?.displayName }}</span>
       </p>
+      <img
+        v-if="market.resolutionPhoto"
+        :src="market.resolutionPhoto"
+        alt="Photo attached to the result"
+        class="mt-3 max-h-64 max-w-full rounded-lg border border-line"
+      />
       <p v-if="market.status === 'CANCELLED'" class="mt-4 text-muted">Cancelled. Everyone’s net spend was returned.</p>
     </header>
 
@@ -370,6 +400,10 @@ function postComment() {
               <label class="block">
                 <span class="sr-only">Note explaining the result</span>
                 <input v-model="note" class="field" placeholder="What happened?" />
+              </label>
+              <label class="block text-sm text-muted">
+                Photo (optional)
+                <input type="file" accept="image/*" class="field mt-1" @change="pickPhoto" />
               </label>
               <button type="submit" class="btn btn-ghost w-full" :disabled="!note.trim()">Declare result</button>
               <p v-if="demoError" class="text-sm text-lose" role="alert">{{ demoError }}</p>

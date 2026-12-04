@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MOCK_MARKETS } from '@/mock/markets'
-import { holdings, buyBlocker, type MarketTrade } from '@/shared/markets/rules'
+import { MARKET_RULES, holdings, buyBlocker, resolverAt, type MarketTrade } from '@/shared/markets/rules'
 import { trading, useMarketsStore } from './markets'
 import { useSessionStore } from './session'
 
@@ -116,5 +116,39 @@ describe('markets store', () => {
     store.closeVote('m5')
     expect(market.status).toBe('RESOLVED')
     expect(market.winningOptionId).toBe('m5b')
+  })
+})
+
+describe('an abandoned market', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  const idle = MARKET_RULES.resolverIdleMs
+  const base = { resolverId: 'u-marco', creatorId: 'u-giulia', excludedIds: [] as string[], trades: [] as MarketTrade[], locksAt: 0 }
+
+  it('stays with the resolver for 48 hours after betting closes', () => {
+    expect(resolverAt(base, 'u-admin', idle - 1)).toBe('u-marco')
+    expect(resolverAt(base, 'u-admin', idle)).toBe('u-giulia')
+  })
+
+  it('goes to the admin when the creator traded, is excluded or is the resolver', () => {
+    const traded = [{ userId: 'u-giulia', optionId: 'a', side: 'BUY' as const, chips: 10, shares: 15, at: 0 }]
+    expect(resolverAt({ ...base, trades: traded }, 'u-admin', idle)).toBe('u-admin')
+    expect(resolverAt({ ...base, excludedIds: ['u-giulia'] }, 'u-admin', idle)).toBe('u-admin')
+    expect(resolverAt({ ...base, creatorId: 'u-marco' }, 'u-admin', idle)).toBe('u-admin')
+  })
+
+  it('refuses a declaration from anyone but whoever holds it, and keeps the photo', () => {
+    const store = useMarketsStore()
+    const market = store.byId('m2')!
+    const late = market.locksAt + idle
+    const holder = store.resolverOf(market, late)
+    expect(holder).not.toBe(market.resolverId)
+    expect(store.declare('m2', 'm2a', 'Seen it', late, { by: market.resolverId })).toMatch(/can declare/)
+    expect(store.declare('m2', 'm2a', 'Seen it', late, { by: holder, photo: 'blob:proof' })).toBeNull()
+    if (market.status === 'PENDING_SETTLEMENT') {
+      expect(market.resolutionPhoto).toBe('blob:proof')
+      expect(market.declaredBy).toBe(holder)
+      expect(store.jury(market)).not.toContain(holder)
+    }
   })
 })

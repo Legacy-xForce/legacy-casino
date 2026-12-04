@@ -63,11 +63,11 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | Feature | Status | Notes |
 | :--- | :--- | :--- |
 | LMSR markets: pricing, buy/sell, limits, quorum, exclusions, dispute, jury vote, cancellation, comments, sparkline | DONE (in memory) | `src/shared/markets/`, `src/stores/markets.ts` |
-| Markets: 48 h resolver fallback, admin resolve, resolution photo | MISSING | photo is optional |
+| Markets: 48 h resolver fallback, admin resolve, resolution photo | DONE (mock) | `resolverAt` + tests; photo is a local object URL until the server stores it |
 | Leaderboard by sell-now net worth, best multiplier, win rate | PARTIAL | others come from `src/mock/standings.ts` |
 | Daily claim + streak | DONE (client mock) | Europe/Rome day, streak reset: `src/shared/economy.ts` + tests; claims are not persisted and the server must enforce them (T-13) |
 | Bailout (100 chips at balance 0) | DONE (client mock) | once per Rome day; `economy.test.ts`, `stores/session.test.ts` |
-| Activity feed, table chat | DONE (mock) | big-win rate limit not verified |
+| Activity feed, table chat | DONE (mock) | big-win limit tested (`stores/activity.test.ts`); server must enforce it |
 | Shell: desktop rail, mobile bottom nav, wallet pill, social drawer | DONE | |
 | Themes Synthwave / Midnight / Vaporwave | DONE | CSS blocks in `src/style.css`; contrast test `src/style.contrast.test.ts` |
 | Single token source `src/shared/tokens.json` | MISSING | several `.vue` files (many are artwork) contain hex literals |

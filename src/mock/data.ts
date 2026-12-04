@@ -2,7 +2,7 @@ import type { ActivityEvent, PokerTable, Seat, User, UserId } from '@/types'
 
 export const USERS: User[] = [
   { id: 'u-you', username: 'you', displayName: 'You', color: '#10b981', isYou: true },
-  { id: 'u-marco', username: 'marco', displayName: 'Marco', color: '#f59e0b' },
+  { id: 'u-marco', username: 'marco', displayName: 'Marco', color: '#f59e0b', isAdmin: true },
   { id: 'u-giulia', username: 'giulia', displayName: 'Giulia', color: '#60a5fa' },
   { id: 'u-luca', username: 'luca', displayName: 'Luca', color: '#f472b6' },
   { id: 'u-sara', username: 'sara', displayName: 'Sara', color: '#a78bfa' },
@@ -16,6 +16,7 @@ export const USERS: User[] = [
 ]
 
 export const YOU: User = USERS[0]!
+export const ADMIN: User = USERS.find((user) => user.isAdmin)!
 
 export function getUser(id?: UserId): User | undefined {
   return USERS.find((user) => user.id === id)
