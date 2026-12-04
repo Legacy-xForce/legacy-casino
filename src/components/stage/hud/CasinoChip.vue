@@ -38,7 +38,12 @@ function sector(i: number) {
 const spots = Array.from({ length: 6 }, (_, i) => sector(i + 0.5))
 const fanRays = Array.from({ length: 9 }, (_, i) => {
   const t = Math.PI + (i / 8) * Math.PI
-  return { x1: 50 + Math.cos(t) * 6, y1: 40 + Math.sin(t) * 6, x2: 50 + Math.cos(t) * (i % 2 ? 11 : 14), y2: 40 + Math.sin(t) * (i % 2 ? 11 : 14) }
+  return {
+    x1: 50 + Math.cos(t) * 6,
+    y1: 40 + Math.sin(t) * 6,
+    x2: 50 + Math.cos(t) * (i % 2 ? 11 : 14),
+    y2: 40 + Math.sin(t) * (i % 2 ? 11 : 14),
+  }
 })
 </script>
 

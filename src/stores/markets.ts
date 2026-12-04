@@ -61,15 +61,11 @@ export const useMarketsStore = defineStore('markets', () => {
 
   const filtered = computed(() =>
     markets.value.filter(
-      (market) =>
-        FILTERS[filter.value].includes(market.status) &&
-        market.question.toLowerCase().includes(query.value.toLowerCase()),
+      (market) => FILTERS[filter.value].includes(market.status) && market.question.toLowerCase().includes(query.value.toLowerCase()),
     ),
   )
 
-  const unsettled = computed(() =>
-    markets.value.filter((market) => market.status !== 'RESOLVED' && market.status !== 'CANCELLED'),
-  )
+  const unsettled = computed(() => markets.value.filter((market) => market.status !== 'RESOLVED' && market.status !== 'CANCELLED'))
 
   /** Chips you would receive by selling everything you hold in unsettled markets. */
   const positionValue = computed(() => unsettled.value.reduce((total, market) => total + sellValue(market, YOU.id), 0))
@@ -78,9 +74,7 @@ export const useMarketsStore = defineStore('markets', () => {
     unsettled.value.reduce((total, market) => total + Object.keys(holdings(market.trades, YOU.id)).length, 0),
   )
 
-  const myOpenMarkets = computed(
-    () => markets.value.filter((market) => market.creatorId === YOU.id && market.status === 'OPEN').length,
-  )
+  const myOpenMarkets = computed(() => markets.value.filter((market) => market.creatorId === YOU.id && market.status === 'OPEN').length)
 
   watch(positionValue, (value) => (session.marketValue = value), { immediate: true, flush: 'sync' })
 

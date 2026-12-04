@@ -2,7 +2,16 @@
  * Canvas painting helpers for the Explosivo scene: blur, relief normal maps and
  * canvas textures. Everything here is generated at load; nothing is downloaded.
  */
-import { CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three'
+import {
+  CanvasTexture,
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  NoColorSpace,
+  RGBAFormat,
+  SRGBColorSpace,
+  UnsignedByteType,
+} from 'three'
 
 /** Separable box blur (3 passes ≈ gaussian) on one channel, in place. */
 export function blur(values: Float32Array, width: number, height: number, radius: number): void {

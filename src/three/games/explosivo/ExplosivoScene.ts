@@ -177,7 +177,17 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     // The lobby's soft violet fill, so lacquer and chrome read against the neon.
     scene.add(new HemisphereLight(0x8a7cff, 0x2a0e30, 0.9))
 
-    floor = bag.track(new ReflectiveFloor({ size: [30, 30], resolution: s.reflectionSize, roughness: 0.12, blur: 0.24, minReflectance: 0.06, specular: 0.08, color: 0x050309 }))
+    floor = bag.track(
+      new ReflectiveFloor({
+        size: [30, 30],
+        resolution: s.reflectionSize,
+        roughness: 0.12,
+        blur: 0.24,
+        minReflectance: 0.06,
+        specular: 0.08,
+        color: 0x050309,
+      }),
+    )
     scene.add(floor)
 
     // Original Día de Muertos night scenery behind the cabinet.
@@ -204,12 +214,42 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
 
     // Neon: the room's tubes plus a pair of magenta uprights and a cyan foot line for the machine.
     const w = cabinet.frame.width / 2 + 0.1
-    const room = hall.strokes.map((stroke) => ({ ...stroke, points: stroke.points?.map((p) => (Array.isArray(p) ? ([p[0], p[1], p[2] + 0.6] as const) : p)) }))
+    const room = hall.strokes.map((stroke) => ({
+      ...stroke,
+      points: stroke.points?.map((p) => (Array.isArray(p) ? ([p[0], p[1], p[2] + 0.6] as const) : p)),
+    }))
     neon = new NeonSet(bag, [
       ...room,
-      { points: [[-w, 0.05, FRONT * 0.5], [-w, cabinet.frame.top, FRONT * 0.5]], radius: 0.016, color: palette.studioMagenta, intensity: 5, group: 1 },
-      { points: [[w, 0.05, FRONT * 0.5], [w, cabinet.frame.top, FRONT * 0.5]], radius: 0.016, color: palette.gold, intensity: 4.5, group: 1 },
-      { points: [[-w, 0.03, FRONT + 0.25], [w, 0.03, FRONT + 0.25]], radius: 0.014, color: palette.studioAmber, intensity: 4.5, group: 1 },
+      {
+        points: [
+          [-w, 0.05, FRONT * 0.5],
+          [-w, cabinet.frame.top, FRONT * 0.5],
+        ],
+        radius: 0.016,
+        color: palette.studioMagenta,
+        intensity: 5,
+        group: 1,
+      },
+      {
+        points: [
+          [w, 0.05, FRONT * 0.5],
+          [w, cabinet.frame.top, FRONT * 0.5],
+        ],
+        radius: 0.016,
+        color: palette.gold,
+        intensity: 4.5,
+        group: 1,
+      },
+      {
+        points: [
+          [-w, 0.03, FRONT + 0.25],
+          [w, 0.03, FRONT + 0.25],
+        ],
+        radius: 0.014,
+        color: palette.studioAmber,
+        intensity: 4.5,
+        group: 1,
+      },
     ])
     neon.setGroup(NEON_ROOM, 0.18)
     neon.setGroup(1, 0.7)
@@ -234,12 +274,32 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     scene.add(coins, confetti)
 
     // Light: a cool key from above-front, cool rims behind, magenta spill from the panels.
-    keyLamp = keyLight(s, { position: [1.3, 5.2, 4.0], target: [0, 1.5 + BAND_LIFT / 2, 0], intensity: 62, angle: 0.36, penumbra: 0.85, near: 2.5, far: 12, color: palette.keyWarm })
+    keyLamp = keyLight(s, {
+      position: [1.3, 5.2, 4.0],
+      target: [0, 1.5 + BAND_LIFT / 2, 0],
+      intensity: 62,
+      angle: 0.36,
+      penumbra: 0.85,
+      near: 2.5,
+      far: 12,
+      color: palette.keyWarm,
+    })
     scene.add(keyLamp, keyLamp.target)
-    rims = [-1, 1].map((side) => areaLight({ position: [side * 1.9, 2.4 + BAND_LIFT, -1.3], target: [side * 0.3, 1.5 + BAND_LIFT / 2, 0.2], width: 0.35, height: 3.2, color: side < 0 ? palette.studioMagenta : palette.studioAmber, intensity: 7 }))
+    rims = [-1, 1].map((side) =>
+      areaLight({
+        position: [side * 1.9, 2.4 + BAND_LIFT, -1.3],
+        target: [side * 0.3, 1.5 + BAND_LIFT / 2, 0.2],
+        width: 0.35,
+        height: 3.2,
+        color: side < 0 ? palette.studioMagenta : palette.studioAmber,
+        intensity: 7,
+      }),
+    )
     scene.add(...rims)
 
-    shadows = bag.track(new ContactShadows({ size: [3.2, 2.2], resolution: s.contactShadowSize, height: 1.2, blur: 3, darkness: 1.6, opacity: 0.9 }))
+    shadows = bag.track(
+      new ContactShadows({ size: [3.2, 2.2], resolution: s.contactShadowSize, height: 1.2, blur: 3, darkness: 1.6, opacity: 0.9 }),
+    )
     shadows.position.set(0, 0.003, -0.1)
     scene.add(shadows)
   }
@@ -297,7 +357,15 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
         const by = (ROWS / 2 - b[1]) * PITCH
         for (const t of [0.12, 0.5, 0.88]) points.push([ax + (bx - ax) * t, ay + (by - ay) * t, z])
       }
-      const tube = new GlowTube({ points, closed: true, radius, color: hue, intensity: 3.4, segments: Math.max(64, points.length * 6), progress: 0 })
+      const tube = new GlowTube({
+        points,
+        closed: true,
+        radius,
+        color: hue,
+        intensity: 3.4,
+        segments: Math.max(64, points.length * 6),
+        progress: 0,
+      })
       tube.userData.noContactShadow = true
       grid.add(tube)
       outlines.push(tube)
@@ -364,13 +432,15 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     tl.to(meter, { level: event.ladderIndex, duration: 0.3, ease: 'power2.inOut' }, 0)
     tl.to(mood, { value: event.free ? 1 : 0, duration: 0.6, ease: 'sine.inOut' }, 0)
     // The old grid falls out of the window, column by column.
-    for (const tile of old) tl.to(tile, { y: tile.y - drop - 0.3, duration: 0.3, ease: 'power2.in' }, 0.03 + tile.col * 0.045 + (ROWS - 1 - tile.row) * 0.012)
+    for (const tile of old)
+      tl.to(tile, { y: tile.y - drop - 0.3, duration: 0.3, ease: 'power2.in' }, 0.03 + tile.col * 0.045 + (ROWS - 1 - tile.row) * 0.012)
     // The new one drops in with weight: bottom row first, a squash on landing.
     for (const tile of fresh) {
       const at = 0.24 + tile.col * 0.07 + (ROWS - 1 - tile.row) * 0.032
       tl.fromTo(tile, { y: tile.y + drop }, { y: tile.y, duration: 0.34, ease: 'power2.in' }, at)
       landing(tl, tile, at + 0.34)
-      if (tile.row === ROWS - 1) tl.call(() => play('tile-drop', { pan: (tile.col - 2) * 0.3, rate: 0.94 + tile.col * 0.03 }), [], at + 0.34)
+      if (tile.row === ROWS - 1)
+        tl.call(() => play('tile-drop', { pan: (tile.col - 2) * 0.3, rate: 0.94 + tile.col * 0.03 }), [], at + 0.34)
     }
   }
 
@@ -378,7 +448,10 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
   function anchorPay(clusters: Cluster[]) {
     const biggest = [...clusters].sort((a, b) => b.size - a.size)[0]
     if (!biggest) return
-    const c = biggest.cells.reduce((acc, p) => ({ x: acc.x + p.col / biggest.cells.length, y: acc.y + p.row / biggest.cells.length }), { x: 0, y: 0 })
+    const c = biggest.cells.reduce((acc, p) => ({ x: acc.x + p.col / biggest.cells.length, y: acc.y + p.row / biggest.cells.length }), {
+      x: 0,
+      y: 0,
+    })
     clusterAnchor = grid.localToWorld(new Vector3(grid.colX(c.x), grid.rowY(c.y), 0.1))
     anchorsDirty = true
   }
@@ -397,10 +470,14 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     // Neon outline around every cluster, drawn on.
     for (const cluster of event.clusters) ring(tl, cluster.cells, palette.studioCyan, 0.05, 0.95)
     anchorPay(event.clusters)
-    tl.call(() => {
-      play('tile-flip', { rate: 1.2 })
-      context.emit({ type: 'cluster-win', win: event.win, multiplier: event.multiplier, roundWin: event.roundWin })
-    }, [], 0.1)
+    tl.call(
+      () => {
+        play('tile-flip', { rate: 1.2 })
+        context.emit({ type: 'cluster-win', win: event.win, multiplier: event.multiplier, roundWin: event.roundWin })
+      },
+      [],
+      0.1,
+    )
 
     // Highlight: winners lift and glow, everything else steps back.
     tl.to(others, { dim: 0.62, duration: 0.3, ease: 'power2.out' }, 0.05)
@@ -428,10 +505,14 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     strike(tl, new Set(event.removed.map((c) => c.col)), E - 0.25, 1, 0.85, 0.03)
     const top = event.clusters.some((cluster) => cluster.symbol === 'calavera')
     // Each cascade of a spin answers a step higher.
-    tl.call(() => {
-      play('skull-burst', { rate: cascadeRate(event.stepIndex) })
-      if (top) play('skull-chorus', { rate: cascadeRate(event.stepIndex) })
-    }, [], E)
+    tl.call(
+      () => {
+        play('skull-burst', { rate: cascadeRate(event.stepIndex) })
+        if (top) play('skull-chorus', { rate: cascadeRate(event.stepIndex) })
+      },
+      [],
+      E,
+    )
     tl.call(() => play(cascadeShout(event.stepIndex)), [], E + 0.09)
     tl.to(post, { bloomIntensity: (BASE_POST.bloomIntensity ?? 0.75) * 1.35, duration: 0.08, ease: 'power2.out' }, E)
     tl.to(post, { bloomIntensity: BASE_POST.bloomIntensity, duration: 0.5, ease: 'power2.in' }, E + 0.08)
@@ -493,7 +574,8 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
       bursts.push({ origin, delay, count: 48, kind: 'spark', speed: [1.2, 3.4], tint: 0 })
       bursts.push({ origin, delay: delay + 0.04, count: 22, kind: 'ember', speed: [0.5, 1.6], tint: 1 })
     })
-    for (const tile of caught) bursts.push({ origin: local(tile.col, tile.row, 0.08), delay: 0.07, count: 8, kind: 'spark', speed: [0.6, 1.6], tint: 1 })
+    for (const tile of caught)
+      bursts.push({ origin: local(tile.col, tile.row, 0.08), delay: 0.07, count: 8, kind: 'spark', speed: [0.6, 1.6], tint: 1 })
     sparks.load(bursts, `${event.roundId}:${event.spinIndex}:${event.stepIndex}:blast`, context.settings.particleScale > 0.5 ? 1 : 0.6)
     tl.fromTo(sparks, { time: 0 }, { time: 1.5, duration: 1.5, ease: 'none', immediateRender: false }, B)
     event.positions.forEach((p, i) => {
@@ -505,12 +587,26 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     tl.to(bombs, { scale: 0, duration: 0.16, ease: 'power3.in' }, B + 0.08)
     // Whatever is caught is thrown away from the nearest explosion.
     caught.forEach((tile) => {
-      const from = [...event.positions].sort((a, b) => Math.hypot(a.col - tile.col, a.row - tile.row) - Math.hypot(b.col - tile.col, b.row - tile.row))[0]!
+      const from = [...event.positions].sort(
+        (a, b) => Math.hypot(a.col - tile.col, a.row - tile.row) - Math.hypot(b.col - tile.col, b.row - tile.row),
+      )[0]!
       const dx = tile.col - from.col
       const dy = from.row - tile.row
       const length = Math.hypot(dx, dy) || 1
       const at = B + 0.04 + length * 0.025
-      tl.to(tile, { x: tile.x + (dx / length) * PITCH * 0.8, y: tile.y + (dy / length) * PITCH * 0.8, z: 0.1, spin: dx < 0 ? 0.9 : -0.9, flash: 1, duration: 0.24, ease: 'power2.out' }, at)
+      tl.to(
+        tile,
+        {
+          x: tile.x + (dx / length) * PITCH * 0.8,
+          y: tile.y + (dy / length) * PITCH * 0.8,
+          z: 0.1,
+          spin: dx < 0 ? 0.9 : -0.9,
+          flash: 1,
+          duration: 0.24,
+          ease: 'power2.out',
+        },
+        at,
+      )
       tl.to(tile, { scale: 0, duration: 0.2, ease: 'power2.in' }, at + 0.07)
     })
     // The survivors inside the square take the jolt.
@@ -579,10 +675,14 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     const scatters = [...tiles.entries()].filter(([k]) => hits.has(k)).map(([, t]) => t)
     const others = [...tiles.entries()].filter(([k]) => !hits.has(k)).map(([, t]) => t)
     tl.call(() => play('slot-scatter', { volume: 0.85 }), [], 0.02)
-    tl.call(() => {
-      play('free-spins')
-      context.emit({ type: 'free-spins', awarded: event.awarded, retrigger: event.retrigger, left: event.freeSpinsLeft })
-    }, [], 0.05)
+    tl.call(
+      () => {
+        play('free-spins')
+        context.emit({ type: 'free-spins', awarded: event.awarded, retrigger: event.retrigger, left: event.freeSpinsLeft })
+      },
+      [],
+      0.05,
+    )
     tl.call(() => play('voice-ayayay'), [], 0.75)
     tl.to(others, { dim: 0.7, duration: 0.35 }, 0)
     strike(tl, ALL_COLUMNS, 0.2, 4, 2.1, 0.07)
@@ -615,17 +715,38 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
     if (big) {
       const huge = event.tier === 'huge'
       const origin = grid.localToWorld(new Vector3(0, -0.1, 0.3))
-      coins.emit({ origin, direction: [0, 1, 0.12], spread: 0.55, speed: [2.4, 4.2], size: [0.032, 0.046], time: 0, seed: `${event.roundId}:coins`, life: 2.6, stagger: huge ? 1.2 : 0.6 })
+      coins.emit({
+        origin,
+        direction: [0, 1, 0.12],
+        spread: 0.55,
+        speed: [2.4, 4.2],
+        size: [0.032, 0.046],
+        time: 0,
+        seed: `${event.roundId}:coins`,
+        life: 2.6,
+        stagger: huge ? 1.2 : 0.6,
+      })
       burstClock.coins = -1
       tl.fromTo(burstClock, { coins: 0 }, { coins: 3.4, duration: 3.4, ease: 'none', immediateRender: false }, 0.1)
       if (huge) {
-        confetti.emit({ origin: grid.localToWorld(new Vector3(0, 0.6, 0.4)), direction: [0, 1, 0.3], spread: 0.9, speed: [2.5, 5], time: 0, seed: `${event.roundId}:confetti` })
+        confetti.emit({
+          origin: grid.localToWorld(new Vector3(0, 0.6, 0.4)),
+          direction: [0, 1, 0.3],
+          spread: 0.9,
+          speed: [2.5, 5],
+          time: 0,
+          seed: `${event.roundId}:confetti`,
+        })
         tl.fromTo(burstClock, { confetti: 0 }, { confetti: 4, duration: 4, ease: 'none', immediateRender: false }, 0.3)
       }
-      tl.call(() => {
-        play(huge ? 'win-huge' : 'win-big')
-        context.emit({ type: 'big-win', tier: event.tier, amount: event.roundWin, multiplier: event.roundMultiplier })
-      }, [], 0.05)
+      tl.call(
+        () => {
+          play(huge ? 'win-huge' : 'win-big')
+          context.emit({ type: 'big-win', tier: event.tier, amount: event.roundWin, multiplier: event.roundMultiplier })
+        },
+        [],
+        0.05,
+      )
       tl.call(() => play('voice-ajua'), [], 0.35)
       if (huge) tl.call(() => play('voice-laugh'), [], 2.1)
       if (!context.reducedMotion) {
@@ -671,7 +792,10 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
         hold = 0.45
         break
       case 'CASCADE': {
-        show(event.grid, event.clusters.flatMap((cluster) => cluster.cells))
+        show(
+          event.grid,
+          event.clusters.flatMap((cluster) => cluster.cells),
+        )
         anchorPay(event.clusters)
         context.emit({ type: 'cluster-win', win: event.win, multiplier: event.multiplier, roundWin: event.roundWin })
         play('skull-burst', { rate: cascadeRate(event.stepIndex) })
@@ -949,4 +1073,3 @@ export function createExplosivoScene(context: StageContext): ExplosivoScene {
   }
   return self
 }
-

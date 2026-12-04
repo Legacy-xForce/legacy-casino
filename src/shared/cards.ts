@@ -80,7 +80,10 @@ export function stackDeck(first: { rank: Rank; suit: Suit }[], rng: Rng = Math.r
   const key = (face: { rank: Rank; suit: Suit }) => `${face.rank}${face.suit}`
   const used = new Set(first.map(key))
   if (used.size !== first.length) throw new Error('stackDeck: duplicate card')
-  const rest = shuffleInPlace(freshFaces(1).filter((face) => !used.has(key(face))), rng)
+  const rest = shuffleInPlace(
+    freshFaces(1).filter((face) => !used.has(key(face))),
+    rng,
+  )
   return [...first.map((face) => ({ ...face })), ...rest]
 }
 

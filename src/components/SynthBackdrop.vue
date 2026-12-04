@@ -13,7 +13,6 @@
   background:
     radial-gradient(70% 55% at 78% -8%, color-mix(in oklab, var(--c-accent) 24%, transparent), transparent 70%),
     radial-gradient(60% 50% at 8% 4%, color-mix(in oklab, var(--c-accent-2) 13%, transparent), transparent 70%),
-    radial-gradient(90% 45% at 50% 112%, color-mix(in oklab, var(--c-accent) 14%, transparent), transparent 70%),
-    var(--c-base);
+    radial-gradient(90% 45% at 50% 112%, color-mix(in oklab, var(--c-accent) 14%, transparent), transparent 70%), var(--c-base);
 }
 </style>

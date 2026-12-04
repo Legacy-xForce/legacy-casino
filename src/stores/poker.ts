@@ -159,7 +159,8 @@ export const usePokerStore = defineStore('poker', () => {
 
   const snapshot = computed<PokerSnapshot>(() => ({
     ...shown.value,
-    toAct: turn.value && !pumping.value ? { seat: turn.value.seat, deadline: turn.value.deadline, timeoutMs: turn.value.timeoutMs } : undefined,
+    toAct:
+      turn.value && !pumping.value ? { seat: turn.value.seat, deadline: turn.value.deadline, timeoutMs: turn.value.timeoutMs } : undefined,
     legal: legal.value,
   }))
 
@@ -223,7 +224,8 @@ export const usePokerStore = defineStore('poker', () => {
     const meta = table.seats.find((s) => s.seat === l.seat)
     const mine = epoch
     const handId = hand.handId
-    const stillCurrent = () => mine === epoch && table.hand?.handId === handId && hand.legal()?.seat === l.seat && !pumping.value && turn.value?.seat === l.seat
+    const stillCurrent = () =>
+      mine === epoch && table.hand?.handId === handId && hand.legal()?.seat === l.seat && !pumping.value && turn.value?.seat === l.seat
 
     turn.value = { seat: l.seat, deadline: Date.now() + hand.timeoutMs, timeoutMs: hand.timeoutMs, legal: l }
     now.value = Date.now()
@@ -248,7 +250,10 @@ export const usePokerStore = defineStore('poker', () => {
       if (!stillCurrent()) return
       turn.value = null
       const p = hand.player(l.seat)!
-      const choice = botDecide({ hole: p.hole, board: hand.board, legal: l, pot: hand.potTotal, bigBlind: POKER_RULES.bigBlind, opponents: hand.live.length }, random)
+      const choice = botDecide(
+        { hole: p.hole, board: hand.board, legal: l, pot: hand.potTotal, bigBlind: POKER_RULES.bigBlind, opponents: hand.live.length },
+        random,
+      )
       if (!hand.act(l.seat, choice.action, choice.to ?? 0)) hand.act(l.seat, l.check ? 'check' : 'fold')
       void pump()
     }, delay)

@@ -34,8 +34,16 @@ describe('5-card evaluator', () => {
         for (let c = b + 1; c < 50; c += 1)
           for (let d = c + 1; d < 51; d += 1)
             for (let e = d + 1; e < 52; e += 1) {
-              v[0] = values[a]!; v[1] = values[b]!; v[2] = values[c]!; v[3] = values[d]!; v[4] = values[e]!
-              s[0] = suits[a]!; s[1] = suits[b]!; s[2] = suits[c]!; s[3] = suits[d]!; s[4] = suits[e]!
+              v[0] = values[a]!
+              v[1] = values[b]!
+              v[2] = values[c]!
+              v[3] = values[d]!
+              v[4] = values[e]!
+              s[0] = suits[a]!
+              s[1] = suits[b]!
+              s[2] = suits[c]!
+              s[3] = suits[d]!
+              s[4] = suits[e]!
               counts[categoryOf(score5(v, s))] += 1
             }
     expect(Object.fromEntries(CATEGORIES.map((name, i) => [name, counts[i]]))).toEqual({
@@ -120,7 +128,11 @@ describe('side pots', () => {
 
   it('odd chip goes to the first winner left of the button', () => {
     const pots = [{ amount: 101, eligible: [2, 5, 8] }]
-    const scores = new Map([[2, 10], [5, 10], [8, 3]])
+    const scores = new Map([
+      [2, 10],
+      [5, 10],
+      [8, 3],
+    ])
     const [award] = awardPots(pots, scores, leftOfButton(4, 10))
     expect(award!.winners).toEqual([
       { seat: 5, amount: 51 },
@@ -167,7 +179,14 @@ describe('side pots', () => {
   it('all 10 players all-in preflop with distinct stacks', () => {
     const rng = mulberry32(99)
     const stacks = [15, 40, 90, 160, 250, 360, 490, 640, 810, 1000]
-    const hand = new PokerHand({ handId: 'h', seats: stacks.map((stack, seat) => ({ seat, stack })), button: 0, smallBlind: 5, bigBlind: 10, shoe: new Shoe({ rng }) })
+    const hand = new PokerHand({
+      handId: 'h',
+      seats: stacks.map((stack, seat) => ({ seat, stack })),
+      button: 0,
+      smallBlind: 5,
+      bigBlind: 10,
+      shoe: new Shoe({ rng }),
+    })
     const before = hand.chipsInPlay
     hand.start()
     while (!hand.done) hand.act(hand.toAct!, hand.legal()!.allIn ? 'all-in' : 'call')
@@ -223,7 +242,17 @@ describe('poker hand engine', () => {
   })
 
   it('heads-up: button posts the small blind and acts first preflop, last postflop', () => {
-    const hand = new PokerHand({ handId: 'h', seats: [{ seat: 2, stack: 1000 }, { seat: 6, stack: 1000 }], button: 6, smallBlind: 5, bigBlind: 10, shoe: new Shoe({ rng: mulberry32(1) }) })
+    const hand = new PokerHand({
+      handId: 'h',
+      seats: [
+        { seat: 2, stack: 1000 },
+        { seat: 6, stack: 1000 },
+      ],
+      button: 6,
+      smallBlind: 5,
+      bigBlind: 10,
+      shoe: new Shoe({ rng: mulberry32(1) }),
+    })
     hand.start()
     expect(hand.sbSeat).toBe(6)
     expect(hand.toAct).toBe(6)
@@ -235,7 +264,14 @@ describe('poker hand engine', () => {
   })
 
   it('min-raise is the size of the last complete raise', () => {
-    const hand = new PokerHand({ handId: 'h', seats: [0, 1, 2, 3].map((seat) => ({ seat, stack: 1000 })), button: 0, smallBlind: 5, bigBlind: 10, shoe: new Shoe({ rng: mulberry32(2) }) })
+    const hand = new PokerHand({
+      handId: 'h',
+      seats: [0, 1, 2, 3].map((seat) => ({ seat, stack: 1000 })),
+      button: 0,
+      smallBlind: 5,
+      bigBlind: 10,
+      shoe: new Shoe({ rng: mulberry32(2) }),
+    })
     hand.start() // sb 1, bb 2, utg 3
     expect(hand.legal()).toMatchObject({ seat: 3, call: 10, minRaiseTo: 20 })
     expect(hand.act(3, 'raise', 15)).toBe(false)
@@ -244,7 +280,18 @@ describe('poker hand engine', () => {
   })
 
   it('an incomplete all-in raise does not reopen raising for a player who already acted', () => {
-    const hand = new PokerHand({ handId: 'h', seats: [{ seat: 0, stack: 1000 }, { seat: 1, stack: 1000 }, { seat: 2, stack: 130 }], button: 0, smallBlind: 5, bigBlind: 10, shoe: new Shoe({ rng: mulberry32(3) }) })
+    const hand = new PokerHand({
+      handId: 'h',
+      seats: [
+        { seat: 0, stack: 1000 },
+        { seat: 1, stack: 1000 },
+        { seat: 2, stack: 130 },
+      ],
+      button: 0,
+      smallBlind: 5,
+      bigBlind: 10,
+      shoe: new Shoe({ rng: mulberry32(3) }),
+    })
     hand.start() // sb 1, bb 2; first to act 0
     hand.act(0, 'raise', 100)
     hand.act(1, 'call')
@@ -257,7 +304,18 @@ describe('poker hand engine', () => {
 
   it('uncalled bet is returned', () => {
     const events: PokerEvent[] = []
-    const hand = new PokerHand({ handId: 'h', seats: [{ seat: 0, stack: 1000 }, { seat: 1, stack: 1000 }], button: 0, smallBlind: 5, bigBlind: 10, shoe: new Shoe({ rng: mulberry32(4) }), emit: (e) => events.push(e) })
+    const hand = new PokerHand({
+      handId: 'h',
+      seats: [
+        { seat: 0, stack: 1000 },
+        { seat: 1, stack: 1000 },
+      ],
+      button: 0,
+      smallBlind: 5,
+      bigBlind: 10,
+      shoe: new Shoe({ rng: mulberry32(4) }),
+      emit: (e) => events.push(e),
+    })
     hand.start()
     hand.act(0, 'raise', 300)
     hand.act(1, 'fold')
@@ -268,7 +326,17 @@ describe('poker hand engine', () => {
   it('showdown names the winner and identifies the winning five cards', () => {
     // Heads-up: button (seat 0) is the SB and is dealt first: seat1, seat0, seat1, seat0, burn, flop..., burn, turn, burn, river
     const order = ['Ah', 'Kc', 'Ad', 'Kd', '2c', 'As', '7d', '9h', '3c', '4s', '4c', '9c'].map(face)
-    const hand = new PokerHand({ handId: 'h', seats: [{ seat: 0, stack: 1000 }, { seat: 1, stack: 1000 }], button: 0, smallBlind: 5, bigBlind: 10, shoe: new Shoe({ stacked: stackDeck(order, mulberry32(5)) }) })
+    const hand = new PokerHand({
+      handId: 'h',
+      seats: [
+        { seat: 0, stack: 1000 },
+        { seat: 1, stack: 1000 },
+      ],
+      button: 0,
+      smallBlind: 5,
+      bigBlind: 10,
+      shoe: new Shoe({ stacked: stackDeck(order, mulberry32(5)) }),
+    })
     const events: PokerEvent[] = []
     ;(hand as unknown as { emitFn: (e: PokerEvent) => void }).emitFn = (e) => events.push(e)
     hand.start()

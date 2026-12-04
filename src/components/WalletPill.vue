@@ -121,9 +121,7 @@ onBeforeUnmount(() => {
   border-color: var(--c-accent);
 }
 .wallet-panel {
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 120px),
-    var(--c-surface);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.03), transparent 120px), var(--c-surface);
   border: 1px solid var(--c-line-strong);
   border-top: 2px solid var(--c-accent);
   border-radius: 6px;

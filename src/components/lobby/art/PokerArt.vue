@@ -74,55 +74,63 @@ const FAR = [
     </g>
 
     <g transform="translate(96 0)">
-    <!-- Light cone -->
-    <path d="M 282 52 L 358 52 L 640 300 L 0 300 Z" :fill="`url(#${id('cone')})`" :filter="`url(#${id('blur')})`" />
+      <!-- Light cone -->
+      <path d="M 282 52 L 358 52 L 640 300 L 0 300 Z" :fill="`url(#${id('cone')})`" :filter="`url(#${id('blur')})`" />
 
-    <!-- Table -->
-    <ellipse cx="320" cy="242" rx="338" ry="104" :fill="`url(#${id('rail')})`" />
-    <ellipse cx="320" cy="236" rx="306" ry="85" fill="none" stroke="#d7a85a" stroke-width="2.4" />
-    <ellipse cx="320" cy="235" rx="306" ry="85" fill="none" stroke="#f6dfa6" stroke-opacity="0.5" stroke-width="0.8" />
-    <ellipse cx="320" cy="236" rx="298" ry="80" :fill="`url(#${id('felt')})`" />
-    <g :clip-path="`url(#${id('felt-clip')})`">
-      <rect width="640" height="320" :filter="`url(#${id('nap')})`" />
-      <ellipse cx="320" cy="232" rx="190" ry="44" fill="none" stroke="#e8c98d" stroke-opacity="0.18" stroke-width="1" />
-    </g>
-    <!-- Highlight on the leather where the lamp falls -->
-    <path d="M 120 168 Q 320 128 520 168" fill="none" stroke="#ffd9a8" stroke-opacity="0.18" stroke-width="5" stroke-linecap="round" />
+      <!-- Table -->
+      <ellipse cx="320" cy="242" rx="338" ry="104" :fill="`url(#${id('rail')})`" />
+      <ellipse cx="320" cy="236" rx="306" ry="85" fill="none" stroke="#d7a85a" stroke-width="2.4" />
+      <ellipse cx="320" cy="235" rx="306" ry="85" fill="none" stroke="#f6dfa6" stroke-opacity="0.5" stroke-width="0.8" />
+      <ellipse cx="320" cy="236" rx="298" ry="80" :fill="`url(#${id('felt')})`" />
+      <g :clip-path="`url(#${id('felt-clip')})`">
+        <rect width="640" height="320" :filter="`url(#${id('nap')})`" />
+        <ellipse cx="320" cy="232" rx="190" ry="44" fill="none" stroke="#e8c98d" stroke-opacity="0.18" stroke-width="1" />
+      </g>
+      <!-- Highlight on the leather where the lamp falls -->
+      <path d="M 120 168 Q 320 128 520 168" fill="none" stroke="#ffd9a8" stroke-opacity="0.18" stroke-width="5" stroke-linecap="round" />
 
-    <!-- Far seats' stacks -->
-    <ArtChips v-for="(s, i) in FAR" :key="i" :x="s.x" :y="s.y + 12" :count="3 + (i % 3)" :r="10" :body="i % 2 ? '#123a5c' : '#1a1714'" :edge="i % 2 ? '#0a2238' : '#0a0908'" />
+      <!-- Far seats' stacks -->
+      <ArtChips
+        v-for="(s, i) in FAR"
+        :key="i"
+        :x="s.x"
+        :y="s.y + 12"
+        :count="3 + (i % 3)"
+        :r="10"
+        :body="i % 2 ? '#123a5c' : '#1a1714'"
+        :edge="i % 2 ? '#0a2238' : '#0a0908'"
+      />
 
-    <!-- Board -->
-    <ArtCard v-for="(c, i) in BOARD" :key="i" :x="246 + i * 37" :y="214" :w="34" :rank="c.rank" :suit="c.suit" :tilt="0.62" />
-    <ArtCard :x="246 + 4 * 37" :y="214" :w="34" back :tilt="0.62" />
+      <!-- Board -->
+      <ArtCard v-for="(c, i) in BOARD" :key="i" :x="246 + i * 37" :y="214" :w="34" :rank="c.rank" :suit="c.suit" :tilt="0.62" />
+      <ArtCard :x="246 + 4 * 37" :y="214" :w="34" back :tilt="0.62" />
 
-    <!-- Pot and puck -->
-    <ArtChips :x="300" :y="262" :count="6" :r="14" />
-    <ArtChips :x="328" :y="268" :count="4" :r="14" body="#d7a85a" edge="#8a6430" spot="#3a0d10" />
-    <ArtChips :x="350" :y="258" :count="3" :r="14" body="#123a5c" edge="#0a2238" />
-    <g transform="translate(430 254)">
-      <ellipse cx="2" cy="4" rx="13" ry="6" fill="#000" opacity="0.5" />
-      <ellipse rx="13" ry="6.5" fill="#efe4cc" />
-      <ellipse cy="-2" rx="13" ry="6.5" fill="#f8f2e4" stroke="#b9a988" stroke-width="0.6" />
-      <text y="0.5" text-anchor="middle" font-size="8" font-weight="700" fill="#15120e" transform="scale(1 0.6)" class="pk__d">D</text>
-    </g>
+      <!-- Pot and puck -->
+      <ArtChips :x="300" :y="262" :count="6" :r="14" />
+      <ArtChips :x="328" :y="268" :count="4" :r="14" body="#d7a85a" edge="#8a6430" spot="#3a0d10" />
+      <ArtChips :x="350" :y="258" :count="3" :r="14" body="#123a5c" edge="#0a2238" />
+      <g transform="translate(430 254)">
+        <ellipse cx="2" cy="4" rx="13" ry="6" fill="#000" opacity="0.5" />
+        <ellipse rx="13" ry="6.5" fill="#efe4cc" />
+        <ellipse cy="-2" rx="13" ry="6.5" fill="#f8f2e4" stroke="#b9a988" stroke-width="0.6" />
+        <text y="0.5" text-anchor="middle" font-size="8" font-weight="700" fill="#15120e" transform="scale(1 0.6)" class="pk__d">D</text>
+      </g>
 
-    <!-- Lamp -->
-    <line x1="320" y1="-4" x2="320" y2="24" stroke="#3a2a14" stroke-width="2" />
-    <path d="M 296 24 L 344 24 L 362 54 L 278 54 Z" :fill="`url(#${id('shade')})`" />
-    <g stroke="#3a2a14" stroke-opacity="0.6" stroke-width="1">
-      <line v-for="k in 7" :key="k" :x1="300 + (k - 1) * 6.7" y1="24" :x2="284 + (k - 1) * 12.7" y2="54" />
-    </g>
-    <path d="M 278 54 L 362 54" stroke="#f6dfa6" stroke-width="1.4" />
-    <ellipse cx="320" cy="56" rx="42" ry="7" :fill="`url(#${id('bulb')})`" />
+      <!-- Lamp -->
+      <line x1="320" y1="-4" x2="320" y2="24" stroke="#3a2a14" stroke-width="2" />
+      <path d="M 296 24 L 344 24 L 362 54 L 278 54 Z" :fill="`url(#${id('shade')})`" />
+      <g stroke="#3a2a14" stroke-opacity="0.6" stroke-width="1">
+        <line v-for="k in 7" :key="k" :x1="300 + (k - 1) * 6.7" y1="24" :x2="284 + (k - 1) * 12.7" y2="54" />
+      </g>
+      <path d="M 278 54 L 362 54" stroke="#f6dfa6" stroke-width="1.4" />
+      <ellipse cx="320" cy="56" rx="42" ry="7" :fill="`url(#${id('bulb')})`" />
 
-    <!-- Smoke -->
-    <g :filter="`url(#${id('blur')})`" fill="#e8dccb">
-      <ellipse class="pk__smoke pk__smoke--a" cx="260" cy="120" rx="70" ry="14" opacity="0.12" />
-      <ellipse class="pk__smoke pk__smoke--b" cx="390" cy="96" rx="56" ry="10" opacity="0.1" />
-      <ellipse class="pk__smoke pk__smoke--c" cx="330" cy="150" rx="90" ry="12" opacity="0.07" />
-    </g>
-
+      <!-- Smoke -->
+      <g :filter="`url(#${id('blur')})`" fill="#e8dccb">
+        <ellipse class="pk__smoke pk__smoke--a" cx="260" cy="120" rx="70" ry="14" opacity="0.12" />
+        <ellipse class="pk__smoke pk__smoke--b" cx="390" cy="96" rx="56" ry="10" opacity="0.1" />
+        <ellipse class="pk__smoke pk__smoke--c" cx="330" cy="150" rx="90" ry="12" opacity="0.07" />
+      </g>
     </g>
 
     <!-- Your hand, lifted at the edge of the table -->

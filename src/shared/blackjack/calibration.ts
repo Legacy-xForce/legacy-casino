@@ -11,7 +11,8 @@ export const CALIBRATION = {
   edge: 0.003627,
   standardError: 0.000049,
   /** Fingerprint of BLACKJACK_RULES at the time of the run. */
-  rules: '{"decks":6,"penetration":0.75,"blackjackPays":1.5,"dealerHitsSoft17":false,"maxHands":4,"maxAceSplits":2,"doubleAfterSplit":true,"turnMs":15000,"minBet":10,"maxBet":5000,"seats":5}',
+  rules:
+    '{"decks":6,"penetration":0.75,"blackjackPays":1.5,"dealerHitsSoft17":false,"maxHands":4,"maxAceSplits":2,"doubleAfterSplit":true,"turnMs":15000,"minBet":10,"maxBet":5000,"seats":5}',
 }
 
 /** The contract (PLAN.md §7.1). */

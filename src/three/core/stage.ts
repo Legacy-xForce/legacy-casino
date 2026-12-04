@@ -344,7 +344,14 @@ export class Stage {
       anchor.x = Math.round(anchor.x * 2) / 2
       anchor.y = Math.round(anchor.y * 2) / 2
       const previous = this.anchorsOut[i]
-      if (!previous || previous.id !== anchor.id || previous.x !== anchor.x || previous.y !== anchor.y || previous.visible !== anchor.visible) changed = true
+      if (
+        !previous ||
+        previous.id !== anchor.id ||
+        previous.x !== anchor.x ||
+        previous.y !== anchor.y ||
+        previous.visible !== anchor.visible
+      )
+        changed = true
       next.push(anchor)
     }
     if (!changed) return

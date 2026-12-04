@@ -103,6 +103,4 @@ class MockSocket implements RealtimeSocket {
 const url = (import.meta.env.VITE_REALTIME_URL as string | undefined)?.trim()
 
 export const isMockRealtime = !url
-export const socket: RealtimeSocket = url
-  ? (io(url, { transports: ['websocket'], autoConnect: true }) as RealtimeSocket)
-  : new MockSocket()
+export const socket: RealtimeSocket = url ? (io(url, { transports: ['websocket'], autoConnect: true }) as RealtimeSocket) : new MockSocket()

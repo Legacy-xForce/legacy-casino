@@ -46,7 +46,9 @@ function clock(at: number) {
         <Avatar :user="getUser(message.userId)" size="sm" />
         <div class="min-w-0">
           <p class="text-[0.8125rem] leading-tight">
-            <span class="font-semibold" :class="message.userId === YOU.id ? 'text-accent' : 'text-ink'">{{ getUser(message.userId)?.displayName }}</span>
+            <span class="font-semibold" :class="message.userId === YOU.id ? 'text-accent' : 'text-ink'">{{
+              getUser(message.userId)?.displayName
+            }}</span>
             <span class="ml-1.5 text-muted tabular">{{ clock(message.createdAt) }}</span>
           </p>
           <p class="mt-0.5 break-words text-[0.9375rem] leading-snug">{{ message.body }}</p>

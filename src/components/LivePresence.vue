@@ -4,7 +4,12 @@ import { getUser } from '@/mock/data'
 import Avatar from './Avatar.vue'
 
 const props = withDefaults(defineProps<{ userIds: string[]; max?: number; size?: 'xs' | 'sm' }>(), { max: 4, size: 'xs' })
-const shown = computed(() => props.userIds.slice(0, props.max).map((id) => getUser(id)).filter((user) => !!user))
+const shown = computed(() =>
+  props.userIds
+    .slice(0, props.max)
+    .map((id) => getUser(id))
+    .filter((user) => !!user),
+)
 const extra = computed(() => Math.max(0, props.userIds.length - shown.value.length))
 </script>
 

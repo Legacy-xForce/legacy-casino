@@ -55,7 +55,12 @@ const topSlot = ref<{ label: string; color: string; multiplier: string; state: '
 const room = ref<BonusKind | null>(null)
 const banner = ref<{ title: string; detail: string } | null>(null)
 
-const coin = ref<{ red: number; blue: number; winner: 'red' | 'blue' | null; flipping: boolean }>({ red: 0, blue: 0, winner: null, flipping: false })
+const coin = ref<{ red: number; blue: number; winner: 'red' | 'blue' | null; flipping: boolean }>({
+  red: 0,
+  blue: 0,
+  winner: null,
+  flipping: false,
+})
 const tiles = shallowRef<number[]>([])
 const yourTile = ref<number | null>(null)
 const pockets = shallowRef<readonly PachinkoPocket[]>(PACHINKO_BOARD)
@@ -79,12 +84,31 @@ function wedge(index: number, outer: number, inner: number) {
   const [x3, y3] = polar(end, inner)
   const [x4, y4] = polar(start, inner)
   const [x, y] = polar(start + SEGMENT_DEG / 2, (outer + inner) / 2)
-  return { path: `M ${x1} ${y1} A ${outer} ${outer} 0 0 1 ${x2} ${y2} L ${x3} ${y3} A ${inner} ${inner} 0 0 0 ${x4} ${y4} Z`, x, y, mid: start + SEGMENT_DEG / 2 }
+  return {
+    path: `M ${x1} ${y1} A ${outer} ${outer} 0 0 1 ${x2} ${y2} L ${x3} ${y3} A ${inner} ${inner} 0 0 0 ${x4} ${y4} Z`,
+    x,
+    y,
+    mid: start + SEGMENT_DEG / 2,
+  }
 }
 
-const segments = WHEEL_ORDER.map((spot, index) => ({ ...wedge(index, 142, 92), color: spotConfig(spot).color, label: spotConfig(spot).short }))
+const segments = WHEEL_ORDER.map((spot, index) => ({
+  ...wedge(index, 142, 92),
+  color: spotConfig(spot).color,
+  label: spotConfig(spot).short,
+}))
 const segmentColor = (value: CrazySegment) =>
-  typeof value !== 'number' ? '#ef4444' : value >= 100 ? '#facc15' : value >= 50 ? '#f472b6' : value >= 25 ? '#a78bfa' : value >= 15 ? '#60a5fa' : '#94a3b8'
+  typeof value !== 'number'
+    ? '#ef4444'
+    : value >= 100
+      ? '#facc15'
+      : value >= 50
+        ? '#f472b6'
+        : value >= 25
+          ? '#a78bfa'
+          : value >= 15
+            ? '#60a5fa'
+            : '#94a3b8'
 const bonusSegments = CRAZY_WHEEL_ORDER.map((value, index) => ({
   ...wedge(index, 142, 96),
   color: segmentColor(value),
@@ -224,7 +248,10 @@ async function present(event: CrazyEvent, { signal, startOffsetMs }: PlayOptions
     room.value = null
     banner.value =
       event.amount > 0
-        ? { title: event.tier === 'huge' ? 'Huge win' : event.tier === 'big' ? 'Big win' : 'You win', detail: `+${event.amount.toLocaleString('en-US')}` }
+        ? {
+            title: event.tier === 'huge' ? 'Huge win' : event.tier === 'big' ? 'Big win' : 'You win',
+            detail: `+${event.amount.toLocaleString('en-US')}`,
+          }
         : { title: spotConfig(event.winningSpot).label, detail: event.multiplier === null ? 'Bonus over' : `${event.multiplier}×` }
     await pause(event.tier === 'huge' ? 2400 : 1500)
     banner.value = null
@@ -249,10 +276,17 @@ defineExpose({ present, sync })
     <template v-if="!overlay">
       <!-- Top slot -->
       <div class="mx-auto flex max-w-sm items-center gap-2" :class="topSlot.state === 'missed' ? 'opacity-50' : ''">
-        <div class="card-2 grid h-12 flex-1 place-items-center text-sm font-extrabold" :class="{ '!border-gold': topSlot.state === 'applies' }" :style="{ color: topSlot.color }">
+        <div
+          class="card-2 grid h-12 flex-1 place-items-center text-sm font-extrabold"
+          :class="{ '!border-gold': topSlot.state === 'applies' }"
+          :style="{ color: topSlot.color }"
+        >
           {{ topSlot.label }}
         </div>
-        <div class="card-2 grid h-12 w-20 place-items-center text-lg font-extrabold tabular text-gold" :class="{ '!border-gold': topSlot.state === 'applies' }">
+        <div
+          class="card-2 grid h-12 w-20 place-items-center text-lg font-extrabold tabular text-gold"
+          :class="{ '!border-gold': topSlot.state === 'applies' }"
+        >
           {{ topSlot.multiplier }}
         </div>
       </div>
@@ -264,7 +298,16 @@ defineExpose({ present, sync })
         <g :transform="`rotate(${angle} 150 150)`">
           <g v-for="(segment, i) in segments" :key="i">
             <path :d="segment.path" :fill="segment.color" stroke="rgba(0,0,0,0.4)" stroke-width="0.6" />
-            <text :x="segment.x" :y="segment.y" :transform="`rotate(${segment.mid} ${segment.x} ${segment.y})`" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="800" fill="rgba(0,0,0,0.75)">
+            <text
+              :x="segment.x"
+              :y="segment.y"
+              :transform="`rotate(${segment.mid} ${segment.x} ${segment.y})`"
+              text-anchor="middle"
+              dominant-baseline="central"
+              font-size="8"
+              font-weight="800"
+              fill="rgba(0,0,0,0.75)"
+            >
               {{ segment.label }}
             </text>
           </g>
@@ -280,23 +323,44 @@ defineExpose({ present, sync })
           <p class="ct2d__title">{{ roomTitle }}</p>
           <div v-if="game.pick?.open" class="flex items-center gap-2">
             <p class="text-sm font-bold" :class="picking ? 'text-ink' : 'text-muted'">
-              <template v-if="picking">{{ game.pick.kind === 'CASH_HUNT' ? 'Pick a tile' : 'Pick a flapper' }} · <span class="tabular">{{ pickSeconds }}s</span></template>
-              <template v-else>Backers are picking · <span class="tabular">{{ pickSeconds }}s</span></template>
+              <template v-if="picking"
+                >{{ game.pick.kind === 'CASH_HUNT' ? 'Pick a tile' : 'Pick a flapper' }} ·
+                <span class="tabular">{{ pickSeconds }}s</span></template
+              >
+              <template v-else
+                >Backers are picking · <span class="tabular">{{ pickSeconds }}s</span></template
+              >
             </p>
-            <button v-if="picking" type="button" class="btn btn-gold focus-ring !py-1.5 text-xs" :disabled="game.pick.selection === null" @click="game.lockPick()">Lock in</button>
+            <button
+              v-if="picking"
+              type="button"
+              class="btn btn-gold focus-ring !py-1.5 text-xs"
+              :disabled="game.pick.selection === null"
+              @click="game.lockPick()"
+            >
+              Lock in
+            </button>
           </div>
         </div>
 
         <div v-if="room === 'COIN_FLIP'" class="cf">
           <div class="cf__arena">
             <div class="cf__sides">
-              <div v-for="side in (['red', 'blue'] as const)" :key="side" class="cf__side" :class="[`is-${side}`, { 'is-winner': coin.winner === side, 'is-loser': coin.winner !== null && coin.winner !== side }]">
+              <div
+                v-for="side in ['red', 'blue'] as const"
+                :key="side"
+                class="cf__side"
+                :class="[`is-${side}`, { 'is-winner': coin.winner === side, 'is-loser': coin.winner !== null && coin.winner !== side }]"
+              >
                 <span class="cf__side__label">{{ side === 'red' ? 'Red' : 'Blue' }}</span>
                 <span class="cf__side__mult tabular">{{ coin[side] ? `${coin[side]}×` : '?' }}</span>
                 <span class="cf__side__tag">pays</span>
               </div>
             </div>
-            <div class="cf__coin" :class="[coin.winner ? `is-${coin.winner}` : '', { flipping: coin.flipping, revealed: coin.winner !== null }]">
+            <div
+              class="cf__coin"
+              :class="[coin.winner ? `is-${coin.winner}` : '', { flipping: coin.flipping, revealed: coin.winner !== null }]"
+            >
               <span class="cf__coin__rim" />
               <span class="cf__coin__face tabular">{{ coin.flipping ? '' : coin.winner ? `${coin[coin.winner]}×` : '?' }}</span>
             </div>
@@ -304,7 +368,11 @@ defineExpose({ present, sync })
           <p class="cf__hint" :class="{ invisible: coin.winner !== null }">The coin decides — the side facing up takes the multiplier.</p>
         </div>
 
-        <div v-else-if="room === 'CASH_HUNT'" class="grid gap-0.5" :style="{ gridTemplateColumns: `repeat(${CASH_HUNT_COLUMNS}, minmax(0, 1fr))` }">
+        <div
+          v-else-if="room === 'CASH_HUNT'"
+          class="grid gap-0.5"
+          :style="{ gridTemplateColumns: `repeat(${CASH_HUNT_COLUMNS}, minmax(0, 1fr))` }"
+        >
           <template v-for="(_, i) in 108" :key="i">
             <button
               v-if="picking && !tiles.length"
@@ -318,7 +386,11 @@ defineExpose({ present, sync })
             <div
               v-else
               class="ct2d__tile grid aspect-square place-items-center rounded text-[11px] font-extrabold tabular"
-              :class="[tiles.length ? 'tile bg-surface2' : 'ct2d__tile--back', yourTile === i ? 'ring-2 ring-gold' : '', game.pick?.selection === i && !tiles.length ? 'is-picked' : '']"
+              :class="[
+                tiles.length ? 'tile bg-surface2' : 'ct2d__tile--back',
+                yourTile === i ? 'ring-2 ring-gold' : '',
+                game.pick?.selection === i && !tiles.length ? 'is-picked' : '',
+              ]"
               :style="tiles.length ? { animationDelay: `${(i % CASH_HUNT_COLUMNS) * 80}ms`, color: segmentColor(tiles[i]!) } : {}"
             >
               {{ tiles.length ? tiles[i] : '' }}
@@ -328,10 +400,21 @@ defineExpose({ present, sync })
 
         <div v-else-if="room === 'PACHINKO'" aria-hidden="true">
           <div class="pegs relative h-52 rounded-xl border border-line">
-            <div v-if="ball.visible" class="ball absolute size-4 -translate-x-1/2 rounded-full bg-gold shadow-lg" :class="{ falling: ball.landed }" :style="{ left: `${((ball.column + 0.5) / pockets.length) * 100}%`, top: ball.landed ? '90%' : '2%' }" />
+            <div
+              v-if="ball.visible"
+              class="ball absolute size-4 -translate-x-1/2 rounded-full bg-gold shadow-lg"
+              :class="{ falling: ball.landed }"
+              :style="{ left: `${((ball.column + 0.5) / pockets.length) * 100}%`, top: ball.landed ? '90%' : '2%' }"
+            />
           </div>
           <div class="mt-1 grid gap-0.5" :style="{ gridTemplateColumns: `repeat(${pockets.length}, minmax(0, 1fr))` }">
-            <div v-for="(value, i) in pockets" :key="i" class="grid h-9 place-items-center rounded bg-surface2 text-[9px] font-extrabold tabular" :class="ball.resting && ball.column === i ? 'ring-2 ring-gold' : ''" :style="{ color: segmentColor(value === 'BONUS' ? 'DOUBLE' : value) }">
+            <div
+              v-for="(value, i) in pockets"
+              :key="i"
+              class="grid h-9 place-items-center rounded bg-surface2 text-[9px] font-extrabold tabular"
+              :class="ball.resting && ball.column === i ? 'ring-2 ring-gold' : ''"
+              :style="{ color: segmentColor(value === 'BONUS' ? 'DOUBLE' : value) }"
+            >
               {{ pocketLabel(value) }}
             </div>
           </div>
@@ -342,7 +425,16 @@ defineExpose({ present, sync })
             <g :transform="`rotate(${bonusAngle} 150 150)`">
               <g v-for="(segment, i) in bonusSegments" :key="i">
                 <path :d="segment.path" :fill="segment.color" stroke="rgba(0,0,0,0.4)" stroke-width="0.6" />
-                <text :x="segment.x" :y="segment.y" :transform="`rotate(${segment.mid} ${segment.x} ${segment.y})`" text-anchor="middle" dominant-baseline="central" font-size="7" font-weight="800" fill="rgba(0,0,0,0.75)">
+                <text
+                  :x="segment.x"
+                  :y="segment.y"
+                  :transform="`rotate(${segment.mid} ${segment.x} ${segment.y})`"
+                  text-anchor="middle"
+                  dominant-baseline="central"
+                  font-size="7"
+                  font-weight="800"
+                  fill="rgba(0,0,0,0.75)"
+                >
                   {{ segment.label }}
                 </text>
               </g>
@@ -367,14 +459,21 @@ defineExpose({ present, sync })
               </button>
               <div v-else class="card-2 py-2 text-center" :class="{ '!border-gold': (yourFlapper ?? game.pick?.selection) === color }">
                 <p class="text-xs font-bold capitalize" :style="{ color: FLAPPER_FILL[color] }">{{ color }}</p>
-                <p class="text-lg font-extrabold tabular" :class="reads[color]?.settled ? 'text-ink' : 'text-muted'">{{ reads[color]?.text ?? '—' }}</p>
+                <p class="text-lg font-extrabold tabular" :class="reads[color]?.settled ? 'text-ink' : 'text-muted'">
+                  {{ reads[color]?.text ?? '—' }}
+                </p>
               </div>
             </template>
           </div>
         </div>
       </section>
 
-      <div v-if="banner" class="pointer-events-none absolute inset-0 grid justify-items-center" :class="room ? 'content-end' : 'content-center'" aria-hidden="true">
+      <div
+        v-if="banner"
+        class="pointer-events-none absolute inset-0 grid justify-items-center"
+        :class="room ? 'content-end' : 'content-center'"
+        aria-hidden="true"
+      >
         <div class="animate-in rounded-2xl border border-gold/50 bg-black/85 px-6 py-3 text-center">
           <p class="text-sm font-bold">{{ banner.title }}</p>
           <p class="text-3xl font-extrabold tabular text-gold">{{ banner.detail }}</p>

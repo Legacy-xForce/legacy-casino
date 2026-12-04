@@ -3,10 +3,10 @@ import { computed } from 'vue'
 import { usePresenceStore } from '@/stores/presence'
 import type { User } from '@/types'
 
-const props = withDefaults(
-  defineProps<{ user?: User; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; showOnline?: boolean }>(),
-  { size: 'md', showOnline: false },
-)
+const props = withDefaults(defineProps<{ user?: User; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; showOnline?: boolean }>(), {
+  size: 'md',
+  showOnline: false,
+})
 
 const presence = usePresenceStore()
 const initials = computed(
@@ -53,9 +53,7 @@ const sizeClass = computed(
 <style scoped>
 .avatar {
   color: color-mix(in oklab, var(--tone) 55%, white);
-  background:
-    radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--tone) 30%, transparent), transparent 70%),
-    var(--c-surface-2);
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--tone) 30%, transparent), transparent 70%), var(--c-surface-2);
   box-shadow:
     inset 0 0 0 1px color-mix(in oklab, var(--tone) 55%, transparent),
     0 0 0 1px rgb(0 0 0 / 0.4);

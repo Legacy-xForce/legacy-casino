@@ -61,7 +61,8 @@ function sync() {
   playing.value = []
 }
 
-const at = (cell: Position) => tiles.value.find((tile) => tile.col === cell.col && tile.row === cell.row && tile.phase !== 'pop' && tile.phase !== 'blown')
+const at = (cell: Position) =>
+  tiles.value.find((tile) => tile.col === cell.col && tile.row === cell.row && tile.phase !== 'pop' && tile.phase !== 'blown')
 function sound(name: SfxName, options?: Parameters<typeof sfx.play>[1]) {
   sfx.play(name, options)
 }
@@ -299,23 +300,24 @@ watch(
           </div>
         </div>
 
-        <div
-          v-if="callout"
-          :key="callout.key"
-          class="ex-callout"
-          :style="{ '--x': callout.x, '--y': callout.y }"
-        >
+        <div v-if="callout" :key="callout.key" class="ex-callout" :style="{ '--x': callout.x, '--y': callout.y }">
           <span class="ex-callout__win tabular">+{{ format(callout.win) }}</span>
           <span v-if="callout.multiplier > 1" class="ex-callout__mult tabular">×{{ callout.multiplier }}</span>
         </div>
       </div>
-
     </div>
     <div class="ex-board__band">
       <SkeletonBand :playing="playing" />
     </div>
     <ol class="ex-ladder" :class="{ 'ex-ladder--long': ladder[ladder.length - 1]! >= 128 }">
-      <li v-for="(value, i) in ladder" :key="`${i}-${value}`" class="ex-ladder__step tabular" :class="{ 'is-live': i === step, 'is-past': i < step }">×{{ value }}</li>
+      <li
+        v-for="(value, i) in ladder"
+        :key="`${i}-${value}`"
+        class="ex-ladder__step tabular"
+        :class="{ 'is-live': i === step, 'is-past': i < step }"
+      >
+        ×{{ value }}
+      </li>
     </ol>
   </div>
 </template>
@@ -338,7 +340,9 @@ watch(
     0 0 0 3px var(--c-accent-lo),
     0 30px 80px -30px rgb(240 138 23 / 0.35),
     0 12px 40px rgb(0 0 0 / 0.6);
-  transition: box-shadow 400ms ease, opacity 120ms linear;
+  transition:
+    box-shadow 400ms ease,
+    opacity 120ms linear;
 }
 .ex-board--free {
   box-shadow:

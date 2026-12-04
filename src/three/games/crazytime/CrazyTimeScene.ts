@@ -64,22 +64,35 @@ const BASE_POST: PostSettings = {
 const ENAMEL: Record<string, string> = { ONE: '#c3cde0' }
 const SEGMENTS: HeroSegment[] = WHEEL_ORDER.map((spot) => {
   const config = spotConfig(spot)
-  return { color: ENAMEL[spot] ?? config.color, label: config.multiplier ? String(config.multiplier) : config.label, kind: config.multiplier ? 'number' : 'bonus' }
+  return {
+    color: ENAMEL[spot] ?? config.color,
+    label: config.multiplier ? String(config.multiplier) : config.label,
+    kind: config.multiplier ? 'number' : 'bonus',
+  }
 })
-const SPOT_FACES: ReelFace[] = CRAZY_SPOTS.map((s) => ({ label: s.multiplier ? String(s.multiplier) : s.label, color: ENAMEL[s.spot] ?? s.color }))
+const SPOT_FACES: ReelFace[] = CRAZY_SPOTS.map((s) => ({
+  label: s.multiplier ? String(s.multiplier) : s.label,
+  color: ENAMEL[s.spot] ?? s.color,
+}))
 const MULT_COLORS = ['#ffe066', '#ffd04d', '#ffb84a', '#ff9f45', '#ff8a4a', '#ff6f6f', '#ff5f9a', '#ff4fc0', '#d65cff', '#19d3ff']
 const MULT_FACES: ReelFace[] = TOP_SLOT_MULTIPLIERS.map(([m], i) => ({ label: `${m}×`, color: MULT_COLORS[i] ?? '#ffe066' }))
 
 function reelTargets(top: TopSlotResult | null | undefined) {
-  const spot = Math.max(0, CRAZY_SPOTS.findIndex((s) => s.spot === top?.spot))
-  const mult = Math.max(0, TOP_SLOT_MULTIPLIERS.findIndex(([m]) => m === top?.multiplier))
+  const spot = Math.max(
+    0,
+    CRAZY_SPOTS.findIndex((s) => s.spot === top?.spot),
+  )
+  const mult = Math.max(
+    0,
+    TOP_SLOT_MULTIPLIERS.findIndex(([m]) => m === top?.multiplier),
+  )
   return { spot: angleFor(spot, SPOT_FACES.length), mult: angleFor(mult, MULT_FACES.length) }
 }
 
 /** The smallest angle ≥ from + turns·2π that is ≡ target (mod 2π). */
 function rollTo(from: number, target: number, turns: number) {
   const TAU = Math.PI * 2
-  return from + turns * TAU + (((target - from) % TAU) + TAU) % TAU
+  return from + turns * TAU + ((((target - from) % TAU) + TAU) % TAU)
 }
 
 function circle(radius: number, y: number, z: number, count = 96): [number, number, number][] {
@@ -149,7 +162,17 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     scene.environmentIntensity = 0.55
     scene.add(new HemisphereLight(0x8a7cff, 0x2a0e30, 0.85))
 
-    floor = bag.track(new ReflectiveFloor({ size: [34, 34], resolution: s.reflectionSize, roughness: 0.1, blur: 0.22, minReflectance: 0.06, specular: 0.08, color: 0x050309 }))
+    floor = bag.track(
+      new ReflectiveFloor({
+        size: [34, 34],
+        resolution: s.reflectionSize,
+        roughness: 0.1,
+        blur: 0.22,
+        minReflectance: 0.06,
+        specular: 0.08,
+        color: 0x050309,
+      }),
+    )
     scene.add(floor)
 
     hall = buildHall(bag, { envMap: env })
@@ -162,15 +185,55 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     scene.add(slot.group)
 
     // Neon: the room, a magenta halo round the wheel, a cyan inner line, the top slot in amber.
-    const room: NeonStroke[] = hall.strokes.map((stroke) => ({ ...stroke, points: stroke.points?.map((p) => (Array.isArray(p) ? ([p[0], p[1], p[2] + 0.6] as const) : p)) }))
+    const room: NeonStroke[] = hall.strokes.map((stroke) => ({
+      ...stroke,
+      points: stroke.points?.map((p) => (Array.isArray(p) ? ([p[0], p[1], p[2] + 0.6] as const) : p)),
+    }))
     const sw = SLOT_W / 2 + 0.05
     const sh = SLOT_H / 2 + 0.05
     neon = new NeonSet(bag, [
       ...room,
-      { points: circle(FRAME_R + 0.085, HUB_Y, -0.05), closed: true, smooth: true, radius: 0.016, color: palette.studioMagenta, intensity: 5, group: 1 },
-      { points: circle(FRAME_R + 0.16, HUB_Y, -0.12), closed: true, smooth: true, radius: 0.009, color: palette.studioCyan, intensity: 4, group: 1 },
-      { points: [[-1.3, 0.335, 0.36], [1.3, 0.335, 0.36]], radius: 0.012, color: palette.studioCyan, intensity: 4.5, group: 1 },
-      { points: [[-sw, SLOT_Y - sh, 0.12], [sw, SLOT_Y - sh, 0.12], [sw, SLOT_Y + sh, 0.12], [-sw, SLOT_Y + sh, 0.12]], closed: true, radius: 0.011, color: palette.studioAmber, intensity: 4.5, group: 2 },
+      {
+        points: circle(FRAME_R + 0.085, HUB_Y, -0.05),
+        closed: true,
+        smooth: true,
+        radius: 0.016,
+        color: palette.studioMagenta,
+        intensity: 5,
+        group: 1,
+      },
+      {
+        points: circle(FRAME_R + 0.16, HUB_Y, -0.12),
+        closed: true,
+        smooth: true,
+        radius: 0.009,
+        color: palette.studioCyan,
+        intensity: 4,
+        group: 1,
+      },
+      {
+        points: [
+          [-1.3, 0.335, 0.36],
+          [1.3, 0.335, 0.36],
+        ],
+        radius: 0.012,
+        color: palette.studioCyan,
+        intensity: 4.5,
+        group: 1,
+      },
+      {
+        points: [
+          [-sw, SLOT_Y - sh, 0.12],
+          [sw, SLOT_Y - sh, 0.12],
+          [sw, SLOT_Y + sh, 0.12],
+          [-sw, SLOT_Y + sh, 0.12],
+        ],
+        closed: true,
+        radius: 0.011,
+        color: palette.studioAmber,
+        intensity: 4.5,
+        group: 2,
+      },
     ])
     neon.setGroup(NEON_ROOM, 0.35)
     neon.setGroup(1, 0.7)
@@ -178,7 +241,16 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     scene.add(neon)
 
     // Light: a cool key from above-front, magenta and cyan rims, soft violet fill.
-    keyLamp = keyLight(s, { position: [1.2, 7.2, 5.2], target: [0, 2.4, 0], intensity: 85, angle: 0.4, penumbra: 0.85, near: 3, far: 16, color: 0xe2d8ff })
+    keyLamp = keyLight(s, {
+      position: [1.2, 7.2, 5.2],
+      target: [0, 2.4, 0],
+      intensity: 85,
+      angle: 0.4,
+      penumbra: 0.85,
+      near: 3,
+      far: 16,
+      color: 0xe2d8ff,
+    })
     scene.add(keyLamp, keyLamp.target)
     rims = [
       areaLight({ position: [-3, 3.2, -1.2], target: [0, 2.4, 0], width: 0.4, height: 3.6, color: palette.studioMagenta, intensity: 6 }),
@@ -186,7 +258,9 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     ]
     scene.add(...rims)
 
-    shadows = bag.track(new ContactShadows({ size: [3.6, 2.4], resolution: s.contactShadowSize, height: 1.4, blur: 3, darkness: 1.6, opacity: 0.9 }))
+    shadows = bag.track(
+      new ContactShadows({ size: [3.6, 2.4], resolution: s.contactShadowSize, height: 1.4, blur: 3, darkness: 1.6, opacity: 0.9 }),
+    )
     shadows.position.set(0, 0.003, -0.2)
     scene.add(shadows)
 
@@ -251,18 +325,26 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     tl.to(glow, { winner: 1, duration: 0.35, ease: 'power2.out' }, D)
     tl.to(glow, { flash: 1, duration: 0.08 }, D)
     tl.to(glow, { flash: 0, duration: 0.6, ease: 'power2.in' }, D + 0.08)
-    tl.call(() => {
-      context.emit({ type: 'land', spot: event.winningSpot, segment: event.winningSegment })
-    }, [], D)
+    tl.call(
+      () => {
+        context.emit({ type: 'land', spot: event.winningSpot, segment: event.winningSegment })
+      },
+      [],
+      D,
+    )
     tl.to({}, { duration: 0.01 }, D + 0.5)
   }
 
   function topSlotEvent(tl: Timeline, event: Extract<CrazyEvent, { type: 'top-slot' }>) {
     if (event.applies) {
-      tl.call(() => {
-        play('multiplier-up', { rate: 1.1 })
-        context.emit({ type: 'top-slot', applies: true, multiplier: event.topMultiplier, spot: event.winningSpot })
-      }, [], 0.02)
+      tl.call(
+        () => {
+          play('multiplier-up', { rate: 1.1 })
+          context.emit({ type: 'top-slot', applies: true, multiplier: event.topMultiplier, spot: event.winningSpot })
+        },
+        [],
+        0.02,
+      )
       tl.to(glow, { lit: 1, duration: 0.25, ease: 'power2.out' }, 0)
       tl.to(glow, { surge: 0.7, duration: 0.25 }, 0)
       tl.to(glow, { surge: 0, duration: 0.8 }, 0.6)
@@ -291,16 +373,31 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
       tl.call(() => play('coin', { volume: 0.8 }), [], 2.8)
       if (!context.reducedMotion) {
         // Coin burst as the overlay reveals the winning side.
-        tl.call(() => {
-          coins.emit({ origin: new Vector3(0, WINNER_Y, 0.5), direction: [0, 1, 0.25], spread: 0.6, speed: [2.6, 4.6], size: [0.04, 0.055], time: 0, seed: `${event.roundId}:coinflip`, life: 2.8, stagger: 0.6 })
-        }, [], 2.8)
+        tl.call(
+          () => {
+            coins.emit({
+              origin: new Vector3(0, WINNER_Y, 0.5),
+              direction: [0, 1, 0.25],
+              spread: 0.6,
+              speed: [2.6, 4.6],
+              size: [0.04, 0.055],
+              time: 0,
+              seed: `${event.roundId}:coinflip`,
+              life: 2.8,
+              stagger: 0.6,
+            })
+          },
+          [],
+          2.8,
+        )
         tl.fromTo(burstClock, { coins: 0 }, { coins: 3.6, duration: 3.6, ease: 'none', immediateRender: false }, 2.8)
       }
     } else if (event.type === 'cash-hunt-reveal') {
       for (let k = 0; k < 6; k += 1) tl.call(() => play('tile-flip', { rate: 0.9 + k * 0.05, volume: 0.7 }), [], k * 0.12)
     } else if (event.type === 'pachinko-drop') {
       const rng = createRng(`${event.roundId}:pachinko:${event.drop.index}`)
-      for (let k = 0; k < 7; k += 1) tl.call(() => play('peg-hit', { rate: 0.9 + rng.next() * 0.3, pan: rng.next() - 0.5 }), [], 0.3 + k * 0.16 + rng.next() * 0.05)
+      for (let k = 0; k < 7; k += 1)
+        tl.call(() => play('peg-hit', { rate: 0.9 + rng.next() * 0.3, pan: rng.next() - 0.5 }), [], 0.3 + k * 0.16 + rng.next() * 0.05)
     } else if (event.type === 'crazy-spin') {
       bonusSpin = event.spin.spin
       bonusPegs = pegsPassed(event.spin.spin.fromAngle)
@@ -314,21 +411,42 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
     const big = event.tier === 'big' || event.tier === 'huge'
     const huge = event.tier === 'huge'
     if (event.amount > 0) {
-      tl.call(() => {
-        play(huge ? 'win-huge' : big ? 'win-big' : 'win-small')
-        if (big) context.emit({ type: 'big-win', tier: event.tier, amount: event.amount, multiplier: event.multiplier })
-      }, [], 0.02)
+      tl.call(
+        () => {
+          play(huge ? 'win-huge' : big ? 'win-big' : 'win-small')
+          if (big) context.emit({ type: 'big-win', tier: event.tier, amount: event.amount, multiplier: event.multiplier })
+        },
+        [],
+        0.02,
+      )
       tl.call(() => ledTarget.copy(color(palette.gold, 1.8)), [], 0)
       tl.to(glow, { flash: 1, duration: 0.12 }, 0)
       tl.to(glow, { flash: 0, duration: 0.8 }, 0.2)
     }
     if (big) {
       const origin = new Vector3(0, WINNER_Y - 0.3, 0.5)
-      coins.emit({ origin, direction: [0, 1, 0.25], spread: 0.6, speed: [2.6, 4.6], size: [0.04, 0.055], time: 0, seed: `${event.roundId}:coins`, life: 2.8, stagger: huge ? 1.2 : 0.6 })
+      coins.emit({
+        origin,
+        direction: [0, 1, 0.25],
+        spread: 0.6,
+        speed: [2.6, 4.6],
+        size: [0.04, 0.055],
+        time: 0,
+        seed: `${event.roundId}:coins`,
+        life: 2.8,
+        stagger: huge ? 1.2 : 0.6,
+      })
       burstClock.coins = -1
       tl.fromTo(burstClock, { coins: 0 }, { coins: 3.6, duration: 3.6, ease: 'none', immediateRender: false }, 0.1)
       if (huge) {
-        confetti.emit({ origin: new Vector3(0, WINNER_Y + 0.4, 0.6), direction: [0, 1, 0.3], spread: 0.9, speed: [2.5, 5], time: 0, seed: `${event.roundId}:confetti` })
+        confetti.emit({
+          origin: new Vector3(0, WINNER_Y + 0.4, 0.6),
+          direction: [0, 1, 0.3],
+          spread: 0.9,
+          speed: [2.5, 5],
+          time: 0,
+          seed: `${event.roundId}:confetti`,
+        })
         tl.fromTo(burstClock, { confetti: 0 }, { confetti: 4, duration: 4, ease: 'none', immediateRender: false }, 0.3)
       }
       tl.to(glow, { surge: 1, duration: 0.35, ease: 'power2.out' }, 0.05)
@@ -413,7 +531,10 @@ export function createCrazyTimeScene(context: StageContext): CrazyTimeScene {
       // Labels are painted in Jost; wait for it so the cached canvases are right.
       await loader.track(async () => {
         if (typeof document !== 'undefined' && document.fonts) {
-          await Promise.all([document.fonts.load(`700 120px "Jost Variable"`), document.fonts.load(`italic 700 120px "Jost Variable"`)]).catch(() => undefined)
+          await Promise.all([
+            document.fonts.load(`700 120px "Jost Variable"`),
+            document.fonts.load(`italic 700 120px "Jost Variable"`),
+          ]).catch(() => undefined)
         }
       }, 1)
       await loader.run(() => build(), 3)

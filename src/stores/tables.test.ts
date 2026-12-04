@@ -70,7 +70,8 @@ describe('blackjack store', () => {
   it('auto-stands your hand on timeout via tick()', async () => {
     const table = useBlackjackStore()
     table.start()
-    for (let i = 0; i < 40 && !table.canAct && !table.insuranceOffer && table.snapshot.phase !== 'PAYOUT'; i += 1) await vi.advanceTimersByTimeAsync(500)
+    for (let i = 0; i < 40 && !table.canAct && !table.insuranceOffer && table.snapshot.phase !== 'PAYOUT'; i += 1)
+      await vi.advanceTimersByTimeAsync(500)
     if (!table.canAct && !table.insuranceOffer) return // round ended on naturals; nothing to time out
     const turnSeat = table.snapshot.turn!.seat
     for (let i = 0; i < 16; i += 1) table.tick()

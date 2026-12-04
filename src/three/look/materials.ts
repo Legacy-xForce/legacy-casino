@@ -207,7 +207,12 @@ export function glow(options: { color?: ColorRepresentation; intensity?: number;
 
 /** Painted wall / matte backdrop. */
 export function matte(options: Base & { roughness?: number } = {}): MeshStandardMaterial {
-  return new MeshStandardMaterial({ name: 'matte', color: options.color ?? palette.wall, roughness: options.roughness ?? 0.85, metalness: 0 })
+  return new MeshStandardMaterial({
+    name: 'matte',
+    color: options.color ?? palette.wall,
+    roughness: options.roughness ?? 0.85,
+    metalness: 0,
+  })
 }
 
 export const materials = { lacquer, brass, polishedBrass, chrome, felt, leather, smokedGlass, led, glow, matte }

@@ -103,15 +103,78 @@ function paintFace(g: Ctx, x: number, y: number, rank: CardRank, suit: CardSuit)
     const R = x + w * 0.67
     const row = (k: number) => y + 46 + ((h - 92) * k) / 6
     const layouts: Record<number, [number, number][]> = {
-      2: [[C, 0], [C, 6]],
-      3: [[C, 0], [C, 3], [C, 6]],
-      4: [[L, 0], [R, 0], [L, 6], [R, 6]],
-      5: [[L, 0], [R, 0], [C, 3], [L, 6], [R, 6]],
-      6: [[L, 0], [R, 0], [L, 3], [R, 3], [L, 6], [R, 6]],
-      7: [[L, 0], [R, 0], [C, 1.5], [L, 3], [R, 3], [L, 6], [R, 6]],
-      8: [[L, 0], [R, 0], [C, 1.5], [L, 3], [R, 3], [C, 4.5], [L, 6], [R, 6]],
-      9: [[L, 0], [R, 0], [L, 2], [R, 2], [C, 3], [L, 4], [R, 4], [L, 6], [R, 6]],
-      10: [[L, 0], [R, 0], [C, 1], [L, 2], [R, 2], [L, 4], [R, 4], [C, 5], [L, 6], [R, 6]],
+      2: [
+        [C, 0],
+        [C, 6],
+      ],
+      3: [
+        [C, 0],
+        [C, 3],
+        [C, 6],
+      ],
+      4: [
+        [L, 0],
+        [R, 0],
+        [L, 6],
+        [R, 6],
+      ],
+      5: [
+        [L, 0],
+        [R, 0],
+        [C, 3],
+        [L, 6],
+        [R, 6],
+      ],
+      6: [
+        [L, 0],
+        [R, 0],
+        [L, 3],
+        [R, 3],
+        [L, 6],
+        [R, 6],
+      ],
+      7: [
+        [L, 0],
+        [R, 0],
+        [C, 1.5],
+        [L, 3],
+        [R, 3],
+        [L, 6],
+        [R, 6],
+      ],
+      8: [
+        [L, 0],
+        [R, 0],
+        [C, 1.5],
+        [L, 3],
+        [R, 3],
+        [C, 4.5],
+        [L, 6],
+        [R, 6],
+      ],
+      9: [
+        [L, 0],
+        [R, 0],
+        [L, 2],
+        [R, 2],
+        [C, 3],
+        [L, 4],
+        [R, 4],
+        [L, 6],
+        [R, 6],
+      ],
+      10: [
+        [L, 0],
+        [R, 0],
+        [C, 1],
+        [L, 2],
+        [R, 2],
+        [L, 4],
+        [R, 4],
+        [C, 5],
+        [L, 6],
+        [R, 6],
+      ],
     }
     for (const [px, k] of layouts[n] ?? []) {
       const py = row(k)
@@ -168,10 +231,11 @@ function paintBack(g: Ctx, x: number, y: number) {
 
 function atlasCanvas() {
   return paintOnce('kit:cards', COLS * CELL_W, ROWS * CELL_H, (g) => {
-    for (const suit of SUIT_ORDER) for (const rank of RANK_ORDER) {
-      const i = cardIndex({ rank, suit })
-      paintFace(g, (i % COLS) * CELL_W, Math.floor(i / COLS) * CELL_H, rank, suit)
-    }
+    for (const suit of SUIT_ORDER)
+      for (const rank of RANK_ORDER) {
+        const i = cardIndex({ rank, suit })
+        paintFace(g, (i % COLS) * CELL_W, Math.floor(i / COLS) * CELL_H, rank, suit)
+      }
     paintBack(g, 0, 4 * CELL_H)
     // Faint print grain.
     const rand = paintRng(11)

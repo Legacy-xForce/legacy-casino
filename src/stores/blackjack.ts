@@ -41,7 +41,13 @@ export const useBlackjackStore = defineStore('blackjack', () => {
   const shoe = markRaw(new Shoe({ decks: BLACKJACK_RULES.decks, penetration: BLACKJACK_RULES.penetration, rng: random, prefix: 'bj' }))
 
   const seats = ref<SeatMeta[]>(
-    BLACKJACK_SEATS.map((seat) => ({ seat: seat.index, userId: seat.userId, stack: seat.stack, connected: seat.connected, baseBet: 50 + 50 * (seat.index % 2) })),
+    BLACKJACK_SEATS.map((seat) => ({
+      seat: seat.index,
+      userId: seat.userId,
+      stack: seat.stack,
+      connected: seat.connected,
+      baseBet: 50 + 50 * (seat.index % 2),
+    })),
   )
   /** Your base bet (chip tray). Doubles and splits never change it. */
   const bet = ref(100)
@@ -89,7 +95,13 @@ export const useBlackjackStore = defineStore('blackjack', () => {
       handNo: handNo.value,
       phase: phase ?? (round ? round.phase : 'WAITING_FOR_BETS'),
       seats: seatViews(),
-      dealer: { cards: dealer, holeRevealed: round?.holeRevealed ?? false, visibleTotal: shown.total, soft: shown.soft, bust: shown.total > 21 },
+      dealer: {
+        cards: dealer,
+        holeRevealed: round?.holeRevealed ?? false,
+        visibleTotal: shown.total,
+        soft: shown.soft,
+        bust: shown.total > 21,
+      },
       shoe: { remaining: shoe.remaining, size: shoe.size, cutCard: Math.floor(shoe.size * (1 - shoe.penetration)) },
     }
   }
@@ -189,8 +201,11 @@ export const useBlackjackStore = defineStore('blackjack', () => {
     const mine = yourSeat.value && event.results.find((r) => r.seat === yourSeat.value!.seat)
     if (!mine || !round) return
     const hands = round.handViews(mine.seat)
-    const words = hands.map((hand) =>
-      ({ blackjack: 'Blackjack 3:2', win: 'Win', push: 'Push', lose: 'Lose', bust: 'Bust', 'even-money': 'Even money' })[hand.outcome ?? 'lose'],
+    const words = hands.map(
+      (hand) =>
+        ({ blackjack: 'Blackjack 3:2', win: 'Win', push: 'Push', lose: 'Lose', bust: 'Bust', 'even-money': 'Even money' })[
+          hand.outcome ?? 'lose'
+        ],
     )
     const net = mine.net
     result.value = `${words.join(' · ')} — ${net > 0 ? `+${net.toLocaleString()}` : net < 0 ? `−${(-net).toLocaleString()}` : 'even'} chips`

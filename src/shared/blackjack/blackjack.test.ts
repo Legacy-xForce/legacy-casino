@@ -207,9 +207,13 @@ describe('house edge (calibration.ts)', () => {
 
   // Long run, one process per seed: BJ_CALIBRATE_SEED=1 npx vitest run src/shared/blackjack -t calibrate
   const seed = Number(process.env.BJ_CALIBRATE_SEED)
-  it.runIf(seed)('calibrate', () => {
-    const rounds = 20_000_000
-    const { net, staked, edge } = simulateBasicStrategy(rounds, seed)
-    console.info(`[blackjack calibrate] seed ${seed} rounds ${rounds} net ${net} staked ${staked} edge ${(edge * 100).toFixed(4)}%`)
-  }, 1_800_000)
+  it.runIf(seed)(
+    'calibrate',
+    () => {
+      const rounds = 20_000_000
+      const { net, staked, edge } = simulateBasicStrategy(rounds, seed)
+      console.info(`[blackjack calibrate] seed ${seed} rounds ${rounds} net ${net} staked ${staked} edge ${(edge * 100).toFixed(4)}%`)
+    },
+    1_800_000,
+  )
 })

@@ -21,10 +21,12 @@ const h = computed(() => props.w * 1.4)
 const red = computed(() => props.suit === 'hearts' || props.suit === 'diamonds')
 const ink = computed(() => (red.value ? '#9b1c2a' : '#15120e'))
 const PATHS = {
-  spades: 'M5 0C5 0 0 4 0 6.4c0 1.9 1.6 2.9 3 2.2.6-.3 1.1-.8 1.4-1.3-.1 1.3-.5 2.2-1.4 2.7h4c-.9-.5-1.3-1.4-1.4-2.7.3.5.8 1 1.4 1.3 1.4.7 3-.3 3-2.2C10 4 5 0 5 0Z',
+  spades:
+    'M5 0C5 0 0 4 0 6.4c0 1.9 1.6 2.9 3 2.2.6-.3 1.1-.8 1.4-1.3-.1 1.3-.5 2.2-1.4 2.7h4c-.9-.5-1.3-1.4-1.4-2.7.3.5.8 1 1.4 1.3 1.4.7 3-.3 3-2.2C10 4 5 0 5 0Z',
   hearts: 'M5 9.6S0 6.1 0 3C0 1.2 1.3 0 2.8 0c1 0 1.8.6 2.2 1.4C5.4.6 6.2 0 7.2 0 8.7 0 10 1.2 10 3c0 3.1-5 6.6-5 6.6Z',
   diamonds: 'M5 0l4 5-4 5-4-5Z',
-  clubs: 'M5 0a2.4 2.4 0 0 1 2.2 3.4A2.4 2.4 0 1 1 6 7.6c.1 1 .5 1.8 1.3 2.4H2.7c.8-.6 1.2-1.4 1.3-2.4A2.4 2.4 0 1 1 2.8 3.4 2.4 2.4 0 0 1 5 0Z',
+  clubs:
+    'M5 0a2.4 2.4 0 0 1 2.2 3.4A2.4 2.4 0 1 1 6 7.6c.1 1 .5 1.8 1.3 2.4H2.7c.8-.6 1.2-1.4 1.3-2.4A2.4 2.4 0 1 1 2.8 3.4 2.4 2.4 0 0 1 5 0Z',
 }
 const path = computed(() => PATHS[props.suit])
 const transform = computed(() => `translate(${props.x} ${props.y}) scale(1 ${props.tilt}) rotate(${props.rotate})`)
@@ -37,7 +39,14 @@ const transform = computed(() => `translate(${props.x} ${props.y}) scale(1 ${pro
       <rect :x="-w / 2" :y="-h / 2" :width="w" :height="h" rx="4" fill="#6b1f26" stroke="#efe4cc" stroke-width="1.5" />
       <rect :x="-w / 2 + 4" :y="-h / 2 + 4" :width="w - 8" :height="h - 8" rx="2" fill="none" stroke="#d0aa64" stroke-width="0.8" />
       <g stroke="#d0aa64" stroke-width="0.9" opacity="0.9">
-        <line v-for="i in 9" :key="i" x1="0" :y1="h * 0.12" :x2="Math.cos(Math.PI + ((i - 1) / 8) * Math.PI) * w * 0.32" :y2="h * 0.12 + Math.sin(Math.PI + ((i - 1) / 8) * Math.PI) * w * 0.32" />
+        <line
+          v-for="i in 9"
+          :key="i"
+          x1="0"
+          :y1="h * 0.12"
+          :x2="Math.cos(Math.PI + ((i - 1) / 8) * Math.PI) * w * 0.32"
+          :y2="h * 0.12 + Math.sin(Math.PI + ((i - 1) / 8) * Math.PI) * w * 0.32"
+        />
       </g>
       <path :d="`M ${-w * 0.08} ${h * 0.12} A ${w * 0.08} ${w * 0.08} 0 0 1 ${w * 0.08} ${h * 0.12} Z`" fill="#d0aa64" />
     </template>

@@ -67,7 +67,12 @@ export function quoteSell(book: Book, userId: string, optionId: string, fraction
     shares,
     chips: saleProceeds(q, sold),
     priceBefore: prices(q)[i]!,
-    priceAfter: prices(shifted(q, sold.map((n) => -n)))[i]!,
+    priceAfter: prices(
+      shifted(
+        q,
+        sold.map((n) => -n),
+      ),
+    )[i]!,
   }
 }
 

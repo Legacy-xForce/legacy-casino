@@ -100,12 +100,7 @@ export interface Seat {
   isWinner?: boolean
 }
 
-export type BlackjackPhase =
-  | 'WAITING_FOR_BETS'
-  | 'DEALING'
-  | 'PLAYER_TURNS'
-  | 'DEALER_TURN'
-  | 'PAYOUT'
+export type BlackjackPhase = 'WAITING_FOR_BETS' | 'DEALING' | 'PLAYER_TURNS' | 'DEALER_TURN' | 'PAYOUT'
 
 /** One entry per (player, spot). Rules and types live in the shared config. */
 export type { CrazyBet, CrazySpot } from '@/shared/crazytime/config'

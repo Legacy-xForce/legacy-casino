@@ -36,7 +36,14 @@ const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '
       <section aria-labelledby="feed-h">
         <h2 id="feed-h" class="sr-only">Feed</h2>
         <div class="tabs" role="group" aria-label="Filter activity">
-          <button v-for="filter in filters" :key="filter.id" type="button" class="tab" :aria-pressed="active === filter.id" @click="active = filter.id">
+          <button
+            v-for="filter in filters"
+            :key="filter.id"
+            type="button"
+            class="tab"
+            :aria-pressed="active === filter.id"
+            @click="active = filter.id"
+          >
             {{ filter.label }}
             <span class="text-sm tabular text-muted">{{ matches(filter.id).length }}</span>
           </button>
@@ -61,7 +68,9 @@ const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '
                 <span class="sr-only">{{ activityMeta(event.kind).label }}: </span>{{ event.detail }}
               </p>
             </div>
-            <span v-if="event.multiplier" class="font-display text-2xl leading-none font-semibold text-gold">{{ event.multiplier }}<span class="ml-px font-sans text-[0.6em] font-medium">×</span></span>
+            <span v-if="event.multiplier" class="font-display text-2xl leading-none font-semibold text-gold"
+              >{{ event.multiplier }}<span class="ml-px font-sans text-[0.6em] font-medium">×</span></span
+            >
           </li>
           <li v-if="!events.length" class="py-14 text-center text-muted">Nothing here yet.</li>
         </ol>

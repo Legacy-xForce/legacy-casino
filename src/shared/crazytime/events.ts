@@ -37,14 +37,7 @@ export type { BonusKind, CrazyBet, CrazySegment, CrazySpot, FlapperColor, Pachin
 export type { CrazyRound, CrazyRoundPayload, Settlement, TopSlot } from './resolve'
 export type { WheelSpin } from './wheel'
 
-export type CrazyPhase =
-  | 'betting'
-  | 'spinning'
-  | 'top-slot'
-  | 'bonus-intro'
-  | 'bonus-pick'
-  | 'bonus-reveal'
-  | 'payout'
+export type CrazyPhase = 'betting' | 'spinning' | 'top-slot' | 'bonus-intro' | 'bonus-pick' | 'bonus-reveal' | 'payout'
 
 export type WinTier = 'none' | 'small' | 'big' | 'huge'
 

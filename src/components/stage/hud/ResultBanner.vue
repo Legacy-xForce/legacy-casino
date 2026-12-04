@@ -190,7 +190,9 @@ function dismiss() {
 .result--big .result__amount {
   font-size: clamp(3rem, 14vw, 4.5rem);
   color: var(--c-gold);
-  text-shadow: 0 0 30px color-mix(in oklab, var(--c-gold) 35%, transparent), 0 2px 0 rgb(0 0 0 / 0.6);
+  text-shadow:
+    0 0 30px color-mix(in oklab, var(--c-gold) 35%, transparent),
+    0 2px 0 rgb(0 0 0 / 0.6);
 }
 
 /* huge: a full-width band with double neon rules */
@@ -199,7 +201,13 @@ function dismiss() {
   padding: 1.5rem 1rem 1.75rem;
   background:
     linear-gradient(90deg, transparent, rgb(0 0 0 / 0.55) 18%, rgb(0 0 0 / 0.55) 82%, transparent),
-    linear-gradient(90deg, transparent, color-mix(in oklab, var(--c-danger) 85%, transparent) 25%, color-mix(in oklab, var(--c-danger) 85%, transparent) 75%, transparent);
+    linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--c-danger) 85%, transparent) 25%,
+      color-mix(in oklab, var(--c-danger) 85%, transparent) 75%,
+      transparent
+    );
   overflow: hidden;
 }
 .result--huge::before,

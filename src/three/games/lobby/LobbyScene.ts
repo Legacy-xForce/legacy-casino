@@ -35,7 +35,27 @@ import {
 import type { GameScene, PostSettings, StageContext, Viewport } from '@/three/core/types'
 import { CameraRig, createRng, DisposeBag, disposeObject, fitDistance, type CameraPose } from '@/three/core'
 import { applyShadowQuality, color, ContactShadows, keyLight, materials, palette, ReflectiveFloor } from '@/three/look'
-import { CardSet, ChipStacks, NeonSet, buildBlackjackTable, buildMoneyWheel, buildPendantLamp, buildPokerTable, buildStools, stacksFor, stadiumPoint, TileGrid, type CardFace, type CardPlacement, type ChipStack, type MoneyWheel, type NeonStroke, type PendantLamp, type TableKit, type TableStyle } from '@/three/kit'
+import {
+  CardSet,
+  ChipStacks,
+  NeonSet,
+  buildBlackjackTable,
+  buildMoneyWheel,
+  buildPendantLamp,
+  buildPokerTable,
+  buildStools,
+  stacksFor,
+  stadiumPoint,
+  TileGrid,
+  type CardFace,
+  type CardPlacement,
+  type ChipStack,
+  type MoneyWheel,
+  type NeonStroke,
+  type PendantLamp,
+  type TableKit,
+  type TableStyle,
+} from '@/three/kit'
 import { batchStatic } from '@/three/kit/batch'
 import { buildCabinet, FRONT, GRID_Y, PITCH, type Cabinet } from '@/three/games/explosivo/cabinet'
 import { buildSymbolAtlas, cellOf } from '@/three/games/explosivo/symbols'
@@ -109,15 +129,35 @@ const TINT: Record<StationId, number> = {
   roulette: palette.emerald,
   poker: palette.studioViolet,
 }
-const NEON_BJ: TableStyle = { id: 'neon-bj', felt: 0x16648e, ink: 0xc8f6ff, accent: palette.studioMagenta, type: 'neon', metal: 'chrome', leather: 0x3a2a5e }
-const NEON_PK: TableStyle = { id: 'neon-pk', felt: 0x4c1d8e, ink: 0xa8f0ff, accent: 0xff4fa0, type: 'neon', metal: 'chrome', leather: 0x3a2a5e }
+const NEON_BJ: TableStyle = {
+  id: 'neon-bj',
+  felt: 0x16648e,
+  ink: 0xc8f6ff,
+  accent: palette.studioMagenta,
+  type: 'neon',
+  metal: 'chrome',
+  leather: 0x3a2a5e,
+}
+const NEON_PK: TableStyle = {
+  id: 'neon-pk',
+  felt: 0x4c1d8e,
+  ink: 0xa8f0ff,
+  accent: 0xff4fa0,
+  type: 'neon',
+  metal: 'chrome',
+  leather: 0x3a2a5e,
+}
 /** Cool white under the card-table lamps, so the felts keep their colour. */
 const LAMP_TINT = 0xf2eaff
 const poolColour = new Color()
 
 const WHEEL_SEGMENTS = WHEEL_ORDER.map((spot) => {
   const config = CRAZY_SPOTS.find((s) => s.spot === spot)!
-  return { color: config.color, label: isBonusSpot(spot) ? config.label : config.short, kind: isBonusSpot(spot) ? ('bonus' as const) : ('number' as const) }
+  return {
+    color: config.color,
+    label: isBonusSpot(spot) ? config.label : config.short,
+    kind: isBonusSpot(spot) ? ('bonus' as const) : ('number' as const),
+  }
 })
 
 const SLOT_GRID: SymbolId[][] = [
@@ -222,28 +262,99 @@ export function createLobbyScene(context: StageContext): LobbyScene {
     }
     const group = (id: StationId) => STATION_ORDER.indexOf(id) + 1
     // Wheel: two rings where the bulbs were, and a strip across the plinth.
-    const ring = (r: number, z: number) => Array.from({ length: 96 }, (_, i) => new Vector3(Math.sin((i / 96) * Math.PI * 2) * r, 1.95 + Math.cos((i / 96) * Math.PI * 2) * r, z))
-    strokes.push({ points: at('crazy', ring(1.42, 0.03)), closed: true, radius: 0.02, color: palette.studioMagenta, intensity: 4.5, group: group('crazy') })
-    strokes.push({ points: at('crazy', ring(1.5, -0.02)), closed: true, radius: 0.012, color: palette.studioCyan, intensity: 4, group: group('crazy') })
-    strokes.push({ points: at('crazy', [new Vector3(-0.64, 0.53, 0.33), new Vector3(0.64, 0.53, 0.33)]), radius: 0.012, color: palette.studioCyan, intensity: 4, group: group('crazy') })
+    const ring = (r: number, z: number) =>
+      Array.from(
+        { length: 96 },
+        (_, i) => new Vector3(Math.sin((i / 96) * Math.PI * 2) * r, 1.95 + Math.cos((i / 96) * Math.PI * 2) * r, z),
+      )
+    strokes.push({
+      points: at('crazy', ring(1.42, 0.03)),
+      closed: true,
+      radius: 0.02,
+      color: palette.studioMagenta,
+      intensity: 4.5,
+      group: group('crazy'),
+    })
+    strokes.push({
+      points: at('crazy', ring(1.5, -0.02)),
+      closed: true,
+      radius: 0.012,
+      color: palette.studioCyan,
+      intensity: 4,
+      group: group('crazy'),
+    })
+    strokes.push({
+      points: at('crazy', [new Vector3(-0.64, 0.53, 0.33), new Vector3(0.64, 0.53, 0.33)]),
+      radius: 0.012,
+      color: palette.studioCyan,
+      intensity: 4,
+      group: group('crazy'),
+    })
     // Blackjack: underglow along the arc and the dealer's edge.
     const R = 1.14
     const y = 0.63
     const arc = Array.from({ length: 49 }, (_, i) => new Vector3(Math.cos(Math.PI * (i / 48)) * R, y, Math.sin(Math.PI * (i / 48)) * R))
-    strokes.push({ points: at('blackjack', [new Vector3(R, y, -0.27), ...arc, new Vector3(-R, y, -0.27)]), closed: true, radius: 0.016, color: palette.studioCyan, intensity: 5, group: group('blackjack') })
+    strokes.push({
+      points: at('blackjack', [new Vector3(R, y, -0.27), ...arc, new Vector3(-R, y, -0.27)]),
+      closed: true,
+      radius: 0.016,
+      color: palette.studioCyan,
+      intensity: 5,
+      group: group('blackjack'),
+    })
     // Poker: underglow round the racetrack.
     const pk = Array.from({ length: 72 }, (_, i) => stadiumPoint(0.72, 0.62 + 0.25, i / 72).setY(0.62))
-    strokes.push({ points: at('poker', pk), closed: true, radius: 0.016, color: palette.studioMagenta, intensity: 5, group: group('poker') })
+    strokes.push({
+      points: at('poker', pk),
+      closed: true,
+      radius: 0.016,
+      color: palette.studioMagenta,
+      intensity: 5,
+      group: group('poker'),
+    })
     // Roulette: a ring under the rim and one round the foot.
-    const circle = (r: number, y: number) => Array.from({ length: 72 }, (_, i) => new Vector3(Math.sin((i / 72) * Math.PI * 2) * r, y, Math.cos((i / 72) * Math.PI * 2) * r))
-    strokes.push({ points: at('roulette', circle(ROULETTE_RIM + 0.03, 0.52)), closed: true, radius: 0.016, color: palette.studioCyan, intensity: 5, group: group('roulette') })
-    strokes.push({ points: at('roulette', circle(ROULETTE_BASE + 0.02, 0.04)), closed: true, radius: 0.012, color: palette.studioMagenta, intensity: 4.5, group: group('roulette') })
+    const circle = (r: number, y: number) =>
+      Array.from({ length: 72 }, (_, i) => new Vector3(Math.sin((i / 72) * Math.PI * 2) * r, y, Math.cos((i / 72) * Math.PI * 2) * r))
+    strokes.push({
+      points: at('roulette', circle(ROULETTE_RIM + 0.03, 0.52)),
+      closed: true,
+      radius: 0.016,
+      color: palette.studioCyan,
+      intensity: 5,
+      group: group('roulette'),
+    })
+    strokes.push({
+      points: at('roulette', circle(ROULETTE_BASE + 0.02, 0.04)),
+      closed: true,
+      radius: 0.012,
+      color: palette.studioMagenta,
+      intensity: 4.5,
+      group: group('roulette'),
+    })
     // Slots: tubes up both sides of the cabinet and along its foot.
     const w = cabinet.frame.width / 2 + 0.1
     const top = cabinet.frame.top
-    strokes.push({ points: at('slots', [new Vector3(-w, 0.05, FRONT * 0.5), new Vector3(-w, top, FRONT * 0.5)]), radius: 0.016, color: palette.studioMagenta, intensity: 5, group: group('slots') })
-    strokes.push({ points: at('slots', [new Vector3(w, 0.05, FRONT * 0.5), new Vector3(w, top, FRONT * 0.5)]), radius: 0.016, color: palette.studioMagenta, intensity: 5, group: group('slots') })
-    strokes.push({ points: at('slots', [new Vector3(-w, 0.03, FRONT + 0.25), new Vector3(w, 0.03, FRONT + 0.25)]), radius: 0.014, color: palette.studioCyan, intensity: 4.5, group: group('slots') })
+    strokes.push({
+      points: at('slots', [new Vector3(-w, 0.05, FRONT * 0.5), new Vector3(-w, top, FRONT * 0.5)]),
+      radius: 0.016,
+      color: palette.studioMagenta,
+      intensity: 5,
+      group: group('slots'),
+    })
+    strokes.push({
+      points: at('slots', [new Vector3(w, 0.05, FRONT * 0.5), new Vector3(w, top, FRONT * 0.5)]),
+      radius: 0.016,
+      color: palette.studioMagenta,
+      intensity: 5,
+      group: group('slots'),
+    })
+    strokes.push({
+      points: at('slots', [new Vector3(-w, 0.03, FRONT + 0.25), new Vector3(w, 0.03, FRONT + 0.25)]),
+      radius: 0.014,
+      color: palette.studioCyan,
+      intensity: 4.5,
+      group: group('slots'),
+    })
     return strokes
   }
 
@@ -259,7 +370,18 @@ export function createLobbyScene(context: StageContext): LobbyScene {
     scene.add(new HemisphereLight(0x8a7cff, 0x2a0e30, 1.1))
     const radial = radialTexture(bag)
 
-    floor = bag.track(new ReflectiveFloor({ size: [36, 26], resolution: s.reflectionSize, roughness: 0.12, blur: 0.22, minReflectance: 0.06, specular: 0.08, color: 0x050309, repeat: 8 }))
+    floor = bag.track(
+      new ReflectiveFloor({
+        size: [36, 26],
+        resolution: s.reflectionSize,
+        roughness: 0.12,
+        blur: 0.22,
+        minReflectance: 0.06,
+        specular: 0.08,
+        color: 0x050309,
+        repeat: 8,
+      }),
+    )
     scene.add(floor)
 
     hall = buildHall(bag, { envMap: env })
@@ -332,12 +454,27 @@ export function createLobbyScene(context: StageContext): LobbyScene {
 
     // --- The monitors at the back, drawn with the lamps' cables.
     scene.updateMatrixWorld(true)
-    const cables = ([[bjLamp, 0.9], [lamp, 1.5]] as const).flatMap(([pendant, length]) =>
-      [-0.35, 0.35].map((k) => [pendant.group.localToWorld(new Vector3(k * length, 0.19, 0)), pendant.group.localToWorld(new Vector3(k * length, 3.6, 0))] as const),
+    const cables = (
+      [
+        [bjLamp, 0.9],
+        [lamp, 1.5],
+      ] as const
+    ).flatMap(([pendant, length]) =>
+      [-0.35, 0.35].map(
+        (k) =>
+          [
+            pendant.group.localToWorld(new Vector3(k * length, 0.19, 0)),
+            pendant.group.localToWorld(new Vector3(k * length, 3.6, 0)),
+          ] as const,
+      ),
     )
     monitors = buildMonitors(bag, { envMap: env, reference: overviewPose(REFERENCE_VIEW.width / REFERENCE_VIEW.height), cables })
     // The jointed hardware counts as detail; the lit screens always show in the floor.
-    detail.push(...monitors.group.children.filter((child) => (child as Mesh).material && ((child as Mesh).material as Material).name === 'monitor-hardware'))
+    detail.push(
+      ...monitors.group.children.filter(
+        (child) => (child as Mesh).material && ((child as Mesh).material as Material).name === 'monitor-hardware',
+      ),
+    )
     scene.add(monitors.group)
 
     // --- Light: a shadowed key over the hall, a pool over each station.
@@ -346,7 +483,10 @@ export function createLobbyScene(context: StageContext): LobbyScene {
     scene.add(key, key.target)
     // The LED wall throws magenta and violet light into the room.
     // High and close to the screen, so their highlights in the mirror floor stay behind the furniture.
-    for (const [x, tint, power] of [[-4.5, palette.studioMagenta, 7], [4.8, palette.studioCyan, 5]] as const) {
+    for (const [x, tint, power] of [
+      [-4.5, palette.studioMagenta, 7],
+      [4.8, palette.studioCyan, 5],
+    ] as const) {
       const fill = new PointLight(color(tint), power, 10, 2)
       fill.position.set(x, 4.6, -4.9)
       scene.add(fill)
@@ -354,7 +494,9 @@ export function createLobbyScene(context: StageContext): LobbyScene {
     // One instanced draw for the floor pools; instance colour carries the strength.
     const pools = new InstancedMesh(
       bag.track(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)),
-      bag.track(new MeshBasicMaterial({ map: radial, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false })),
+      bag.track(
+        new MeshBasicMaterial({ map: radial, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
+      ),
       STATION_ORDER.length,
     )
     pools.userData.noContactShadow = true
@@ -379,7 +521,17 @@ export function createLobbyScene(context: StageContext): LobbyScene {
       pools.setColorAt(index, color(TINT[id], 0.05))
       const spotBase = id === 'crazy' ? 30 : id === 'slots' ? 26 : 38
       spot.intensity = spotBase
-      stations.set(id, { id, root, spot, spotBase, pool: index, neon: index + 1, heat: 0, focusWorld, plateWorld: root.localToWorld(new Vector3(...layout.plate)) })
+      stations.set(id, {
+        id,
+        root,
+        spot,
+        spotBase,
+        pool: index,
+        neon: index + 1,
+        heat: 0,
+        focusWorld,
+        plateWorld: root.localToWorld(new Vector3(...layout.plate)),
+      })
     })
     mainOnly(pools)
     scene.add(pools)
@@ -404,7 +556,9 @@ export function createLobbyScene(context: StageContext): LobbyScene {
     })
     applyDetail()
 
-    shadows = bag.track(new ContactShadows({ size: [14, 10], resolution: s.contactShadowSize, height: 1.6, blur: 2.4, darkness: 1.5, opacity: 0.85 }))
+    shadows = bag.track(
+      new ContactShadows({ size: [14, 10], resolution: s.contactShadowSize, height: 1.6, blur: 2.4, darkness: 1.5, opacity: 0.85 }),
+    )
     shadows.position.set(0, 0.002, -1.2)
     scene.add(shadows)
     // Floor-level and additive decals never need to appear in the mirror.
@@ -439,7 +593,9 @@ export function createLobbyScene(context: StageContext): LobbyScene {
       if (!snap.blackjack[i]) return
       const spot = world(blackjack, seat)
       const bet = stacksFor(rng.pick([50, 100, 150, 250, 500]), 2)
-      bet.forEach((b, j) => stacks.push({ x: spot.x + j * 0.042, y: spot.y, z: spot.z, count: b.count, value: b.value, seed: `bj${i}${j}` }))
+      bet.forEach((b, j) =>
+        stacks.push({ x: spot.x + j * 0.042, y: spot.y, z: spot.z, count: b.count, value: b.value, seed: `bj${i}${j}` }),
+      )
       // Cards sit just above the bet circle, on the dealer's side.
       const toward = seat.clone().multiplyScalar(0.85).setY(seat.y)
       const seatAngle = Math.atan2(seat.x, seat.z)
@@ -466,7 +622,16 @@ export function createLobbyScene(context: StageContext): LobbyScene {
       if (!snap.poker[i]) return
       const inward = seat.clone().multiplyScalar(0.78).setY(seat.y)
       const stackSpot = world(poker, seat.clone().multiplyScalar(1.02).setY(seat.y))
-      stacksFor(rng.int(400, 2400), 3).forEach((b, j) => stacks.push({ x: stackSpot.x + (j - 1) * 0.042, y: stackSpot.y, z: stackSpot.z, count: b.count, value: b.value, seed: `pk${i}${j}` }))
+      stacksFor(rng.int(400, 2400), 3).forEach((b, j) =>
+        stacks.push({
+          x: stackSpot.x + (j - 1) * 0.042,
+          y: stackSpot.y,
+          z: stackSpot.z,
+          count: b.count,
+          value: b.value,
+          seed: `pk${i}${j}`,
+        }),
+      )
       const seatAngle = Math.atan2(seat.x, seat.z)
       for (let c = 0; c < 2; c += 1) {
         const p = world(poker, inward.clone().add(new Vector3(c * 0.03 - 0.015, c * 0.0004, 0)))
@@ -624,7 +789,8 @@ export function createLobbyScene(context: StageContext): LobbyScene {
       await build()
       onProgress(0.8)
       // Neon dress: magenta light boxes (the game itself keeps marigold).
-      for (const material of cabinet.panelMaterials) material.emissive.copy(color(palette.studioMagenta).lerp(color(palette.studioViolet), 0.2))
+      for (const material of cabinet.panelMaterials)
+        material.emissive.copy(color(palette.studioMagenta).lerp(color(palette.studioViolet), 0.2))
       cabinet.bulbs.chaseHz = context.reducedMotion ? 0 : 0.5
       loaded = true
       if (snapshot) {

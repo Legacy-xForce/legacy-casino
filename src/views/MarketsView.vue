@@ -29,7 +29,9 @@ const filters: { id: MarketFilter; label: string }[] = [
 ]
 
 const tone = (status: MarketStatus) =>
-  ({ OPEN: 'bg-win', LOCKED: 'bg-gold', PENDING_SETTLEMENT: 'bg-info', DISPUTED: 'bg-lose', RESOLVED: 'bg-muted', CANCELLED: 'bg-muted' })[status]
+  ({ OPEN: 'bg-win', LOCKED: 'bg-gold', PENDING_SETTLEMENT: 'bg-info', DISPUTED: 'bg-lose', RESOLVED: 'bg-muted', CANCELLED: 'bg-muted' })[
+    status
+  ]
 
 function timeLeft(at: number) {
   const days = Math.ceil((at - Date.now()) / 86_400_000)
@@ -89,7 +91,12 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
       <label class="search mb-1.5 ml-auto">
         <Search :size="16" class="text-muted" aria-hidden="true" />
         <span class="sr-only">Search markets</span>
-        <input v-model="store.query" type="search" class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted" placeholder="Search" />
+        <input
+          v-model="store.query"
+          type="search"
+          class="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted"
+          placeholder="Search"
+        />
       </label>
     </div>
 
@@ -99,15 +106,28 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
           <div class="market__main">
             <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
               <span>{{ market.category }}</span>
-              <span class="flex items-center gap-1.5"><span class="size-1.5 rounded-full" :class="tone(market.status)" aria-hidden="true" />{{ STATUS_LABELS[market.status] }}</span>
+              <span class="flex items-center gap-1.5"
+                ><span class="size-1.5 rounded-full" :class="tone(market.status)" aria-hidden="true" />{{
+                  STATUS_LABELS[market.status]
+                }}</span
+              >
               <span v-if="market.status === 'OPEN'">{{ timeLeft(market.locksAt) }}</span>
               <span class="tabular sm:hidden">{{ format(market.volume) }} traded</span>
-              <span v-if="market.status !== 'RESOLVED' && market.status !== 'CANCELLED' && Object.keys(holdings(market.trades, YOU.id)).length" class="text-accent">You hold a position</span>
+              <span
+                v-if="market.status !== 'RESOLVED' && market.status !== 'CANCELLED' && Object.keys(holdings(market.trades, YOU.id)).length"
+                class="text-accent"
+                >You hold a position</span
+              >
             </p>
             <h2 class="mt-1.5 text-[1.0625rem] leading-snug font-medium text-ink group-hover:text-accent-hi">{{ market.question }}</h2>
 
             <div class="mt-3 flex h-1.5 overflow-hidden rounded-full bg-surface3" aria-hidden="true">
-              <span v-for="option in market.options" :key="option.id" class="h-full" :style="{ width: `${option.price * 100}%`, background: option.color }" />
+              <span
+                v-for="option in market.options"
+                :key="option.id"
+                class="h-full"
+                :style="{ width: `${option.price * 100}%`, background: option.color }"
+              />
             </div>
             <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
               <li v-for="option in market.options" :key="option.id" class="flex items-center gap-1.5">
@@ -159,7 +179,9 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
               </button>
             </div>
           </div>
-          <button v-if="options.length < 6" type="button" class="btn btn-quiet mt-1 !px-0" @click="options.push('')"><Plus :size="15" /> Add outcome</button>
+          <button v-if="options.length < 6" type="button" class="btn btn-quiet mt-1 !px-0" @click="options.push('')">
+            <Plus :size="15" /> Add outcome
+          </button>
         </fieldset>
         <div class="grid grid-cols-2 gap-3">
           <label class="block">
@@ -174,7 +196,9 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
           <label class="block">
             <span class="label">Resolver</span>
             <select v-model="resolver" class="field mt-1.5">
-              <option v-for="user in others" :key="user.id" :value="user.id" :disabled="excluded.includes(user.id)">{{ user.displayName }}</option>
+              <option v-for="user in others" :key="user.id" :value="user.id" :disabled="excluded.includes(user.id)">
+                {{ user.displayName }}
+              </option>
             </select>
           </label>
         </div>
@@ -189,9 +213,14 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
         </fieldset>
         <p class="flex items-start gap-2 text-sm text-muted">
           <Avatar :user="getUser(resolver)" size="xs" />
-          <span>{{ getUser(resolver)?.displayName }} settles it and cannot bet. Close betting before the event starts. All outcomes start at equal odds, and it needs {{ MARKET_RULES.minBettors }} bettors to count.</span>
+          <span
+            >{{ getUser(resolver)?.displayName }} settles it and cannot bet. Close betting before the event starts. All outcomes start at
+            equal odds, and it needs {{ MARKET_RULES.minBettors }} bettors to count.</span
+          >
         </p>
-        <p v-if="atLimit" class="text-sm text-gold">You already have {{ MARKET_RULES.maxOpenPerCreator }} open markets. Wait for one to close.</p>
+        <p v-if="atLimit" class="text-sm text-gold">
+          You already have {{ MARKET_RULES.maxOpenPerCreator }} open markets. Wait for one to close.
+        </p>
         <p v-if="error" class="text-sm text-lose" role="alert">{{ error }}</p>
         <div class="rule" />
         <button type="submit" class="btn btn-primary w-full" :disabled="!canCreate">Create market</button>

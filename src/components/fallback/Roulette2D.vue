@@ -129,7 +129,15 @@ onUnmounted(() => detach?.())
       <circle cx="150" cy="150" r="136" class="r2d__rail" />
       <g :style="{ transform: `rotate(${angle}deg)`, transformOrigin: '150px 150px' }">
         <path v-for="(segment, index) in segments" :key="index" :d="segment.path" :style="{ fill: segment.color }" class="r2d__pocket" />
-        <line v-for="(line, index) in dividers" :key="`fret-${index}`" :x1="line.x1" :y1="line.y1" :x2="line.x2" :y2="line.y2" class="r2d__fret" />
+        <line
+          v-for="(line, index) in dividers"
+          :key="`fret-${index}`"
+          :x1="line.x1"
+          :y1="line.y1"
+          :x2="line.x2"
+          :y2="line.y2"
+          class="r2d__fret"
+        />
         <circle v-for="(line, index) in dividers" :key="`cap-${index}`" :cx="line.x2" :cy="line.y2" r="1.8" class="r2d__fret-cap" />
         <text
           v-for="(segment, index) in segments"
@@ -243,7 +251,9 @@ onUnmounted(() => detach?.())
   border-radius: 999px;
   color: var(--c-ink);
   background: var(--tint);
-  box-shadow: 0 0 0 3px var(--c-accent-2), 0 0 28px var(--c-accent-2);
+  box-shadow:
+    0 0 0 3px var(--c-accent-2),
+    0 0 28px var(--c-accent-2);
   font-family: var(--font-sans);
   font-size: 1.4rem;
   font-weight: 700;

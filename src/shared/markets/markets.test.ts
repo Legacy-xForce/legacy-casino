@@ -98,7 +98,10 @@ describe('LMSR', () => {
       let refunded = 0
       for (const shares of held) {
         refunded += saleProceeds(left, shares)
-        left = shifted(left, shares.map((value) => -value))
+        left = shifted(
+          left,
+          shares.map((value) => -value),
+        )
       }
       expect(refunded).toBeLessThanOrEqual(collected)
     }

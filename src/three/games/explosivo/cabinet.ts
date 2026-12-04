@@ -343,7 +343,14 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
   const slab = new Shape()
   roundedRect(slab, -BODY_W / 2, BODY_BOTTOM - gridY, BODY_W, bodyH, 0.035)
   slab.holes.push(roundedRect(new Path(), -WINDOW / 2, windowY - gridY - windowH / 2, WINDOW, windowH, 0.02) as Path)
-  const slabGeometry = new ExtrudeGeometry(slab, { depth: slabDepth, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 4, curveSegments: 8 })
+  const slabGeometry = new ExtrudeGeometry(slab, {
+    depth: slabDepth,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.01,
+    bevelSegments: 4,
+    curveSegments: 8,
+  })
   // The window tunnel's walls are matte, so they never mirror the ceiling lights.
   const tunnel = track(materials.matte({ color: 0x020101, roughness: 0.85 }))
   tunnel.envMapIntensity = 0.15
@@ -409,13 +416,25 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
     )
     panelMaterials.push(material)
     add(new PlaneGeometry(panelW, windowH), material, s * panelX, windowY, FRONT + 0.001, false)
-    const trim = new ExtrudeGeometry(frameShape(panelW + 0.022, windowH + 0.022, panelW, windowH, 0.01, 0.004), { depth: 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 })
+    const trim = new ExtrudeGeometry(frameShape(panelW + 0.022, windowH + 0.022, panelW, windowH, 0.01, 0.004), {
+      depth: 0.006,
+      bevelEnabled: true,
+      bevelThickness: 0.003,
+      bevelSize: 0.003,
+      bevelSegments: 2,
+    })
     add(trim, polished, s * panelX, windowY, FRONT)
   }
 
   // --- Multiplier meter band (plaques are built by the meter).
   if (lift === 0) {
-    const meterBand = new ExtrudeGeometry(frameShape(1.36, 0.13, 1.33, 0.1, 0.02, 0.012), { depth: 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 })
+    const meterBand = new ExtrudeGeometry(frameShape(1.36, 0.13, 1.33, 0.1, 0.02, 0.012), {
+      depth: 0.006,
+      bevelEnabled: true,
+      bevelThickness: 0.003,
+      bevelSize: 0.003,
+      bevelSegments: 2,
+    })
     add(meterBand, polished, 0, METER_Y, FRONT)
     add(new PlaneGeometry(1.33, 0.1), lacquerDeep, 0, METER_Y, FRONT + 0.001, false)
   }
@@ -493,7 +512,19 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
   shellShape.moveTo(-fanRx - 0.06, 0)
   shellShape.absellipse(0, 0, fanRx + 0.06, fanRy + 0.06, Math.PI, 0, true, 0)
   shellShape.lineTo(-fanRx - 0.06, 0)
-  const shell = new Mesh(track(new ExtrudeGeometry(shellShape, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.012, bevelSegments: 4, curveSegments: 64 })), lacquer)
+  const shell = new Mesh(
+    track(
+      new ExtrudeGeometry(shellShape, {
+        depth: 0.12,
+        bevelEnabled: true,
+        bevelThickness: 0.015,
+        bevelSize: 0.012,
+        bevelSegments: 4,
+        curveSegments: 64,
+      }),
+    ),
+    lacquer,
+  )
   shell.position.z = -0.115
   shell.castShadow = true
   fanGroup.add(shell)
@@ -502,7 +533,19 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
   rimShape.absellipse(0, 0, fanRx + 0.05, fanRy + 0.05, Math.PI, 0, true, 0)
   rimShape.absellipse(0, 0, fanRx + 0.01, fanRy + 0.01, 0, Math.PI, false, 0)
   rimShape.closePath()
-  const rim = new Mesh(track(new ExtrudeGeometry(rimShape, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.004, bevelSegments: 3, curveSegments: 72 })), polished)
+  const rim = new Mesh(
+    track(
+      new ExtrudeGeometry(rimShape, {
+        depth: 0.02,
+        bevelEnabled: true,
+        bevelThickness: 0.006,
+        bevelSize: 0.004,
+        bevelSegments: 3,
+        curveSegments: 72,
+      }),
+    ),
+    polished,
+  )
   rim.position.z = 0.012
   fanGroup.add(rim)
 
@@ -537,7 +580,13 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
   deck.quadraticCurveTo(0.485, 0.665, 0.455, 0.66)
   deck.lineTo(deckBack, 0.62)
   deck.closePath()
-  const deckGeometry = new ExtrudeGeometry(deck, { depth: BODY_W + 0.1, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 3 })
+  const deckGeometry = new ExtrudeGeometry(deck, {
+    depth: BODY_W + 0.1,
+    bevelEnabled: true,
+    bevelThickness: 0.01,
+    bevelSize: 0.008,
+    bevelSegments: 3,
+  })
   deckGeometry.translate(0, 0, -(BODY_W + 0.1) / 2)
   deckGeometry.rotateY(-Math.PI / 2)
   // The deck faces the ceiling; a softer coat keeps it from mirroring the cool rim strip as a blue slab.
@@ -572,7 +621,10 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
   spin.userData.pickId = 'spin'
   const spinRing = new Mesh(track(new TorusGeometry(0.085, 0.014, 20, 64)), chrome)
   spinRing.rotation.x = Math.PI / 2
-  const spinDome = new Mesh(track(new SphereGeometry(0.08, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2.6)), track(materials.led({ color: palette.studioMagenta, intensity: 1.6 })))
+  const spinDome = new Mesh(
+    track(new SphereGeometry(0.08, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2.6)),
+    track(materials.led({ color: palette.studioMagenta, intensity: 1.6 })),
+  )
   spinDome.scale.y = 0.6
   spinDome.position.y = -0.02
   spin.add(spinRing, spinDome)
@@ -595,14 +647,27 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
     shape.lineTo(Math.cos(a + 0.06) * r1, Math.sin(a + 0.06) * r1)
     shape.lineTo(Math.cos(a + 0.03) * r0, Math.sin(a + 0.03) * r0)
     shape.closePath()
-    smallFan.push(new ExtrudeGeometry(shape, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.002, bevelSegments: 1 }))
+    smallFan.push(
+      new ExtrudeGeometry(shape, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.002, bevelSegments: 1 }),
+    )
   }
   const smallFanGeometry = mergeGeometries(smallFan)!
   smallFan.forEach((g) => g.dispose())
   add(planarUv(smallFanGeometry, 3), brushed, 0, 0.2, 0.101)
 
   // Under-glow at the foot (reflects in the floor).
-  const footLight = track(new GlowTube({ points: [[-BODY_W / 2, 0.012, 0.115], [BODY_W / 2, 0.012, 0.115]], radius: 0.005, color: palette.studioCyan, intensity: 2.4, segments: 8 }))
+  const footLight = track(
+    new GlowTube({
+      points: [
+        [-BODY_W / 2, 0.012, 0.115],
+        [BODY_W / 2, 0.012, 0.115],
+      ],
+      radius: 0.005,
+      color: palette.studioCyan,
+      intensity: 2.4,
+      segments: 8,
+    }),
+  )
   group.add(footLight)
 
   // --- Marquee bulbs: down both pillars and around the sunburst.
@@ -621,7 +686,9 @@ export function buildCabinet(bag: DisposeBag, options: { envMap?: import('three'
     const y = bodyTop - 0.08 - (i / (perPillar - 1)) * (pillarH - 0.18)
     points.push([pillarX, y, FRONT + 0.03])
   }
-  const bulbs = track(new MarqueeBulbs({ points, radius: 0.014, color: palette.studioCyan, intensity: 2.6, chasePeriod: 6, chaseHz: 0.5, floor: 0.35 }))
+  const bulbs = track(
+    new MarqueeBulbs({ points, radius: 0.014, color: palette.studioCyan, intensity: 2.6, chasePeriod: 6, chaseHz: 0.5, floor: 0.35 }),
+  )
   group.add(bulbs)
 
   return {
@@ -749,4 +816,3 @@ export function buildMeter(bag: DisposeBag, maxSteps: number, labels: readonly n
   }
   return meter
 }
-

@@ -128,7 +128,16 @@ const CHIP_COLORS = ['#7d1f2a', '#123a5c', '#0d4a3a', '#1a1714', '#d7a85a', '#7d
     <!-- Seat 4 -->
     <ArtChips v-if="seatsTaken > 3" :x="circles[3]!.x" :y="circles[3]!.y + 6" :count="3" :r="13" body="#0d4a3a" edge="#062a20" />
     <ArtCard v-if="seatsTaken > 3" :x="circles[3]!.x - 8" :y="circles[3]!.y - 40" :w="34" rank="Q" suit="spades" :tilt="0.8" :rotate="8" />
-    <ArtCard v-if="seatsTaken > 3" :x="circles[3]!.x + 6" :y="circles[3]!.y - 38" :w="34" rank="5" suit="diamonds" :tilt="0.8" :rotate="14" />
+    <ArtCard
+      v-if="seatsTaken > 3"
+      :x="circles[3]!.x + 6"
+      :y="circles[3]!.y - 38"
+      :w="34"
+      rank="5"
+      suit="diamonds"
+      :tilt="0.8"
+      :rotate="14"
+    />
 
     <!-- Light -->
     <rect width="640" height="320" :fill="`url(#${id('pool')})`" class="bj__pool" />

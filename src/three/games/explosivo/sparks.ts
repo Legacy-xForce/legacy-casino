@@ -6,15 +6,7 @@
  * Seekable: the shader reads `time` (seconds since the burst set started), which
  * the scene drives from its timeline. `load(bursts, seed)` lays out a new set.
  */
-import {
-  AdditiveBlending,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  Mesh,
-  PlaneGeometry,
-  ShaderMaterial,
-  Vector3,
-} from 'three'
+import { AdditiveBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three'
 import { createRng } from '@/three/core'
 import { color, palette } from '@/three/look'
 
@@ -164,7 +156,8 @@ export class Sparks extends Mesh<InstancedBufferGeometry, ShaderMaterial> {
         vel[n * 3 + 1] = Math.sin(a) * speed + up * speed * 0.5
         vel[n * 3 + 2] = rng.range(0.2, 1) * speed * 0.6
         misc[n * 4] = burst.delay + (kind === 'flash' ? 0 : rng.range(0, 0.06))
-        misc[n * 4 + 1] = (burst.size ?? (kind === 'flash' ? 0.3 : kind === 'ember' ? 0.022 : 0.014)) * (kind === 'flash' ? 1 : rng.range(0.6, 1.3))
+        misc[n * 4 + 1] =
+          (burst.size ?? (kind === 'flash' ? 0.3 : kind === 'ember' ? 0.022 : 0.014)) * (kind === 'flash' ? 1 : rng.range(0.6, 1.3))
         misc[n * 4 + 2] = kind === 'flash' ? 0.42 : kind === 'ember' ? rng.range(0.9, 1.6) : rng.range(0.45, 0.9)
         misc[n * 4 + 3] = KIND[kind] + (burst.tint ?? 0) * 4
       }

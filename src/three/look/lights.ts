@@ -53,7 +53,14 @@ export function applyShadowQuality(light: SpotLight, settings: QualitySettings):
 }
 
 /** A rectangular area accent (rim strip, softbox). Faces its target. */
-export function areaLight(options: { position: Vec3Like; target: Vec3Like; width: number; height: number; color?: ColorRepresentation; intensity?: number }): RectAreaLight {
+export function areaLight(options: {
+  position: Vec3Like
+  target: Vec3Like
+  width: number
+  height: number
+  color?: ColorRepresentation
+  intensity?: number
+}): RectAreaLight {
   const light = new RectAreaLight(new Color(options.color ?? palette.rimCool), options.intensity ?? 4, options.width, options.height)
   toVector3(options.position, light.position)
   light.lookAt(toVector3(options.target))

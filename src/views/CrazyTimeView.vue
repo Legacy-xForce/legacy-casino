@@ -146,12 +146,29 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
 
 <template>
   <div v-if="still" class="ct-still">
-    <GameStage ref="stageRef" :factory="factory" :channel="game.channel" :snapshot="game.snapshot" :frozen-time="frozenTime ?? 6" label="Loading the studio" @ready="onReady" />
+    <GameStage
+      ref="stageRef"
+      :factory="factory"
+      :channel="game.channel"
+      :snapshot="game.snapshot"
+      :frozen-time="frozenTime ?? 6"
+      label="Loading the studio"
+      @ready="onReady"
+    />
   </div>
   <GameShell v-else v-model:drawer="drawer" class="ct-neon" title="Crazy Time" drawer-title="How it works" @insets="onInsets">
     <template #stage>
       <div class="ct-stage">
-        <GameStage ref="stageRef" :factory="factory" :channel="game.channel" :snapshot="game.snapshot" :frozen-time="frozenTime" label="Loading the studio" @ready="onReady" @cue="onCue">
+        <GameStage
+          ref="stageRef"
+          :factory="factory"
+          :channel="game.channel"
+          :snapshot="game.snapshot"
+          :frozen-time="frozenTime"
+          label="Loading the studio"
+          @ready="onReady"
+          @cue="onCue"
+        >
           <template #fallback>
             <div class="ct-fallback">
               <div class="ct-fallback__board">
@@ -160,7 +177,13 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
             </div>
           </template>
           <template #anchor="{ anchor }">
-            <span v-if="popup && anchor.id === popup.at" :key="popup.key" class="ct-popup tabular" :style="{ '--tint': popup.color }" aria-hidden="true">
+            <span
+              v-if="popup && anchor.id === popup.at"
+              :key="popup.key"
+              class="ct-popup tabular"
+              :style="{ '--tint': popup.color }"
+              aria-hidden="true"
+            >
               <small v-if="popup.sub">{{ popup.sub }}</small>{{ popup.text }}
             </span>
           </template>
@@ -176,14 +199,18 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
 
     <template #info>
       <span class="ct-history" role="img" :aria-label="historyLabel">
-        <span v-for="(spot, index) in history" :key="index" class="ct-history__chip" :style="{ '--tint': spotConfig(spot).color }">{{ spotConfig(spot).short }}</span>
+        <span v-for="(spot, index) in history" :key="index" class="ct-history__chip" :style="{ '--tint': spotConfig(spot).color }">{{
+          spotConfig(spot).short
+        }}</span>
       </span>
     </template>
 
     <template #status>
       <span class="ct-status">
         <span class="ct-status__phase" :class="{ 'is-live': game.phase === 'betting' }">{{ phaseLabel }}</span>
-        <strong v-if="game.phase === 'betting'" class="tabular ct-status__count" :class="{ 'is-low': game.countdown <= 5 }">{{ game.countdown }}s</strong>
+        <strong v-if="game.phase === 'betting'" class="tabular ct-status__count" :class="{ 'is-low': game.countdown <= 5 }"
+          >{{ game.countdown }}s</strong
+        >
         <span class="ct-status__players"><span class="sr-only">Players: </span>{{ players }}<span aria-hidden="true"> in</span></span>
       </span>
     </template>
@@ -218,10 +245,18 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
             <span class="ct-spot__pays">{{ spot.multiplier ? `Pays ${spot.multiplier}:1` : 'Bonus' }}</span>
             <span class="ct-spot__bets">
               <span class="ct-spot__avatars" aria-hidden="true">
-                <Avatar v-for="stake in game.spotBets[spot.spot].stakes.slice(0, 3)" :key="stake.userId" :user="getUser(stake.userId)" size="xs" class="ring-1 ring-black" />
+                <Avatar
+                  v-for="stake in game.spotBets[spot.spot].stakes.slice(0, 3)"
+                  :key="stake.userId"
+                  :user="getUser(stake.userId)"
+                  size="xs"
+                  class="ring-1 ring-black"
+                />
               </span>
               <span class="tabular">{{ game.spotBets[spot.spot].total ? format(game.spotBets[spot.spot].total) : '' }}</span>
-              <span v-if="game.spotBets[spot.spot].yours" class="ct-spot__yours tabular">you {{ format(game.spotBets[spot.spot].yours) }}</span>
+              <span v-if="game.spotBets[spot.spot].yours" class="ct-spot__yours tabular"
+                >you {{ format(game.spotBets[spot.spot].yours) }}</span
+              >
             </span>
           </button>
         </div>
@@ -260,18 +295,32 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
       <h3>The wheel</h3>
       <p>54 segments: 21 × 1, 13 × 2, 7 × 5, 4 × 10, and nine bonus spaces (4 Coin Flip, 2 Cash Hunt, 2 Pachinko, 1 Crazy Time).</p>
       <h3>Betting</h3>
-      <p>Pick a chip, then tap a spot. Bets close when the countdown ({{ TIMING.bettingSeconds }} s) runs out and the wheel spins. Everyone's stakes show on each spot.</p>
+      <p>
+        Pick a chip, then tap a spot. Bets close when the countdown ({{ TIMING.bettingSeconds }} s) runs out and the wheel spins. Everyone's
+        stakes show on each spot.
+      </p>
       <h3>Top slot</h3>
-      <p>Before the wheel stops, the top slot draws a spot and a multiplier. If the wheel lands on that spot, every bet on it is multiplied, up to 50×.</p>
+      <p>
+        Before the wheel stops, the top slot draws a spot and a multiplier. If the wheel lands on that spot, every bet on it is multiplied,
+        up to 50×.
+      </p>
       <h3>Bonus rounds</h3>
       <ul>
         <li><strong class="text-ink">Coin Flip:</strong> red and blue get a multiplier each; the coin decides.</li>
-        <li><strong class="text-ink">Cash Hunt:</strong> pick one of 108 hidden tiles. You have {{ TIMING.pickWindowMs / 1000 }} seconds, or one is drawn for you.</li>
-        <li><strong class="text-ink">Pachinko:</strong> a puck drops through the pegs into a bucket; Double re-drops with every value doubled.</li>
+        <li>
+          <strong class="text-ink">Cash Hunt:</strong> pick one of 108 hidden tiles. You have {{ TIMING.pickWindowMs / 1000 }} seconds, or
+          one is drawn for you.
+        </li>
+        <li>
+          <strong class="text-ink">Pachinko:</strong> a puck drops through the pegs into a bucket; Double re-drops with every value doubled.
+        </li>
         <li><strong class="text-ink">Crazy Time:</strong> pick a flapper (green, blue or yellow), then a bigger wheel spins.</li>
       </ul>
       <h3>Limits</h3>
-      <p>A win pays your stake times the multiplier, and your stake comes back: 10 chips on a winning 5 returns 60. No win pays more than {{ format(MAX_MULTIPLIER) }}× the stake. Every bet returns between 96% and 97% on average.</p>
+      <p>
+        A win pays your stake times the multiplier, and your stake comes back: 10 chips on a winning 5 returns 60. No win pays more than
+        {{ format(MAX_MULTIPLIER) }}× the stake. Every bet returns between 96% and 97% on average.
+      </p>
     </template>
   </GameShell>
 </template>

@@ -58,7 +58,8 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
     <section class="mt-14" aria-labelledby="table-h">
       <h2 id="table-h" class="sr-only">Everyone else</h2>
       <div class="row row--head label" aria-hidden="true">
-        <span>#</span><span>Player</span><span class="text-right">Net worth</span><span class="col-wide text-right">Best hit</span><span class="col-wide text-right">Win rate</span><span class="text-right">Week</span>
+        <span>#</span><span>Player</span><span class="text-right">Net worth</span><span class="col-wide text-right">Best hit</span
+        ><span class="col-wide text-right">Win rate</span><span class="text-right">Week</span>
       </div>
       <ol class="ledger border-t border-line-strong">
         <li v-for="entry in rest" :key="entry.user.id" class="row" :class="{ 'row--you': entry.user.isYou }">
@@ -69,7 +70,9 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
             <span v-if="entry.user.isYou && entry.user.displayName !== 'You'" class="text-sm text-accent">you</span>
           </span>
           <span class="text-right font-semibold tabular">{{ format(entry.worth) }}</span>
-          <span class="col-wide text-right font-display text-lg font-semibold text-gold">{{ entry.multiplier }}<span class="ml-px font-sans text-[0.6em] font-medium">×</span></span>
+          <span class="col-wide text-right font-display text-lg font-semibold text-gold"
+            >{{ entry.multiplier }}<span class="ml-px font-sans text-[0.6em] font-medium">×</span></span
+          >
           <span class="col-wide text-right tabular text-muted">{{ entry.winRate }}%</span>
           <span class="flex items-center justify-end gap-1 text-sm tabular text-win">
             <TrendingUp :size="14" aria-hidden="true" /> {{ (entry.rank % 4) * 3 + 1 }}%
@@ -79,9 +82,18 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
     </section>
 
     <dl class="totals mt-14">
-      <div><dt class="label">Biggest hit this month</dt><dd class="totals__v text-gold">50<span class="ml-px font-sans text-[0.6em] font-medium">×</span></dd></div>
-      <div><dt class="label">Longest streak</dt><dd class="totals__v">6 <span class="font-sans text-base font-normal text-muted">nights</span></dd></div>
-      <div><dt class="label">Wagered today</dt><dd class="totals__v">128,400</dd></div>
+      <div>
+        <dt class="label">Biggest hit this month</dt>
+        <dd class="totals__v text-gold">50<span class="ml-px font-sans text-[0.6em] font-medium">×</span></dd>
+      </div>
+      <div>
+        <dt class="label">Longest streak</dt>
+        <dd class="totals__v">6 <span class="font-sans text-base font-normal text-muted">nights</span></dd>
+      </div>
+      <div>
+        <dt class="label">Wagered today</dt>
+        <dd class="totals__v">128,400</dd>
+      </div>
     </dl>
   </div>
 </template>
@@ -124,8 +136,7 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
   /* A grid-lit block with a neon top edge. */
   background:
     linear-gradient(180deg, color-mix(in oklab, var(--c-accent) 24%, transparent), transparent 70%),
-    repeating-linear-gradient(90deg, color-mix(in oklab, var(--c-accent-2) 12%, transparent) 0 1px, transparent 1px 28px),
-    var(--c-surface);
+    repeating-linear-gradient(90deg, color-mix(in oklab, var(--c-accent-2) 12%, transparent) 0 1px, transparent 1px 28px), var(--c-surface);
   border-top: 2px solid var(--c-accent);
   box-shadow: 0 -8px 30px -14px var(--c-accent);
 }

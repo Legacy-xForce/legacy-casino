@@ -227,7 +227,14 @@ function flatFelt(): BufferGeometry {
 }
 
 function slab(shape: Shape, depth: number, bevel: number): BufferGeometry {
-  const geometry = new ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 4, curveSegments: 96 })
+  const geometry = new ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 4,
+    curveSegments: 96,
+  })
   geometry.rotateX(-Math.PI / 2)
   geometry.translate(0, -depth - bevel, 0)
   return geometry
@@ -387,7 +394,27 @@ export function buildHeroTable(bag: DisposeBag, options: { envMap: Texture; deta
   }
 
   // Chrome: the felt's edge bead and the dealer edge.
-  const bead = noShadow(new Mesh(track(new TubeGeometry(new CatmullRomCurve3(railPoints.slice(1, -1).map((p) => p.clone().multiplyScalar((TABLE_R - 0.004) / (TABLE_R + 0.035)).setY(0.004))), 220, 0.0045, 10, false)), chrome))
+  const bead = noShadow(
+    new Mesh(
+      track(
+        new TubeGeometry(
+          new CatmullRomCurve3(
+            railPoints.slice(1, -1).map((p) =>
+              p
+                .clone()
+                .multiplyScalar((TABLE_R - 0.004) / (TABLE_R + 0.035))
+                .setY(0.004),
+            ),
+          ),
+          220,
+          0.0045,
+          10,
+          false,
+        ),
+      ),
+      chrome,
+    ),
+  )
   bead.position.y = FELT_Y
   group.add(bead)
   const edge = noShadow(new Mesh(track(new RoundedBoxGeometry(2 * TABLE_R + 0.14, 0.045, 0.06, 3, 0.012)), lacquer))
@@ -416,7 +443,10 @@ export function buildHeroTable(bag: DisposeBag, options: { envMap: Texture; deta
   rackLip.position.set(RACK.x, FELT_Y + 0.037, RACK.z + 0.07)
   group.add(rackLip)
   const rollMap = track(canvasTexture(chipRoll()))
-  const rollMaterial = env(track(new MeshPhysicalMaterial({ name: 'chip-roll', map: rollMap, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4 })), 0.6)
+  const rollMaterial = env(
+    track(new MeshPhysicalMaterial({ name: 'chip-roll', map: rollMap, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4 })),
+    0.6,
+  )
   const rollGeometry = track(new CylinderGeometry(0.0195, 0.0195, 0.118, 28, 1))
   const ROLLS = [0xc69c52, 0x1b1814, 0x17523f, 0x17523f, 0x7d1f2a, 0x7d1f2a, 0xe7dcc4, 0xe7dcc4]
   const rolls = new InstancedMesh(rollGeometry, rollMaterial, ROLLS.length)
@@ -443,7 +473,10 @@ export function buildHeroTable(bag: DisposeBag, options: { envMap: Texture; deta
   profile.lineTo(0.11, 0.07)
   profile.lineTo(-0.17, 0.125)
   profile.closePath()
-  const body = new Mesh(track(new ExtrudeGeometry(profile, { depth: 0.15, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 3 })), lacquer)
+  const body = new Mesh(
+    track(new ExtrudeGeometry(profile, { depth: 0.15, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 3 })),
+    lacquer,
+  )
   body.geometry.translate(0, 0, -0.075)
   body.castShadow = true
   shoe.add(body)
@@ -491,7 +524,16 @@ export function buildHeroTable(bag: DisposeBag, options: { envMap: Texture; deta
   const plaqueMap = track(canvasTexture(plaqueCanvas()))
   const plaque = new Mesh(
     track(new PlaneGeometry(0.12, 0.075)),
-    track(new MeshStandardMaterial({ name: 'plaque', color: 0x000000, emissive: 0xffffff, emissiveMap: plaqueMap, emissiveIntensity: 1.6, roughness: 0.3 })),
+    track(
+      new MeshStandardMaterial({
+        name: 'plaque',
+        color: 0x000000,
+        emissive: 0xffffff,
+        emissiveMap: plaqueMap,
+        emissiveIntensity: 1.6,
+        roughness: 0.3,
+      }),
+    ),
   )
   const plaqueStand = new Mesh(track(new RoundedBoxGeometry(0.128, 0.083, 0.012, 2, 0.003)), glass)
   const plaqueGroup = new Group()
@@ -516,7 +558,16 @@ export function buildHeroTable(bag: DisposeBag, options: { envMap: Texture; deta
       intensity: 4.2,
       group: 1,
     },
-    { points: [[-TABLE_R - 0.06, FELT_Y - 0.03, -TABLE_BACK - 0.062], [TABLE_R + 0.06, FELT_Y - 0.03, -TABLE_BACK - 0.062]], radius: 0.006, color: palette.studioCyan, intensity: 4, group: 1 },
+    {
+      points: [
+        [-TABLE_R - 0.06, FELT_Y - 0.03, -TABLE_BACK - 0.062],
+        [TABLE_R + 0.06, FELT_Y - 0.03, -TABLE_BACK - 0.062],
+      ],
+      radius: 0.006,
+      color: palette.studioCyan,
+      intensity: 4,
+      group: 1,
+    },
     {
       points: Array.from({ length: 49 }, (_, i) => {
         const a = (i / 48) * Math.PI * 2

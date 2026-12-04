@@ -323,8 +323,26 @@ export function buildHall(bag: DisposeBag, options: { envMap: Texture }): Hall {
   group.add(shafts)
 
   // --- Neon along the top of the screen and along its foot.
-  strokes.push({ points: [[-13, WALL_H - 0.02, WALL_Z + 0.08], [13, WALL_H - 0.02, WALL_Z + 0.08]], radius: 0.018, color: palette.studioMagenta, intensity: 4, group: NEON_ROOM })
-  strokes.push({ points: [[-13, 0.035, WALL_Z + 0.12], [13, 0.035, WALL_Z + 0.12]], radius: 0.016, color: palette.studioCyan, intensity: 4.5, group: NEON_ROOM })
+  strokes.push({
+    points: [
+      [-13, WALL_H - 0.02, WALL_Z + 0.08],
+      [13, WALL_H - 0.02, WALL_Z + 0.08],
+    ],
+    radius: 0.018,
+    color: palette.studioMagenta,
+    intensity: 4,
+    group: NEON_ROOM,
+  })
+  strokes.push({
+    points: [
+      [-13, 0.035, WALL_Z + 0.12],
+      [13, 0.035, WALL_Z + 0.12],
+    ],
+    radius: 0.016,
+    color: palette.studioCyan,
+    intensity: 4.5,
+    group: NEON_ROOM,
+  })
 
   // --- The neon grid set into the floor, fading out toward the edges of the room.
   const gridMap = track(canvasTexture(gridCanvas(), { srgb: false, anisotropy: 12 }))

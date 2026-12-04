@@ -78,7 +78,13 @@ const VERTEBRAE = Array.from({ length: 14 }, (_, i) => 3 + i * 5.4)
           <!-- Guitar, jarana, violin: a sound box and a neck -->
           <g
             v-if="instrument === 'guitar' || instrument === 'jarana' || instrument === 'violin'"
-            :transform="instrument === 'guitar' ? 'translate(35 55) rotate(-54) scale(1.3)' : instrument === 'jarana' ? 'translate(27 53) rotate(48) scale(0.95)' : 'translate(23 43) rotate(64) scale(0.74)'"
+            :transform="
+              instrument === 'guitar'
+                ? 'translate(35 55) rotate(-54) scale(1.3)'
+                : instrument === 'jarana'
+                  ? 'translate(27 53) rotate(48) scale(0.95)'
+                  : 'translate(23 43) rotate(64) scale(0.74)'
+            "
           >
             <path d="M0-4V-33" stroke="#4a1e08" stroke-width="4" />
             <path d="M0-40v9" stroke="#4a1e08" stroke-width="7" stroke-linecap="round" />

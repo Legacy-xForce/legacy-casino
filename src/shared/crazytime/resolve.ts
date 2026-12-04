@@ -164,7 +164,15 @@ export function settleRound(round: CrazyRound, bets: readonly CrazyBet[], picks:
     const chosen = needsPick(round) && isValidPick(round.bonus!.kind, wanted)
     const choice = chosen ? wanted! : defaultPick(round, userId)
     const { multiplier, capped } = finalMultiplier(round, choice)
-    return { userId, stake, pick: choice, pickedByDefault: needsPick(round) && !chosen, multiplier, amount: payoutFor(stake, multiplier), capped }
+    return {
+      userId,
+      stake,
+      pick: choice,
+      pickedByDefault: needsPick(round) && !chosen,
+      multiplier,
+      amount: payoutFor(stake, multiplier),
+      capped,
+    }
   })
 }
 

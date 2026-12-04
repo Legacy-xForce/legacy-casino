@@ -37,7 +37,11 @@ function nextRoundId(): string {
  * Bookkeeping after one free spin: the meter first (its spins and its next level),
  * then the retrigger, both under the round's free-spin cap.
  */
-function afterFreeSpin(flat: { scatters: number; exploded: number; capped: boolean }, state: { awarded: number; left: number; wilds: number; level: number }, config: ExplosivoConfig) {
+function afterFreeSpin(
+  flat: { scatters: number; exploded: number; capped: boolean },
+  state: { awarded: number; left: number; wilds: number; level: number },
+  config: ExplosivoConfig,
+) {
   const rules = config.freeSpins
   state.wilds += flat.exploded
   let upgrade: { level: number; freeSpins: number } | null = null
@@ -154,7 +158,12 @@ export function buyBonus(
  * A free-spin round without building any objects, from `roundUnits` already won and
  * `award` spins. Used by the calibration and the RTP test.
  */
-export function simulateFeature(rng: Rng, roundUnits: number, award: number, engine: Engine = engineFor()): { units: number; capped: boolean; freeSpins: number; level: number } {
+export function simulateFeature(
+  rng: Rng,
+  roundUnits: number,
+  award: number,
+  engine: Engine = engineFor(),
+): { units: number; capped: boolean; freeSpins: number; level: number } {
   const { config } = engine
   const state = { awarded: award, left: award, wilds: 0, level: 0 }
   let units = 0
@@ -173,7 +182,11 @@ export function simulateFeature(rng: Rng, roundUnits: number, award: number, eng
  * The same round without building any objects: total win in units and whether the
  * feature ran. Must match `spin()` draw for draw.
  */
-export function simulateRound(rng: Rng, ante: boolean, engine: Engine = engineFor()): { units: number; triggered: boolean; capped: boolean; freeSpins: number } {
+export function simulateRound(
+  rng: Rng,
+  ante: boolean,
+  engine: Engine = engineFor(),
+): { units: number; triggered: boolean; capped: boolean; freeSpins: number } {
   const paid = engine.spin(rng, ante ? 'ante' : 'base', 0, 0, false)
   const award = paid.capped ? 0 : triggerAward(paid.scatters, engine.config)
   if (!award) return { units: paid.units, triggered: false, capped: paid.capped, freeSpins: 0 }

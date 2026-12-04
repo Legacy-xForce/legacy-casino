@@ -1,10 +1,4 @@
-import type {
-  ActivityEvent,
-  PokerTable,
-  Seat,
-  User,
-  UserId,
-} from '@/types'
+import type { ActivityEvent, PokerTable, Seat, User, UserId } from '@/types'
 
 export const USERS: User[] = [
   { id: 'u-you', username: 'you', displayName: 'You', color: '#10b981', isYou: true },
@@ -35,15 +29,82 @@ const now = Date.now()
 const mins = (n: number) => now - n * 60_000
 
 export const ACTIVITY: ActivityEvent[] = [
-  { id: 'a1', kind: 'BIG_WIN', userId: 'u-elia', title: 'Elia hit Crazy Time 50×', detail: 'Crazy Time bonus · 24,000 chips', multiplier: 50, createdAt: mins(3) },
-  { id: 'a2', kind: 'BLACKJACK_WIN', userId: 'u-giulia', title: 'Giulia won a 7-card 21', detail: 'Table 2 · +2,250 chips', createdAt: mins(9) },
-  { id: 'a3', kind: 'MARKET_CREATED', userId: 'u-davide', title: 'Davide opened a new market', detail: 'Weekly step leader', createdAt: mins(24) },
-  { id: 'a4', kind: 'SLOT_WIN', userId: 'u-sara', title: 'Sara hit the jackpot', detail: 'Esqueleto Explosivo · 1,840 chips', multiplier: 18, createdAt: mins(38) },
-  { id: 'a4r', kind: 'ROULETTE_WIN', userId: 'u-tom', title: 'Tom hit a straight up', detail: 'Roulette · 17 · +3,500 chips', multiplier: 36, createdAt: mins(44) },
-  { id: 'a5', kind: 'MARKET_RESOLVED', userId: 'u-anna', title: 'Market resolved', detail: 'Anna finished the book → YES', createdAt: mins(62) },
-  { id: 'a6', kind: 'POKER_WIN', userId: 'u-marco', title: 'Marco took a 10-player pot', detail: 'Poker table 1 · +8,400 chips', createdAt: mins(87) },
-  { id: 'a7', kind: 'DAILY_CLAIM', userId: 'u-nora', title: 'Nora claimed the daily drop', detail: '1,000 chips · 6 day streak', createdAt: mins(140) },
-  { id: 'a8', kind: 'BIG_WIN', userId: 'u-you', title: 'You hit a 22× multiplier', detail: 'Crazy Time · 11,000 chips', multiplier: 22, createdAt: mins(190) },
+  {
+    id: 'a1',
+    kind: 'BIG_WIN',
+    userId: 'u-elia',
+    title: 'Elia hit Crazy Time 50×',
+    detail: 'Crazy Time bonus · 24,000 chips',
+    multiplier: 50,
+    createdAt: mins(3),
+  },
+  {
+    id: 'a2',
+    kind: 'BLACKJACK_WIN',
+    userId: 'u-giulia',
+    title: 'Giulia won a 7-card 21',
+    detail: 'Table 2 · +2,250 chips',
+    createdAt: mins(9),
+  },
+  {
+    id: 'a3',
+    kind: 'MARKET_CREATED',
+    userId: 'u-davide',
+    title: 'Davide opened a new market',
+    detail: 'Weekly step leader',
+    createdAt: mins(24),
+  },
+  {
+    id: 'a4',
+    kind: 'SLOT_WIN',
+    userId: 'u-sara',
+    title: 'Sara hit the jackpot',
+    detail: 'Esqueleto Explosivo · 1,840 chips',
+    multiplier: 18,
+    createdAt: mins(38),
+  },
+  {
+    id: 'a4r',
+    kind: 'ROULETTE_WIN',
+    userId: 'u-tom',
+    title: 'Tom hit a straight up',
+    detail: 'Roulette · 17 · +3,500 chips',
+    multiplier: 36,
+    createdAt: mins(44),
+  },
+  {
+    id: 'a5',
+    kind: 'MARKET_RESOLVED',
+    userId: 'u-anna',
+    title: 'Market resolved',
+    detail: 'Anna finished the book → YES',
+    createdAt: mins(62),
+  },
+  {
+    id: 'a6',
+    kind: 'POKER_WIN',
+    userId: 'u-marco',
+    title: 'Marco took a 10-player pot',
+    detail: 'Poker table 1 · +8,400 chips',
+    createdAt: mins(87),
+  },
+  {
+    id: 'a7',
+    kind: 'DAILY_CLAIM',
+    userId: 'u-nora',
+    title: 'Nora claimed the daily drop',
+    detail: '1,000 chips · 6 day streak',
+    createdAt: mins(140),
+  },
+  {
+    id: 'a8',
+    kind: 'BIG_WIN',
+    userId: 'u-you',
+    title: 'You hit a 22× multiplier',
+    detail: 'Crazy Time · 11,000 chips',
+    multiplier: 22,
+    createdAt: mins(190),
+  },
 ]
 
 export const LOBBY_CHAT = [
@@ -79,7 +140,27 @@ function pokerSeats(filled: number[], overrides: Record<number, UserId> = {}, st
 }
 
 export const POKER_TABLES: PokerTable[] = [
-  { id: 'p1', name: 'Table 1 · Main game', blinds: '5 / 10', seats: pokerSeats([0, 2, 3, 5, 7, 9], { 0: 'u-you' }, { 2: 1460, 3: 820, 5: 1210, 7: 990, 9: 640 }), pot: 95, phase: 'FLOP', board: [], buttonIndex: 3, toActIndex: 7 },
-  { id: 'p2', name: 'Table 2 · Casual', blinds: '5 / 10', seats: pokerSeats([1, 4, 6]), pot: 340, phase: 'PREFLOP', board: [], buttonIndex: 1, toActIndex: 4 },
+  {
+    id: 'p1',
+    name: 'Table 1 · Main game',
+    blinds: '5 / 10',
+    seats: pokerSeats([0, 2, 3, 5, 7, 9], { 0: 'u-you' }, { 2: 1460, 3: 820, 5: 1210, 7: 990, 9: 640 }),
+    pot: 95,
+    phase: 'FLOP',
+    board: [],
+    buttonIndex: 3,
+    toActIndex: 7,
+  },
+  {
+    id: 'p2',
+    name: 'Table 2 · Casual',
+    blinds: '5 / 10',
+    seats: pokerSeats([1, 4, 6]),
+    pot: 340,
+    phase: 'PREFLOP',
+    board: [],
+    buttonIndex: 1,
+    toActIndex: 4,
+  },
   { id: 'p3', name: 'Table 3 · Just opened', blinds: '5 / 10', seats: pokerSeats([]), pot: 0, phase: 'WAITING', board: [], buttonIndex: 0 },
 ]

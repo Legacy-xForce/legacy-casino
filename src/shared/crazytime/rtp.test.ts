@@ -5,8 +5,7 @@ import { CRAZY_SPOTS, TOP_SLOT_SPOTS, type BonusKind } from './config'
 import { topSlotSpin } from './resolve'
 import { baseDistribution, spotReturns } from './rtp'
 
-const mean = (spot: Parameters<typeof baseDistribution>[0]) =>
-  [...baseDistribution(spot)].reduce((sum, [value, p]) => sum + value * p, 0)
+const mean = (spot: Parameters<typeof baseDistribution>[0]) => [...baseDistribution(spot)].reduce((sum, [value, p]) => sum + value * p, 0)
 
 describe('return per spot', () => {
   it('has distributions that sum to one', () => {

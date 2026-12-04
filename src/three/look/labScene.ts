@@ -125,7 +125,9 @@ export function createLabScene(context: StageContext): LabScene {
     scene.environmentIntensity = params.environmentIntensity
 
     // --- Floor and room
-    floor = bag.track(new ReflectiveFloor({ size: [36, 36], resolution: s.reflectionSize, roughness: 0.3, blur: params.floorBlur, specular: 0.08 }))
+    floor = bag.track(
+      new ReflectiveFloor({ size: [36, 36], resolution: s.reflectionSize, roughness: 0.3, blur: params.floorBlur, specular: 0.08 }),
+    )
     scene.add(floor)
 
     const wallMaterial = bag.track(materials.lacquer({ color: 0x080706, clearcoatRoughness: 0.2, repeat: 3 }))
@@ -158,7 +160,16 @@ export function createLabScene(context: StageContext): LabScene {
     const hubShape = new Shape()
     hubShape.absarc(0, 0, 0.4, 0, Math.PI, false)
     hubShape.closePath()
-    rays.push(new ExtrudeGeometry(hubShape, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 3, curveSegments: 48 }))
+    rays.push(
+      new ExtrudeGeometry(hubShape, {
+        depth: 0.03,
+        bevelEnabled: true,
+        bevelThickness: 0.01,
+        bevelSize: 0.01,
+        bevelSegments: 3,
+        curveSegments: 48,
+      }),
+    )
     const fanGeometry = bag.track(mergeGeometries(rays)!)
     rays.forEach((g) => g.dispose())
     // UVs span the fan's bounding square, so the radial brush map is centred on the hub.
@@ -193,10 +204,24 @@ export function createLabScene(context: StageContext): LabScene {
     kick.position.y = 0.04
     scene.add(kick)
     // A brass band just under the top edge (it stands 5 mm proud of the faces).
-    const trim = new Mesh(bag.track(new RoundedBoxGeometry(4.41, 0.016, 1.26, 2, 0.006)), bag.track(materials.brass({ brushed: 'linear', repeat: 6, roughness: 0.3 })))
+    const trim = new Mesh(
+      bag.track(new RoundedBoxGeometry(4.41, 0.016, 1.26, 2, 0.006)),
+      bag.track(materials.brass({ brushed: 'linear', repeat: 6, roughness: 0.3 })),
+    )
     trim.position.y = PLINTH_TOP - 0.035
     scene.add(trim)
-    neon = bag.track(new GlowTube({ points: [[-2.08, 0.03, 0.56], [2.08, 0.03, 0.56]], radius: 0.004, color: palette.bulb, intensity: 1.1, segments: 8 }))
+    neon = bag.track(
+      new GlowTube({
+        points: [
+          [-2.08, 0.03, 0.56],
+          [2.08, 0.03, 0.56],
+        ],
+        radius: 0.004,
+        color: palette.bulb,
+        intensity: 1.1,
+        segments: 8,
+      }),
+    )
     scene.add(neon)
 
     // LED marquee inset in the plinth's front face.
@@ -225,12 +250,18 @@ export function createLabScene(context: StageContext): LabScene {
     )
     ledStrip.position.set(0, 0.29, 0.626)
     scene.add(ledStrip)
-    const ledBezel = new Mesh(bag.track(new RoundedBoxGeometry(2.7, 0.19, 0.01, 2, 0.004)), bag.track(materials.smokedGlass({ opacity: 0.5 })))
+    const ledBezel = new Mesh(
+      bag.track(new RoundedBoxGeometry(2.7, 0.19, 0.01, 2, 0.004)),
+      bag.track(materials.smokedGlass({ opacity: 0.5 })),
+    )
     ledBezel.position.set(0, 0.29, 0.631)
     scene.add(ledBezel)
 
     // --- 1. Smoked glass block with a chrome sphere inside.
-    const glass = new Mesh(bag.track(new RoundedBoxGeometry(0.62, 0.62, 0.62, 5, 0.035)), bag.track(materials.smokedGlass({ opacity: 0.28 })))
+    const glass = new Mesh(
+      bag.track(new RoundedBoxGeometry(0.62, 0.62, 0.62, 5, 0.035)),
+      bag.track(materials.smokedGlass({ opacity: 0.28 })),
+    )
     glass.position.set(-1.5, PLINTH_TOP + 0.31, 0.05)
     glass.rotation.y = 0.5
     glass.renderOrder = 2
@@ -317,7 +348,15 @@ export function createLabScene(context: StageContext): LabScene {
     anchorPoints.push({ id: 'brass', position: new Vector3(1.5, 0.0, 0.95) })
 
     // --- Light: warm key pool over the felt, cool rim strip behind, beam.
-    key = keyLight(s, { position: [-0.3, 4.4, 1.4], target: [-0.3, PLINTH_TOP, 0], intensity: params.keyIntensity, angle: 0.62, penumbra: 0.9, near: 2, far: 8 })
+    key = keyLight(s, {
+      position: [-0.3, 4.4, 1.4],
+      target: [-0.3, PLINTH_TOP, 0],
+      intensity: params.keyIntensity,
+      angle: 0.62,
+      penumbra: 0.9,
+      near: 2,
+      far: 8,
+    })
     scene.add(key, key.target)
     rim = areaLight({ position: [0, 2.6, -1.4], target: [0, 0.4, 0.6], width: 5, height: 0.25, intensity: params.rimIntensity })
     scene.add(rim)
@@ -326,10 +365,14 @@ export function createLabScene(context: StageContext): LabScene {
     scene.add(beam)
 
     // --- Soft contact shadows on the plinth top (static: rendered once).
-    shadows = bag.track(new ContactShadows({ size: [4.4, 1.25], resolution: s.contactShadowSize * 2, height: 0.6, blur: 2.5, darkness: 1.6, opacity: 0.9 }))
+    shadows = bag.track(
+      new ContactShadows({ size: [4.4, 1.25], resolution: s.contactShadowSize * 2, height: 0.6, blur: 2.5, darkness: 1.6, opacity: 0.9 }),
+    )
     shadows.position.y = PLINTH_TOP + 0.001
     scene.add(shadows)
-    const floorShadows = bag.track(new ContactShadows({ size: [6, 3], resolution: s.contactShadowSize, height: 0.6, blur: 4, darkness: 1.2, opacity: 0.8 }))
+    const floorShadows = bag.track(
+      new ContactShadows({ size: [6, 3], resolution: s.contactShadowSize, height: 0.6, blur: 4, darkness: 1.2, opacity: 0.8 }),
+    )
     floorShadows.position.y = 0.002
     scene.add(floorShadows)
 

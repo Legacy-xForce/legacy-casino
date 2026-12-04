@@ -23,7 +23,10 @@ function parseColor(value: string): Rgba {
   if (v.startsWith('#')) return parseHex(v)
   const m = v.match(/rgba?\(([^)]+)\)/)
   if (!m) throw new Error(`Unsupported colour: ${v}`)
-  const parts = m[1]!.split(/[\s,/]+/).filter(Boolean).map(Number)
+  const parts = m[1]!
+    .split(/[\s,/]+/)
+    .filter(Boolean)
+    .map(Number)
   return [parts[0]!, parts[1]!, parts[2]!, parts[3] ?? 1]
 }
 

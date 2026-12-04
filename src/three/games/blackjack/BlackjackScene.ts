@@ -13,7 +13,18 @@
  *   identity never reaches this scene until the snapshot reveals it.
  * Cosmetic randomness (stack lean) is seeded from the round and hand ids.
  */
-import { Color, Fog, HemisphereLight, Mesh, PerspectiveCamera, RingGeometry, Scene, Vector3, type RectAreaLight, type SpotLight } from 'three'
+import {
+  Color,
+  Fog,
+  HemisphereLight,
+  Mesh,
+  PerspectiveCamera,
+  RingGeometry,
+  Scene,
+  Vector3,
+  type RectAreaLight,
+  type SpotLight,
+} from 'three'
 import { sfx, type SfxName, type SfxOptions } from '@/audio'
 import { isHidden } from '@/shared/cards'
 import type { BlackjackEvent, BlackjackSnapshot } from '@/shared/blackjack/events'
@@ -139,7 +150,15 @@ function lerpAngle(a: number, b: number, t: number) {
   const d = ((((b - a) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI
   return a + d * t
 }
-const poseOf = (x: number, y: number, z: number, yaw: number, down: boolean): Pose => ({ x, y, z, yaw, tilt: down ? Math.PI : 0, pitch: 0, bend: 0 })
+const poseOf = (x: number, y: number, z: number, yaw: number, down: boolean): Pose => ({
+  x,
+  y,
+  z,
+  yaw,
+  tilt: down ? Math.PI : 0,
+  pitch: 0,
+  bend: 0,
+})
 const SHOE_POSE: Pose = { ...poseOf(SHOE_MOUTH.x, SHOE_MOUTH.y, SHOE_MOUTH.z, SHOE.yaw, true), pitch: -0.2 }
 
 function chipColumns(amount: number): number[][] {
@@ -220,7 +239,17 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
     scene.environmentIntensity = 0.5
     scene.add(new HemisphereLight(0x8a7cff, 0x2a0e30, 0.7))
 
-    floor = bag.track(new ReflectiveFloor({ size: [30, 30], resolution: s.reflectionSize, roughness: 0.1, blur: 0.22, minReflectance: 0.06, specular: 0.08, color: 0x050309 }))
+    floor = bag.track(
+      new ReflectiveFloor({
+        size: [30, 30],
+        resolution: s.reflectionSize,
+        roughness: 0.1,
+        blur: 0.22,
+        minReflectance: 0.06,
+        specular: 0.08,
+        color: 0x050309,
+      }),
+    )
     scene.add(floor)
     hall = buildHall(bag, { envMap: env })
     hall.group.position.set(0, 0, 0.6)
@@ -230,7 +259,10 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
     table = buildHeroTable(bag, { envMap: env, detail })
     scene.add(table.group)
 
-    const room: NeonStroke[] = hall.strokes.map((stroke) => ({ ...stroke, points: stroke.points?.map((p) => (Array.isArray(p) ? ([p[0], p[1], p[2] + 0.6] as const) : p)) }))
+    const room: NeonStroke[] = hall.strokes.map((stroke) => ({
+      ...stroke,
+      points: stroke.points?.map((p) => (Array.isArray(p) ? ([p[0], p[1], p[2] + 0.6] as const) : p)),
+    }))
     neon = new NeonSet(bag, [...room, ...table.strokes])
     neon.setGroup(NEON_ROOM, 0.3)
     neon.setGroup(1, 0.75)
@@ -250,15 +282,33 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
     scene.add(ring)
 
     // A warm-white pendant over the felt, violet and cyan rims, the hall's glow behind.
-    keyLamp = keyLight(s, { position: [0.25, 3.1, 0.9], target: [0, FELT_Y, 0.25], intensity: 30, angle: 0.62, penumbra: 0.75, near: 1.2, far: 6, color: 0xfff1e6 })
+    keyLamp = keyLight(s, {
+      position: [0.25, 3.1, 0.9],
+      target: [0, FELT_Y, 0.25],
+      intensity: 30,
+      angle: 0.62,
+      penumbra: 0.75,
+      near: 1.2,
+      far: 6,
+      color: 0xfff1e6,
+    })
     scene.add(keyLamp, keyLamp.target)
     rims = [
-      areaLight({ position: [-2.2, 1.9, -0.8], target: [0, FELT_Y, 0.2], width: 0.4, height: 2.2, color: palette.studioMagenta, intensity: 4 }),
+      areaLight({
+        position: [-2.2, 1.9, -0.8],
+        target: [0, FELT_Y, 0.2],
+        width: 0.4,
+        height: 2.2,
+        color: palette.studioMagenta,
+        intensity: 4,
+      }),
       areaLight({ position: [2.2, 1.9, -0.8], target: [0, FELT_Y, 0.2], width: 0.4, height: 2.2, color: palette.studioCyan, intensity: 4 }),
     ]
     scene.add(...rims)
 
-    felt = bag.track(new ContactShadows({ size: [2.4, 1.5], resolution: s.contactShadowSize, height: 0.12, blur: 2.2, darkness: 1.8, opacity: 0.8 }))
+    felt = bag.track(
+      new ContactShadows({ size: [2.4, 1.5], resolution: s.contactShadowSize, height: 0.12, blur: 2.2, darkness: 1.8, opacity: 0.8 }),
+    )
     felt.position.set(0, FELT_Y + 0.0001, 0.42)
     scene.add(felt)
   }
@@ -278,7 +328,10 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
     snap.dealer.cards.forEach((card, k) => {
       const spot = dealerCard(k)
       const hidden = isHidden(card)
-      out.cards.set(card.id, { face: hidden ? null : { rank: card.rank, suit: card.suit }, pose: poseOf(spot.x, spot.y, spot.z, spot.yaw, hidden) })
+      out.cards.set(card.id, {
+        face: hidden ? null : { rank: card.rank, suit: card.suit },
+        pose: poseOf(spot.x, spot.y, spot.z, spot.yaw, hidden),
+      })
       onTable += 1
     })
     out.anchors.push({ id: 'dealer', position: DEALER_BADGE.clone() })
@@ -289,9 +342,11 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
       out.anchors.push({ id: `seat:${seat.seat}`, position: f.edge.clone().setY(FELT_Y + 0.07) })
       const n = seat.hands.length
       const stack = (key: string, amount: number, at: Vector3, seed: string) => {
-        if (amount > 0) out.stacks.set(key, { amount, at: { x: at.x, y: FELT_Y, z: at.z }, rx: f.right.x, rz: f.right.z, seed, seat: seat.seat })
+        if (amount > 0)
+          out.stacks.set(key, { amount, at: { x: at.x, y: FELT_Y, z: at.z }, rx: f.right.x, rz: f.right.z, seed, seat: seat.seat })
       }
-      if (!n && seat.isYou && seat.baseBet > 0 && (snap.phase === 'WAITING_FOR_BETS' || seat.playing)) stack(`bet:${seat.seat}:0`, seat.baseBet, handBet(seat.seat, 0, 1), `${snap.roundId}:${seat.seat}`)
+      if (!n && seat.isYou && seat.baseBet > 0 && (snap.phase === 'WAITING_FOR_BETS' || seat.playing))
+        stack(`bet:${seat.seat}:0`, seat.baseBet, handBet(seat.seat, 0, 1), `${snap.roundId}:${seat.seat}`)
       seat.hands.forEach((hand, i) => {
         hand.cards.forEach((card, k) => {
           const spot = handCard(seat.seat, i, n, k, hand.doubled && k === 2)
@@ -307,16 +362,29 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
         const seed = `${snap.roundId}:${hand.id}`
         if (!collected) {
           stack(key, hand.doubled ? hand.bet / 2 : hand.bet, at, seed)
-          if (hand.doubled) stack(`dbl:${hand.id}`, hand.bet / 2, at.clone().addScaledVector(f.out, -0.046).addScaledVector(f.right, 0.012), `${seed}:d`)
+          if (hand.doubled)
+            stack(`dbl:${hand.id}`, hand.bet / 2, at.clone().addScaledVector(f.out, -0.046).addScaledVector(f.right, 0.012), `${seed}:d`)
         }
         const won = hand.outcome === 'win' || hand.outcome === 'blackjack' || hand.outcome === 'even-money'
-        if (won && hand.paid) stack(`pay:${hand.id}`, hand.paid - hand.bet, at.clone().addScaledVector(f.out, 0.045).addScaledVector(f.right, -0.014), `${seed}:p`)
+        if (won && hand.paid)
+          stack(
+            `pay:${hand.id}`,
+            hand.paid - hand.bet,
+            at.clone().addScaledVector(f.out, 0.045).addScaledVector(f.right, -0.014),
+            `${seed}:p`,
+          )
       })
       // Insurance sits on the insurance line until the dealer's peek settles it.
       const ins = insurance.get(seat.seat) ?? (natural && snap.phase === 'PAYOUT' ? 'paid' : undefined)
       if (seat.insurance > 0 && ins !== 'lost' && (snap.phase === 'INSURANCE' || natural || ins === 'paid')) {
         stack(`ins:${seat.seat}`, seat.insurance, f.insurance, `${snap.roundId}:${seat.seat}:i`)
-        if (ins === 'paid') stack(`inspay:${seat.seat}`, seat.insurance * 2, f.insurance.clone().addScaledVector(f.right, -0.044), `${snap.roundId}:${seat.seat}:ip`)
+        if (ins === 'paid')
+          stack(
+            `inspay:${seat.seat}`,
+            seat.insurance * 2,
+            f.insurance.clone().addScaledVector(f.right, -0.044),
+            `${snap.roundId}:${seat.seat}:ip`,
+          )
       }
     }
     out.discard = Math.max(0, snap.shoe.size - snap.shoe.remaining - onTable)
@@ -403,10 +471,14 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
     if (sweep) {
       tl.call(() => play('card-slide', { volume: 0.7 }), [], 0.15)
       tl.call(() => play('card-slide', { volume: 0.5, rate: 0.9 }), [], 0.15 + sweep * 0.035)
-      tl.call(() => {
-        discardShown = next.discard
-        table.setDiscard(discardShown)
-      }, [], 0.15 + sweep * 0.035 + 0.5)
+      tl.call(
+        () => {
+          discardShown = next.discard
+          table.setDiscard(discardShown)
+        },
+        [],
+        0.15 + sweep * 0.035 + 0.5,
+      )
     }
     // ---- Cards arriving, turning over, or shifting.
     let dealt = 0
@@ -456,7 +528,7 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
     for (const [key, item] of stacks) {
       const target = next.stacks.get(key)
       if (target) continue
-      const dest = toRack ? { ...RACK_TOP, x: RACK_TOP.x + (item.at.x > 0 ? 0.12 : -0.12) } : SEAT_FRAMES[item.seat]?.edge ?? RACK_TOP
+      const dest = toRack ? { ...RACK_TOP, x: RACK_TOP.x + (item.at.x > 0 ? 0.12 : -0.12) } : (SEAT_FRAMES[item.seat]?.edge ?? RACK_TOP)
       const at = 0.1 + chipsOut * 0.05
       stackMotion(tl, item, { ...item.at }, { x: dest.x, y: dest.y, z: dest.z }, at, 0.55, true)
       tl.call(() => play(toRack ? 'chip-collect' : 'chip-stack', { pan: panOf(item.at.x), volume: 0.7 }), [], at + (toRack ? 0.35 : 0))
@@ -467,7 +539,9 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
       const item = stacks.get(key)
       if (!item) {
         const payout = key.startsWith('pay:') || key.startsWith('inspay:')
-        const fromSpot = payout ? { ...RACK_TOP, x: RACK_TOP.x + (target.at.x > 0 ? 0.12 : -0.12) } : SEAT_FRAMES[target.seat]?.edge ?? RACK_TOP
+        const fromSpot = payout
+          ? { ...RACK_TOP, x: RACK_TOP.x + (target.at.x > 0 ? 0.12 : -0.12) }
+          : (SEAT_FRAMES[target.seat]?.edge ?? RACK_TOP)
         const fresh: StackItem = { key, ...target, at: { x: fromSpot.x, y: fromSpot.y, z: fromSpot.z }, motion: null }
         stacks.set(key, fresh)
         const at = 0.05 + chipsIn * 0.08
@@ -518,7 +592,13 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
         // Lift the far edge (a peek), then turn the card over toward the players.
         const lift = Math.sin(Math.PI * clamp01(t / 0.35)) * 0.32 * (t < 0.35 ? 1 : 0)
         const f = ease.inOut(clamp01((t - 0.3) / 0.7))
-        pose = { ...b, tilt: lerp(a.tilt, b.tilt, f), pitch: lift, y: b.y + Math.sin(Math.PI * f) * 0.012, bend: Math.sin(Math.PI * f) * 0.002 }
+        pose = {
+          ...b,
+          tilt: lerp(a.tilt, b.tilt, f),
+          pitch: lift,
+          y: b.y + Math.sin(Math.PI * f) * 0.012,
+          bend: Math.sin(Math.PI * f) * 0.002,
+        }
       } else if (m.kind === 'peek') {
         pose = { ...b, pitch: Math.sin(Math.PI * t) ** 2 * 0.26, bend: Math.sin(Math.PI * t) * 0.0012 }
       } else if (m.kind === 'sweep') {
@@ -534,7 +614,14 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
         }
       } else {
         const e = ease.inOut(t)
-        pose = { ...b, x: lerp(a.x, b.x, e), z: lerp(a.z, b.z, e), y: lerp(a.y, b.y, e) + Math.sin(Math.PI * t) * 0.006, yaw: lerpAngle(a.yaw, b.yaw, e), tilt: lerp(a.tilt, b.tilt, e) }
+        pose = {
+          ...b,
+          x: lerp(a.x, b.x, e),
+          z: lerp(a.z, b.z, e),
+          y: lerp(a.y, b.y, e) + Math.sin(Math.PI * t) * 0.006,
+          yaw: lerpAngle(a.yaw, b.yaw, e),
+          tilt: lerp(a.tilt, b.tilt, e),
+        }
       }
     }
     // Keep a turning or lifted card clear of the felt.
@@ -558,7 +645,11 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
         if (m.remove && t >= 1) continue
         const e = ease.inOut(t)
         const dist = Math.hypot(m.to.x - m.from.x, m.to.z - m.from.z)
-        at = { x: lerp(m.from.x, m.to.x, e), z: lerp(m.from.z, m.to.z, e), y: lerp(m.from.y, m.to.y, e) + Math.sin(Math.PI * t) * (0.01 + dist * 0.06) }
+        at = {
+          x: lerp(m.from.x, m.to.x, e),
+          z: lerp(m.from.z, m.to.z, e),
+          y: lerp(m.from.y, m.to.y, e) + Math.sin(Math.PI * t) * (0.01 + dist * 0.06),
+        }
       }
       const columns = chipColumns(item.amount)
       columns.forEach((column, c) => {
@@ -569,7 +660,15 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
           let j = k
           while (j < column.length && column[j] === column[k]) j += 1
           // ChipStacks lifts each stack 0.8 mm off its base; only the first run sits on the felt.
-          chipList.push({ x: at.x + item.rx * off, y: k ? y - 0.0008 : y, z: at.z + item.rz * off, count: j - k, color: column[k]!, seed: `${item.seed}:${c}:${k}`, mess: 0.18 })
+          chipList.push({
+            x: at.x + item.rx * off,
+            y: k ? y - 0.0008 : y,
+            z: at.z + item.rz * off,
+            count: j - k,
+            color: column[k]!,
+            seed: `${item.seed}:${c}:${k}`,
+            mess: 0.18,
+          })
           y += (j - k) * CHIP.height
           k = j
         }
@@ -610,12 +709,18 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
   function focusFor(event: BlackjackEvent | null, snap: BlackjackSnapshot) {
     if (event) {
       if (event.type === 'turn') return { kind: 'hand' as const, seat: event.seat, handId: event.handId, mine: event.seat === yourSeat }
-      if (event.type === 'hole-revealed' || event.type === 'dealer-done' || (event.type === 'card-dealt' && !('seat' in event) && snap.phase === 'DEALER_TURN')) return { kind: 'dealer' as const }
+      if (
+        event.type === 'hole-revealed' ||
+        event.type === 'dealer-done' ||
+        (event.type === 'card-dealt' && !('seat' in event) && snap.phase === 'DEALER_TURN')
+      )
+        return { kind: 'dealer' as const }
       if (event.type === 'round-end' || event.type === 'table-cleared' || event.type === 'round-start') return { kind: 'table' as const }
       return focus
     }
     const turn = snap.turn
-    if (turn?.kind === 'play' && turn.handId) return { kind: 'hand' as const, seat: turn.seat, handId: turn.handId, mine: turn.seat === yourSeat }
+    if (turn?.kind === 'play' && turn.handId)
+      return { kind: 'hand' as const, seat: turn.seat, handId: turn.handId, mine: turn.seat === yourSeat }
     if (snap.phase === 'DEALER_TURN') return { kind: 'dealer' as const }
     return { kind: 'table' as const }
   }
@@ -645,11 +750,19 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
 
   function sounds(tl: Timeline, event: BlackjackEvent, snap: BlackjackSnapshot) {
     if (event.type === 'shuffle') {
-      for (let k = 0; k < 6; k += 1) tl.call(() => play('card-slide', { rate: 0.8 + k * 0.06, volume: 0.5, pan: panOf(SHOE.x) }), [], k * 0.09)
+      for (let k = 0; k < 6; k += 1)
+        tl.call(() => play('card-slide', { rate: 0.8 + k * 0.06, volume: 0.5, pan: panOf(SHOE.x) }), [], k * 0.09)
     } else if (event.type === 'turn' && event.seat === yourSeat) {
       tl.call(() => play('turn-alert', { volume: 0.6 }), [], 0.05)
     } else if (event.type === 'hand-settled' && event.seat === yourSeat) {
-      const name: SfxName | null = event.outcome === 'blackjack' ? 'win-big' : event.outcome === 'win' || event.outcome === 'even-money' ? 'win-small' : event.outcome === 'push' ? null : 'lose'
+      const name: SfxName | null =
+        event.outcome === 'blackjack'
+          ? 'win-big'
+          : event.outcome === 'win' || event.outcome === 'even-money'
+            ? 'win-small'
+            : event.outcome === 'push'
+              ? null
+              : 'lose'
       if (name) tl.call(() => play(name, { volume: name === 'lose' ? 0.5 : 0.8 }), [], 0.4)
       if (event.outcome === 'blackjack') tl.call(() => context.emit({ type: 'blackjack', seat: event.seat, handId: event.handId }), [], 0.4)
     }
@@ -773,12 +886,18 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
         new Vector3(0.12, FELT_Y, DEALER_Z - 0.06),
       )
       // Betting: back far enough to show the rack and the shoe as well.
-      fit([...points, new Vector3(-0.3, FELT_Y + 0.04, -0.2), new Vector3(0.3, FELT_Y + 0.04, -0.2)], viewDir(0.95, yourYaw() * 0.8), fov(), basePose)
+      fit(
+        [...points, new Vector3(-0.3, FELT_Y + 0.04, -0.2), new Vector3(0.3, FELT_Y + 0.04, -0.2)],
+        viewDir(0.95, yourYaw() * 0.8),
+        fov(),
+        basePose,
+      )
       fit(points, viewDir(0.95, yourYaw() * 0.8), fov(), roundPose)
     } else {
       for (const s of SEAT_FRAMES) points.push(s.edge.clone().setY(FELT_Y + 0.1), s.cards.clone().addScaledVector(s.out, -0.06))
       points.push(new Vector3(0.55, FELT_Y + 0.1, -0.14), new Vector3(-0.55, FELT_Y + 0.05, -0.14), new Vector3(0, FELT_Y + 0.05, -0.22))
-      if (shot === 'hero') points.push(new Vector3(-1.15, FELT_Y, -0.3), new Vector3(1.15, FELT_Y, -0.3), new Vector3(0, FELT_Y + 0.3, -0.3))
+      if (shot === 'hero')
+        points.push(new Vector3(-1.15, FELT_Y, -0.3), new Vector3(1.15, FELT_Y, -0.3), new Vector3(0, FELT_Y + 0.3, -0.3))
       fit(points, viewDir(shot === 'hero' ? 0.5 : 0.68, yourYaw() * 0.25), fov(), basePose)
       const inner: Vector3[] = []
       for (const s of SEAT_FRAMES) inner.push(s.circle.clone().addScaledVector(s.out, 0.08), s.cards.clone().addScaledVector(s.out, -0.06))
@@ -805,7 +924,10 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
     if (focus.kind === 'hand') {
       const seat = snap.seats.find((s) => s.seat === (focus as { seat: number }).seat)
       const hands = seat?.hands ?? []
-      const index = Math.max(0, hands.findIndex((h) => h.id === (focus as { handId: string }).handId))
+      const index = Math.max(
+        0,
+        hands.findIndex((h) => h.id === (focus as { handId: string }).handId),
+      )
       const n = Math.max(1, hands.length)
       const seatNo = (focus as { seat: number }).seat
       const f = SEAT_FRAMES[seatNo] ?? SEAT_FRAMES[2]!
@@ -820,7 +942,12 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
       )
       fit(points, viewDir(portrait ? 1.0 : 0.82, (Math.PI / 2 - f.angle) * (portrait ? 0.8 : 0.45)), fov(), focusPose)
     } else if (focus.kind === 'dealer') {
-      points.push(new Vector3(-0.36, FELT_Y, DEALER_Z + 0.1), new Vector3(0.2, FELT_Y, DEALER_Z + 0.1), new Vector3(-0.36, FELT_Y, DEALER_Z - 0.06), new Vector3(0.2, FELT_Y, DEALER_Z - 0.06))
+      points.push(
+        new Vector3(-0.36, FELT_Y, DEALER_Z + 0.1),
+        new Vector3(0.2, FELT_Y, DEALER_Z + 0.1),
+        new Vector3(-0.36, FELT_Y, DEALER_Z - 0.06),
+        new Vector3(0.2, FELT_Y, DEALER_Z - 0.06),
+      )
       if (!portrait) points.push(SEAT_FRAMES[yourSeat]!.cards.clone())
       fit(points, viewDir(portrait ? 1.0 : 0.85, yourYaw() * 0.3), fov(), focusPose)
     } else {
@@ -855,7 +982,11 @@ export function createBlackjackScene(context: StageContext): BlackjackScene {
       const loader = new AssetLoader(onProgress)
       await loader.track(async () => {
         if (typeof document !== 'undefined' && document.fonts) {
-          await Promise.all([document.fonts.load(`700 98px "Jost Variable"`), document.fonts.load(`italic 700 150px "Jost Variable"`), document.fonts.load(`500 42px "Jost Variable"`)]).catch(() => undefined)
+          await Promise.all([
+            document.fonts.load(`700 98px "Jost Variable"`),
+            document.fonts.load(`italic 700 150px "Jost Variable"`),
+            document.fonts.load(`500 42px "Jost Variable"`),
+          ]).catch(() => undefined)
         }
       }, 1)
       await loader.run(() => build(), 3)

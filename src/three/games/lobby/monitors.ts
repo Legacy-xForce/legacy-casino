@@ -183,7 +183,16 @@ export function buildMonitors(
     const map = bag.track(canvasTexture(canvas, { anisotropy: 12 }))
     // Lit from within, with a glossy face that still catches the room.
     const material = bag.track(
-      new MeshStandardMaterial({ name: `monitor-screen-${id}`, color: 0x000000, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: GLOW.rest, roughness: 0.16, metalness: 0, fog: false }),
+      new MeshStandardMaterial({
+        name: `monitor-screen-${id}`,
+        color: 0x000000,
+        emissive: 0xffffff,
+        emissiveMap: map,
+        emissiveIntensity: GLOW.rest,
+        roughness: 0.16,
+        metalness: 0,
+        fog: false,
+      }),
     )
     material.envMap = options.envMap
     material.envMapIntensity = 0.35

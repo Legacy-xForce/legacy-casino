@@ -224,7 +224,14 @@ function wedgeGeometry(): BufferGeometry {
   for (let k = 0; k <= steps; k += 1) shape.lineTo(...p(r1, -da(r1) + (2 * da(r1) * k) / steps).toArray())
   for (let k = steps; k >= 0; k -= 1) shape.lineTo(...p(r0, -da(r0) + (2 * da(r0) * k) / steps).toArray())
   const bevel = 0.007
-  const geometry = new ExtrudeGeometry(shape, { depth: 0.024, bevelEnabled: true, bevelThickness: bevel, bevelSize: 0.005, bevelSegments: 3, curveSegments: 1 })
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: 0.024,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: 0.005,
+    bevelSegments: 3,
+    curveSegments: 1,
+  })
   geometry.translate(0, 0, bevel + 0.004)
   return geometry
 }
@@ -265,14 +272,24 @@ function flapperGeometry(): BufferGeometry {
     pts.push(new Vector2(widthAt(t), -0.02 - t * (FLAP_L - 0.03)))
   }
   shape.setFromPoints(pts)
-  const geometry = new ExtrudeGeometry(shape, { depth: 0.028, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.004, bevelSegments: 2, curveSegments: 1 })
+  const geometry = new ExtrudeGeometry(shape, {
+    depth: 0.028,
+    bevelEnabled: true,
+    bevelThickness: 0.006,
+    bevelSize: 0.004,
+    bevelSegments: 2,
+    curveSegments: 1,
+  })
   geometry.translate(0, 0, -0.014)
   return geometry
 }
 
 // ------------------------------------------------------------------ build
 
-export function buildHeroWheel(bag: DisposeBag, options: { segments: readonly HeroSegment[]; envMap: Texture; /** Face texture scale, 1 = 2048 px. */ detail?: number }): HeroWheel {
+export function buildHeroWheel(
+  bag: DisposeBag,
+  options: { segments: readonly HeroSegment[]; envMap: Texture; /** Face texture scale, 1 = 2048 px. */ detail?: number },
+): HeroWheel {
   const { segments, envMap } = options
   const n = segments.length
   const track = <T extends { dispose(): void }>(x: T) => bag.track(x)
@@ -332,7 +349,10 @@ export function buildHeroWheel(bag: DisposeBag, options: { segments: readonly He
       .replace('#include <common>', '#include <common>\nattribute float aSeg;\nvarying float vSeg;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSeg = aSeg;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vSeg;\nuniform float uWin;\nuniform float uWinAmt;\nuniform float uGlow;\nuniform float uBlur;\n${SPIN_BLUR}`)
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying float vSeg;\nuniform float uWin;\nuniform float uWinAmt;\nuniform float uGlow;\nuniform float uBlur;\n${SPIN_BLUR}`,
+      )
       .replace(
         '#include <map_fragment>',
         'diffuseColor *= spinSample(map, vMapUv);\nfloat isWin = 1.0 - step(0.5, abs(vSeg - uWin));\ndiffuseColor.rgb *= mix(1.0, mix(0.3, 1.15, isWin), uWinAmt);',
@@ -437,7 +457,18 @@ export function buildHeroWheel(bag: DisposeBag, options: { segments: readonly He
     const r = WHEEL_R + 0.1
     ledPoints.push([Math.sin(a) * r, Math.cos(a) * r, 0.036])
   }
-  const leds = track(new MarqueeBulbs({ points: ledPoints, radius: 0.011, color: 0xffffff, intensity: 3.2, chasePeriod: 9, chaseHz: 0.6, floor: 0.35, halo: false }))
+  const leds = track(
+    new MarqueeBulbs({
+      points: ledPoints,
+      radius: 0.011,
+      color: 0xffffff,
+      intensity: 3.2,
+      chasePeriod: 9,
+      chaseHz: 0.6,
+      floor: 0.35,
+      halo: false,
+    }),
+  )
   rotor.add(leds)
 
   // Hub: a chrome collar and a lacquer cap with our sunset mark.
@@ -463,7 +494,16 @@ export function buildHeroWheel(bag: DisposeBag, options: { segments: readonly He
     track(new CircleGeometry(INNER_R - 0.124, 96)),
     env(
       track(
-        new MeshPhysicalMaterial({ name: 'hub-cap', map: capMap, emissiveMap: capMap, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 }),
+        new MeshPhysicalMaterial({
+          name: 'hub-cap',
+          map: capMap,
+          emissiveMap: capMap,
+          emissive: 0xffffff,
+          emissiveIntensity: 0.55,
+          roughness: 0.3,
+          clearcoat: 1,
+          clearcoatRoughness: 0.03,
+        }),
       ),
       0.8,
     ),
@@ -482,7 +522,17 @@ export function buildHeroWheel(bag: DisposeBag, options: { segments: readonly He
     const a = ((i + 0.5) / bulbCount) * Math.PI * 2
     bulbPoints.push([Math.sin(a) * (FRAME_R - 0.105), HUB_Y + Math.cos(a) * (FRAME_R - 0.105), -0.02])
   }
-  const bulbs = track(new MarqueeBulbs({ points: bulbPoints, radius: 0.019, color: palette.bulb, intensity: 3.6, chasePeriod: 8, chaseHz: 0.35, floor: 0.32 }))
+  const bulbs = track(
+    new MarqueeBulbs({
+      points: bulbPoints,
+      radius: 0.019,
+      color: palette.bulb,
+      intensity: 3.6,
+      chasePeriod: 8,
+      chaseHz: 0.35,
+      floor: 0.32,
+    }),
+  )
   group.add(bulbs)
   // Back ring that carries the bulbs.
   const carrier = new Mesh(
@@ -521,7 +571,10 @@ export function buildHeroWheel(bag: DisposeBag, options: { segments: readonly He
     Object.assign(shader.uniforms, bend)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uBend;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat t = clamp(-position.y / ${FLAP_L.toFixed(3)}, 0.0, 1.0);\ntransformed.x += uBend * t * t;`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>\nfloat t = clamp(-position.y / ${FLAP_L.toFixed(3)}, 0.0, 1.0);\ntransformed.x += uBend * t * t;`,
+      )
   }
   flapMaterial.customProgramCacheKey = () => 'ct-flapper'
   const flapper = new Mesh(track(flapperGeometry()), flapMaterial)
@@ -718,4 +771,3 @@ function paintCap(g: Ctx, w: number, h: number) {
   g.arc(c, c, c * 0.84, 0, Math.PI * 2)
   g.stroke()
 }
-

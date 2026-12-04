@@ -47,7 +47,13 @@ describe('director', () => {
     const log: string[] = []
     const channel = createStageChannel<string>()
     let snapshot = { n: 1 }
-    const director = createDirector({ channel, scene: fakeScene(log), getSnapshot: () => snapshot, keepAwake: () => () => {}, reducedMotion: () => false })
+    const director = createDirector({
+      channel,
+      scene: fakeScene(log),
+      getSnapshot: () => snapshot,
+      keepAwake: () => () => {},
+      reducedMotion: () => false,
+    })
     snapshot = { n: 5 }
     director.snapshotChanged()
     expect(log).toEqual(['sync:1', 'sync:5'])
@@ -76,7 +82,13 @@ describe('director', () => {
   it('skip aborts the running event and resolves the store promptly', async () => {
     const log: string[] = []
     const channel = createStageChannel<string>()
-    const director = createDirector({ channel, scene: fakeScene(log, 10_000), getSnapshot: () => ({ n: 3 }), keepAwake: () => () => {}, reducedMotion: () => false })
+    const director = createDirector({
+      channel,
+      scene: fakeScene(log, 10_000),
+      getSnapshot: () => ({ n: 3 }),
+      keepAwake: () => () => {},
+      reducedMotion: () => false,
+    })
     const started = performance.now()
     const done = channel.play('long')
     await wait(10)
@@ -110,7 +122,13 @@ describe('director', () => {
   it('stops presenting after dispose', async () => {
     const log: string[] = []
     const channel = createStageChannel<string>()
-    const director = createDirector({ channel, scene: fakeScene(log), getSnapshot: () => ({ n: 0 }), keepAwake: () => () => {}, reducedMotion: () => false })
+    const director = createDirector({
+      channel,
+      scene: fakeScene(log),
+      getSnapshot: () => ({ n: 0 }),
+      keepAwake: () => () => {},
+      reducedMotion: () => false,
+    })
     director.dispose()
     await channel.play('after')
     expect(log).toEqual(['sync:0'])

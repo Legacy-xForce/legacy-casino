@@ -110,7 +110,10 @@ function reelGeometry(width: number): BufferGeometry {
   return geometry
 }
 
-export function buildTopSlot(bag: DisposeBag, options: { envMap: Texture; y: number; spots: readonly ReelFace[]; multipliers: readonly ReelFace[] }): TopSlot {
+export function buildTopSlot(
+  bag: DisposeBag,
+  options: { envMap: Texture; y: number; spots: readonly ReelFace[]; multipliers: readonly ReelFace[] },
+): TopSlot {
   const { envMap, y } = options
   const track = <T extends { dispose(): void }>(x: T) => bag.track(x)
   const env = <T extends MeshPhysicalMaterial>(m: T, k = 1): T => {
@@ -162,7 +165,19 @@ export function buildTopSlot(bag: DisposeBag, options: { envMap: Texture; y: num
     hole.quadraticCurveTo(x0, y0, x0 + r, y0)
     plate.holes.push(hole)
   }
-  const plateMesh = new Mesh(track(new ExtrudeGeometry(plate, { depth: 0.02, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3, curveSegments: 6 })), chrome)
+  const plateMesh = new Mesh(
+    track(
+      new ExtrudeGeometry(plate, {
+        depth: 0.02,
+        bevelEnabled: true,
+        bevelThickness: 0.008,
+        bevelSize: 0.008,
+        bevelSegments: 3,
+        curveSegments: 6,
+      }),
+    ),
+    chrome,
+  )
   plateMesh.position.z = FRONT_Z
   group.add(plateMesh)
 
@@ -172,11 +187,37 @@ export function buildTopSlot(bag: DisposeBag, options: { envMap: Texture; y: num
   group.add(well)
 
   // Reels.
-  const spotMap = track(canvasTexture(paintOnce(`ct:reel-spots:v3:${options.spots.map((f) => f.label).join('|')}`, 1024, 1536, (g, w, h) => paintStrip(g, w, h, options.spots))))
-  const multMap = track(canvasTexture(paintOnce(`ct:reel-mult:v3:${options.multipliers.map((f) => f.label).join('|')}`, 512, 1600, (g, w, h) => paintStrip(g, w, h, options.multipliers))))
+  const spotMap = track(
+    canvasTexture(
+      paintOnce(`ct:reel-spots:v3:${options.spots.map((f) => f.label).join('|')}`, 1024, 1536, (g, w, h) =>
+        paintStrip(g, w, h, options.spots),
+      ),
+    ),
+  )
+  const multMap = track(
+    canvasTexture(
+      paintOnce(`ct:reel-mult:v3:${options.multipliers.map((f) => f.label).join('|')}`, 512, 1600, (g, w, h) =>
+        paintStrip(g, w, h, options.multipliers),
+      ),
+    ),
+  )
   for (const map of [spotMap, multMap]) map.flipY = false
   const reelMaterial = (map: Texture) =>
-    env(track(new MeshPhysicalMaterial({ name: 'reel', map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.5, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.2 })), 0.6)
+    env(
+      track(
+        new MeshPhysicalMaterial({
+          name: 'reel',
+          map,
+          emissiveMap: map,
+          emissive: 0xffffff,
+          emissiveIntensity: 0.5,
+          roughness: 0.35,
+          clearcoat: 0.6,
+          clearcoatRoughness: 0.2,
+        }),
+      ),
+      0.6,
+    )
   const spotMat = reelMaterial(spotMap)
   const multMat = reelMaterial(multMap)
   const spotReel = new Mesh(track(reelGeometry(SPOT_W - 0.03)), spotMat)
@@ -188,7 +229,21 @@ export function buildTopSlot(bag: DisposeBag, options: { envMap: Texture; y: num
   // Glass over the windows (one pane), a faint reflection.
   const glass = new Mesh(
     track(new PlaneGeometry(SLOT_W - 0.1, WINDOW_H + 0.04)),
-    env(track(new MeshPhysicalMaterial({ name: 'top-slot-glass', color: 0x000000, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.18, clearcoat: 1, depthWrite: false })), 1.4),
+    env(
+      track(
+        new MeshPhysicalMaterial({
+          name: 'top-slot-glass',
+          color: 0x000000,
+          roughness: 0.02,
+          metalness: 0,
+          transparent: true,
+          opacity: 0.18,
+          clearcoat: 1,
+          depthWrite: false,
+        }),
+      ),
+      1.4,
+    ),
   )
   glass.position.z = FRONT_Z + 0.012
   glass.userData.noContactShadow = true
@@ -212,7 +267,9 @@ export function buildTopSlot(bag: DisposeBag, options: { envMap: Texture; y: num
   for (let i = 1; i < perH; i += 1) points.push([bx, by - (2 * by * i) / perH, FRONT_Z + 0.035])
   for (let i = 0; i < perW; i += 1) points.push([bx - (2 * bx * i) / (perW - 1), -by, FRONT_Z + 0.035])
   for (let i = 1; i < perH; i += 1) points.push([-bx, -by + (2 * by * i) / perH, FRONT_Z + 0.035])
-  const bulbs = track(new MarqueeBulbs({ points, radius: 0.014, color: palette.bulb, intensity: 3.4, chasePeriod: 6, chaseHz: 1, floor: 0.3 }))
+  const bulbs = track(
+    new MarqueeBulbs({ points, radius: 0.014, color: palette.bulb, intensity: 3.4, chasePeriod: 6, chaseHz: 1, floor: 0.3 }),
+  )
   group.add(bulbs)
 
   const baseEmissive = 0.75

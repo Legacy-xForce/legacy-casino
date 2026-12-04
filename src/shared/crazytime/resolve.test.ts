@@ -267,7 +267,10 @@ describe('crazy time wheel', () => {
 
   it('lands every position with all three flappers reading it', () => {
     for (let position = 0; position < 54; position += 1) {
-      const outcome = resolveCrazyWheel(rigged((_, call) => (call === 0 ? position : 0)), `p${position}`)
+      const outcome = resolveCrazyWheel(
+        rigged((_, call) => (call === 0 ? position : 0)),
+        `p${position}`,
+      )
       expect(outcome.spins[0]!.position).toBe(position)
       check(outcome)
     }
@@ -275,7 +278,10 @@ describe('crazy time wheel', () => {
 
   it('re-spins on DOUBLE and TRIPLE with the factor applied, and stops by the cap', () => {
     const triple = CRAZY_WHEEL_ORDER.indexOf('TRIPLE')
-    const outcome = resolveCrazyWheel(rigged((max) => (max === 54 ? triple : 0)), 'triple')
+    const outcome = resolveCrazyWheel(
+      rigged((max) => (max === 54 ? triple : 0)),
+      'triple',
+    )
     check(outcome)
     expect(outcome.spins.length).toBeGreaterThan(1)
     expect(outcome.multipliers.blue).toBe(MAX_MULTIPLIER)

@@ -84,7 +84,11 @@ export function handCard(seat: number, hand: number, hands: number, k: number, s
 /** Where a hand's total badge hangs: on the player's side of the cards. */
 export function handBadge(seat: number, hand: number, hands: number): Vector3 {
   const f = SEAT_FRAMES[seat]!
-  return f.cards.clone().addScaledVector(f.right, handOffset(hand, hands)).addScaledVector(f.out, 0.075).setY(FELT_Y + 0.004)
+  return f.cards
+    .clone()
+    .addScaledVector(f.right, handOffset(hand, hands))
+    .addScaledVector(f.out, 0.075)
+    .setY(FELT_Y + 0.004)
 }
 
 /** The bet circle spot for a hand (split hands share the circle, side by side). */

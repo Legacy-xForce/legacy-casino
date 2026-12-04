@@ -91,20 +91,50 @@ type V = readonly [number, number, number]
 const SHOULDER_Y = 0.535
 /** Where each arm's elbow rests (left, right). */
 const ELBOWS: Record<Instrument, readonly [V, V]> = {
-  guitar: [[-0.09, 0.475, 0.02], [0.088, 0.455, 0.03]],
-  maracas: [[-0.092, 0.462, 0.025], [0.092, 0.462, 0.025]],
-  jarana: [[-0.086, 0.448, 0.03], [0.09, 0.468, 0.025]],
-  violin: [[-0.086, 0.445, 0.03], [0.095, 0.49, 0.025]],
-  trumpet: [[-0.07, 0.45, 0.04], [0.094, 0.465, 0.03]],
+  guitar: [
+    [-0.09, 0.475, 0.02],
+    [0.088, 0.455, 0.03],
+  ],
+  maracas: [
+    [-0.092, 0.462, 0.025],
+    [0.092, 0.462, 0.025],
+  ],
+  jarana: [
+    [-0.086, 0.448, 0.03],
+    [0.09, 0.468, 0.025],
+  ],
+  violin: [
+    [-0.086, 0.445, 0.03],
+    [0.095, 0.49, 0.025],
+  ],
+  trumpet: [
+    [-0.07, 0.45, 0.04],
+    [0.094, 0.465, 0.03],
+  ],
 }
 
 /** Where each instrument puts the hands (left, right). */
 const HANDS: Record<Instrument, readonly [V, V]> = {
-  guitar: [[-0.082, 0.5, 0.075], [0.03, 0.41, 0.092]],
-  maracas: [[-0.066, 0.44, 0.085], [0.066, 0.44, 0.085]],
-  jarana: [[-0.026, 0.408, 0.09], [0.075, 0.49, 0.075]],
-  violin: [[-0.045, 0.452, 0.09], [0.082, 0.545, 0.07]],
-  trumpet: [[0.012, 0.495, 0.085], [0.048, 0.505, 0.09]],
+  guitar: [
+    [-0.082, 0.5, 0.075],
+    [0.03, 0.41, 0.092],
+  ],
+  maracas: [
+    [-0.066, 0.44, 0.085],
+    [0.066, 0.44, 0.085],
+  ],
+  jarana: [
+    [-0.026, 0.408, 0.09],
+    [0.075, 0.49, 0.075],
+  ],
+  violin: [
+    [-0.045, 0.452, 0.09],
+    [0.082, 0.545, 0.07],
+  ],
+  trumpet: [
+    [0.012, 0.495, 0.085],
+    [0.048, 0.505, 0.09],
+  ],
 }
 
 /** Joint positions in the bind pose (player space, +z toward the viewer). */
@@ -138,7 +168,13 @@ class Parts {
     this.x = x
   }
 
-  add(geometry: BufferGeometry, colour: number, bone: number, position: V = [0, 0, 0], options: { finish?: Finish; euler?: V; scale?: V } = {}) {
+  add(
+    geometry: BufferGeometry,
+    colour: number,
+    bone: number,
+    position: V = [0, 0, 0],
+    options: { finish?: Finish; euler?: V; scale?: V } = {},
+  ) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry
     if (g !== geometry) geometry.dispose()
     const [rx, ry, rz] = options.euler ?? [0, 0, 0]
@@ -195,10 +231,22 @@ function barrel(parts: Parts) {
   for (let i = -3; i <= 3; i += 1) {
     const a = i * 0.4
     for (const [from, to] of [
-      [[0.057, 0.006], [0.0745, 0.083]],
-      [[0.0745, 0.083], [0.059, 0.159]],
+      [
+        [0.057, 0.006],
+        [0.0745, 0.083],
+      ],
+      [
+        [0.0745, 0.083],
+        [0.059, 0.159],
+      ],
     ] as const) {
-      parts.limb([Math.sin(a) * from[0], from[1], Math.cos(a) * from[0]], [Math.sin(a) * to[0], to[1], Math.cos(a) * to[0]], 0.0016, BARREL_DARK, BASE)
+      parts.limb(
+        [Math.sin(a) * from[0], from[1], Math.cos(a) * from[0]],
+        [Math.sin(a) * to[0], to[1], Math.cos(a) * to[0]],
+        0.0016,
+        BARREL_DARK,
+        BASE,
+      )
     }
   }
   for (const [y, r] of [
@@ -231,12 +279,16 @@ function skeleton(parts: Parts, instrument: Instrument, index: number) {
   parts.add(ball(0.013), BONE_SHADE, BODY, [0, 0.31, 0.006], { scale: [1, 0.8, 0.8] })
 
   // Spine as a string of vertebrae, up to the neck that carries the skulls.
-  for (let y = 0.34; y <= 0.605; y += 0.019) parts.add(ball(0.0092, 10, 7), y > 0.55 ? BONE : BONE_SHADE, y < 0.4 ? BODY : TORSO, [0, y, -0.006], { scale: [1.2, 0.75, 1] })
+  for (let y = 0.34; y <= 0.605; y += 0.019)
+    parts.add(ball(0.0092, 10, 7), y > 0.55 ? BONE : BONE_SHADE, y < 0.4 ? BODY : TORSO, [0, y, -0.006], { scale: [1.2, 0.75, 1] })
   // Ribcage: hoops open at the back, narrowing downwards, joined at the sternum.
   for (let i = 0; i < 5; i += 1) {
     const w = [0.03, 0.038, 0.044, 0.046, 0.038][i]!
     const y = 0.418 + i * 0.026
-    parts.add(new TorusGeometry(w, 0.0044, 5, 22, Math.PI * 1.35), BONE, TORSO, [0, y, 0.002], { euler: [Math.PI / 2 + 0.22, 0, -Math.PI * 0.175], scale: [1, 0.72, 1] })
+    parts.add(new TorusGeometry(w, 0.0044, 5, 22, Math.PI * 1.35), BONE, TORSO, [0, y, 0.002], {
+      euler: [Math.PI / 2 + 0.22, 0, -Math.PI * 0.175],
+      scale: [1, 0.72, 1],
+    })
   }
   parts.limb([0, 0.45, 0.034], [0, 0.522, 0.032], 0.0058, BONE, TORSO)
   // Collar bones and shoulders.
@@ -256,7 +308,14 @@ function skeleton(parts: Parts, instrument: Instrument, index: number) {
     parts.limb(elbow, hand, 0.0056, BONE, fore)
     parts.add(ball(0.0105), BONE, fore, [...hand], { scale: [1, 1.1, 0.8] })
     // Finger bones curling over.
-    for (let f = -1; f <= 1; f += 1) parts.limb([hand[0], hand[1] + f * 0.006, hand[2]], [hand[0] - side * 0.016, hand[1] + f * 0.008, hand[2] + 0.008], 0.0022, BONE, fore)
+    for (let f = -1; f <= 1; f += 1)
+      parts.limb(
+        [hand[0], hand[1] + f * 0.006, hand[2]],
+        [hand[0] - side * 0.016, hand[1] + f * 0.008, hand[2] + 0.008],
+        0.0022,
+        BONE,
+        fore,
+      )
   }
 }
 
@@ -269,7 +328,20 @@ function guitar(parts: Parts, centre: V, scale: number, angle: number, wood: num
   body.bezierCurveTo(-0.046, -0.052, -0.048, -0.008, -0.02, 0.004)
   body.bezierCurveTo(-0.03, 0.012, -0.028, 0.037, 0, 0.036)
   const lean: V = [0, 0, angle]
-  parts.add(new ExtrudeGeometry(body, { depth: 0.016, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 12 }), wood, TORSO, [...centre], { euler: lean, scale: [scale, scale, 1], finish: 1 })
+  parts.add(
+    new ExtrudeGeometry(body, {
+      depth: 0.016,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.004,
+      bevelSegments: 2,
+      curveSegments: 12,
+    }),
+    wood,
+    TORSO,
+    [...centre],
+    { euler: lean, scale: [scale, scale, 1], finish: 1 },
+  )
   const face = centre[2] + 0.0212
   /** A point `along` the neck axis from the centre. */
   const along = (d: number, z: number): V => [centre[0] - Math.sin(angle) * d * scale, centre[1] + Math.cos(angle) * d * scale, z]
@@ -283,7 +355,10 @@ function guitar(parts: Parts, centre: V, scale: number, angle: number, wood: num
 
 function neckerchief(parts: Parts, colour: number) {
   parts.add(new TorusGeometry(0.017, 0.0065, 6, 20), colour, TORSO, [0, 0.553, -0.002], { euler: [Math.PI / 2, 0, 0] })
-  parts.add(new ConeGeometry(0.03, 0.055, 4), colour, TORSO, [0, 0.522, 0.036], { euler: [Math.PI - 0.12, Math.PI / 4, 0], scale: [1, 1, 0.3] })
+  parts.add(new ConeGeometry(0.03, 0.055, 4), colour, TORSO, [0, 0.522, 0.036], {
+    euler: [Math.PI - 0.12, Math.PI / 4, 0],
+    scale: [1, 1, 0.3],
+  })
 }
 
 function dress(parts: Parts, instrument: Instrument) {
@@ -300,7 +375,8 @@ function dress(parts: Parts, instrument: Instrument) {
         const r = (k: number) => 0.044 + k * 0.0052
         parts.add(new CylinderGeometry(r(i), r(i + 1), 0.027, 24, 1, true), colour, TORSO, [0, y, 0], { scale: [1.12, 1, 0.68] })
       })
-      for (let i = -4; i <= 4; i += 1) parts.limb([i * 0.017, 0.384, Math.cos(i * 0.3) * 0.05], [i * 0.0185, 0.362, Math.cos(i * 0.3) * 0.052], 0.0024, GOLD, TORSO)
+      for (let i = -4; i <= 4; i += 1)
+        parts.limb([i * 0.017, 0.384, Math.cos(i * 0.3) * 0.05], [i * 0.0185, 0.362, Math.cos(i * 0.3) * 0.052], 0.0024, GOLD, TORSO)
       for (const [side, fore, hand] of [
         [-1, FORE_L, left],
         [1, FORE_R, right],
@@ -330,7 +406,10 @@ function dress(parts: Parts, instrument: Instrument) {
       const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way)
       parts.limb([mouth.x, mouth.y, mouth.z], [end.x, end.y, end.z], 0.0065, BRASS, TORSO, 1)
       parts.limb([-0.008, 0.472, 0.09], [0.048, 0.497, 0.092], 0.0048, BRASS, TORSO, 1)
-      const bell = new LatheGeometry([new Vector2(0.007, 0), new Vector2(0.011, 0.02), new Vector2(0.021, 0.038), new Vector2(0.036, 0.047)], 22)
+      const bell = new LatheGeometry(
+        [new Vector2(0.007, 0), new Vector2(0.011, 0.02), new Vector2(0.021, 0.038), new Vector2(0.036, 0.047)],
+        22,
+      )
       bell.applyQuaternion(turn)
       parts.add(bell, BRASS, TORSO, [end.x, end.y, end.z], { finish: 1 })
       for (let i = 0; i < 3; i += 1) {
@@ -389,8 +468,14 @@ export function buildBand(bag: DisposeBag, pitch: number): Band {
     material.customProgramCacheKey = () => `explosivo-band-${amount}`
     return bag.track(material)
   }
-  const matte = selfLit(new MeshStandardMaterial({ name: 'band-matte', vertexColors: true, roughness: 0.55, metalness: 0, side: DoubleSide }), 0.26)
-  const metal = selfLit(new MeshStandardMaterial({ name: 'band-metal', vertexColors: true, roughness: 0.26, metalness: 0.6, side: DoubleSide }), 0.2)
+  const matte = selfLit(
+    new MeshStandardMaterial({ name: 'band-matte', vertexColors: true, roughness: 0.55, metalness: 0, side: DoubleSide }),
+    0.26,
+  )
+  const metal = selfLit(
+    new MeshStandardMaterial({ name: 'band-metal', vertexColors: true, roughness: 0.26, metalness: 0.6, side: DoubleSide }),
+    0.2,
+  )
 
   const mesh = new SkinnedMesh(geometry, [matte, metal])
   mesh.name = 'skeleton-band'

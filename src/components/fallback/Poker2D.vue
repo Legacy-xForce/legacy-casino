@@ -76,13 +76,15 @@ const seatStyle = (index: number, edge: 'top' | 'bottom') => ({
     <div class="poker-table__felt" aria-hidden="true" />
     <div class="poker-table__rail" aria-hidden="true" />
 
-    <div
-      v-for="(seat, index) in rows.top"
-      :key="`t-${seat.seat}`"
-      class="poker-table__seat"
-      :style="seatStyle(index, 'top')"
-    >
-      <PokerSeat2D :seat="seat" :to-act="snap.toAct?.seat === seat.seat" :fresh-id="freshId" :winning="winning" :can-sit="snap.yourSeat === undefined" @sit="emit('sit')" />
+    <div v-for="(seat, index) in rows.top" :key="`t-${seat.seat}`" class="poker-table__seat" :style="seatStyle(index, 'top')">
+      <PokerSeat2D
+        :seat="seat"
+        :to-act="snap.toAct?.seat === seat.seat"
+        :fresh-id="freshId"
+        :winning="winning"
+        :can-sit="snap.yourSeat === undefined"
+        @sit="emit('sit')"
+      />
     </div>
 
     <div class="poker-table__centre">
@@ -90,7 +92,9 @@ const seatStyle = (index: number, edge: 'top' | 'bottom') => ({
         <span class="poker-table__pot-label">Pot</span>
         <strong class="tabular">{{ snap.potTotal.toLocaleString() }}</strong>
         <span v-if="snap.pots.length > 1" class="poker-table__side tabular">
-          <span v-for="(pot, index) in snap.pots" :key="index">{{ index === 0 ? 'Main' : `Side ${index}` }} {{ pot.amount.toLocaleString() }}</span>
+          <span v-for="(pot, index) in snap.pots" :key="index"
+            >{{ index === 0 ? 'Main' : `Side ${index}` }} {{ pot.amount.toLocaleString() }}</span
+          >
         </span>
       </div>
 
@@ -104,7 +108,9 @@ const seatStyle = (index: number, edge: 'top' | 'bottom') => ({
           :dim="showdownDim && !winning.has(card.id)"
           size="md"
         />
-        <span v-if="!snap.board.length" class="poker-table__waiting">{{ snap.phase === 'WAITING' ? 'Waiting for players' : 'Board deals on the flop' }}</span>
+        <span v-if="!snap.board.length" class="poker-table__waiting">{{
+          snap.phase === 'WAITING' ? 'Waiting for players' : 'Board deals on the flop'
+        }}</span>
       </div>
 
       <span class="poker-table__phase tabular">{{ snap.phase }} <span aria-hidden="true">·</span> Hand #{{ snap.handNo }}</span>
@@ -113,13 +119,15 @@ const seatStyle = (index: number, edge: 'top' | 'bottom') => ({
       </span>
     </div>
 
-    <div
-      v-for="(seat, index) in rows.bottom"
-      :key="`b-${seat.seat}`"
-      class="poker-table__seat"
-      :style="seatStyle(index, 'bottom')"
-    >
-      <PokerSeat2D :seat="seat" :to-act="snap.toAct?.seat === seat.seat" :fresh-id="freshId" :winning="winning" :can-sit="snap.yourSeat === undefined" @sit="emit('sit')" />
+    <div v-for="(seat, index) in rows.bottom" :key="`b-${seat.seat}`" class="poker-table__seat" :style="seatStyle(index, 'bottom')">
+      <PokerSeat2D
+        :seat="seat"
+        :to-act="snap.toAct?.seat === seat.seat"
+        :fresh-id="freshId"
+        :winning="winning"
+        :can-sit="snap.yourSeat === undefined"
+        @sit="emit('sit')"
+      />
     </div>
 
     <p v-if="snap.result" class="poker-table__result" aria-live="polite">{{ snap.result }}</p>
@@ -152,8 +160,7 @@ const seatStyle = (index: number, edge: 'top' | 'bottom') => ({
   border-radius: 50%;
   background:
     radial-gradient(ellipse at 50% 32%, color-mix(in oklab, var(--c-felt-hi) 70%, transparent), transparent 62%),
-    radial-gradient(ellipse at 50% 100%, color-mix(in oklab, var(--c-accent) 12%, transparent), transparent 55%),
-    var(--c-felt);
+    radial-gradient(ellipse at 50% 100%, color-mix(in oklab, var(--c-accent) 12%, transparent), transparent 55%), var(--c-felt);
   box-shadow: inset 0 0 60px rgba(var(--c-scrim), 0.65);
 }
 .poker-table__rail {
@@ -226,7 +233,10 @@ const seatStyle = (index: number, edge: 'top' | 'bottom') => ({
   background: rgba(var(--c-scrim), 0.45);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
-.poker-table__waiting { font-size: 0.6875rem; color: color-mix(in oklab, white 55%, transparent); }
+.poker-table__waiting {
+  font-size: 0.6875rem;
+  color: color-mix(in oklab, white 55%, transparent);
+}
 .poker-table__phase {
   padding: 0.15rem 0.7rem;
   border-radius: 999px;
@@ -267,11 +277,24 @@ const seatStyle = (index: number, edge: 'top' | 'bottom') => ({
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c-accent) 40%, transparent);
 }
 @media (max-width: 767px) {
-  .poker-table { height: clamp(330px, 47vh, 410px); }
-  .poker-table__seat { width: 70px; }
-  .poker-table__centre { gap: 0.25rem; width: 94%; }
-  .poker-table__felt { inset: 14% 2% 10%; }
-  .poker-table__rail { inset: 12.5% 0.5% 8.5%; }
-  .poker-table__board { min-height: 0; }
+  .poker-table {
+    height: clamp(330px, 47vh, 410px);
+  }
+  .poker-table__seat {
+    width: 70px;
+  }
+  .poker-table__centre {
+    gap: 0.25rem;
+    width: 94%;
+  }
+  .poker-table__felt {
+    inset: 14% 2% 10%;
+  }
+  .poker-table__rail {
+    inset: 12.5% 0.5% 8.5%;
+  }
+  .poker-table__board {
+    min-height: 0;
+  }
 }
 </style>

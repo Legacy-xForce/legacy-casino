@@ -28,9 +28,7 @@ defineProps<{ angle: number; spinning: boolean }>()
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background:
-    radial-gradient(60% 80% at 74% 38%, #2b0d3c 0%, #13061d 45%, #060309 78%),
-    #060309;
+  background: radial-gradient(60% 80% at 74% 38%, #2b0d3c 0%, #13061d 45%, #060309 78%), #060309;
 }
 
 /* LED wall: a dot matrix lit by a slow colour sweep, fading out toward the edges. */

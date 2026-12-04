@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { createSeededRng, type Rng } from '../rng'
 import { CALIBRATION } from './calibration'
-import { bonusCost, configFingerprint, EXPLOSIVO_CONFIG, ladderFor, meterLevel, PAY_UNITS_PER_STAKE, triggerAward, type ExplosivoConfig } from './config'
+import {
+  bonusCost,
+  configFingerprint,
+  EXPLOSIVO_CONFIG,
+  ladderFor,
+  meterLevel,
+  PAY_UNITS_PER_STAKE,
+  triggerAward,
+  type ExplosivoConfig,
+} from './config'
 import { createEngine } from './evaluate'
 import { buyBonus, engineFor, simulateFeature, simulateRound, spin } from './spin'
 import type { Grid, HoleGrid, RoundOutcome, SymbolId } from './types'
@@ -9,13 +18,24 @@ import type { Grid, HoleGrid, RoundOutcome, SymbolId } from './types'
 const engine = engineFor()
 
 /** Rows as strings, top row first: one letter per column. */
-const LETTERS: Record<string, SymbolId> = { C: 'candle', M: 'marigold', T: 'tequila', R: 'trumpet', G: 'guitar', K: 'calavera', W: 'wild', S: 'scatter' }
+const LETTERS: Record<string, SymbolId> = {
+  C: 'candle',
+  M: 'marigold',
+  T: 'tequila',
+  R: 'trumpet',
+  G: 'guitar',
+  K: 'calavera',
+  W: 'wild',
+  S: 'scatter',
+}
 function grid(...rows: string[]): Grid {
   return Array.from({ length: 5 }, (_, col) => rows.map((line) => LETTERS[line[col]!]!))
 }
 
 function rounds(count: number, label: string, options: { ante?: boolean; config?: ExplosivoConfig } = {}): RoundOutcome[] {
-  return Array.from({ length: count }, (_, i) => spin(createSeededRng(`${label}-${i}`), { bet: 100, ante: options.ante, seed: `${label}-${i}` }, options.config))
+  return Array.from({ length: count }, (_, i) =>
+    spin(createSeededRng(`${label}-${i}`), { bet: 100, ante: options.ante, seed: `${label}-${i}` }, options.config),
+  )
 }
 
 /** Seeded rounds until one satisfies `test` (searching is deterministic). */
@@ -175,7 +195,8 @@ describe('explosivo wilds', () => {
     let spared = 0
     for (const step of steps) {
       const clusterCells = step.clusters.flatMap((cluster) => cluster.cells)
-      const near = (cell: { col: number; row: number }) => step.detonated.some((w) => Math.abs(w.col - cell.col) <= 1 && Math.abs(w.row - cell.row) <= 1)
+      const near = (cell: { col: number; row: number }) =>
+        step.detonated.some((w) => Math.abs(w.col - cell.col) <= 1 && Math.abs(w.row - cell.row) <= 1)
       for (const cell of step.blasted) expect(near(cell)).toBe(true)
       for (let col = 0; col < 5; col += 1) {
         for (let row = 0; row < 5; row += 1) {
@@ -214,11 +235,12 @@ describe('explosivo wilds', () => {
   it('can be switched off by config', () => {
     const off: ExplosivoConfig = { ...EXPLOSIVO_CONFIG, wilds: { ...EXPLOSIVO_CONFIG.wilds, enabled: false } }
     for (const r of rounds(300, 'wild-off', { config: off })) {
-      for (const s of r.spins) for (const st of s.steps) {
-        expect(st.wilds).toEqual([])
-        expect(st.detonated).toEqual([])
-        expect(st.clusters.length).toBeGreaterThan(0)
-      }
+      for (const s of r.spins)
+        for (const st of s.steps) {
+          expect(st.wilds).toEqual([])
+          expect(st.detonated).toEqual([])
+          expect(st.clusters.length).toBeGreaterThan(0)
+        }
     }
   })
 
@@ -278,7 +300,10 @@ describe('free spins', () => {
     // A strip full of scatters retriggers every spin: the total stops at 50.
     const generous: ExplosivoConfig = {
       ...EXPLOSIVO_CONFIG,
-      strips: { base: EXPLOSIVO_CONFIG.strips.base, free: EXPLOSIVO_CONFIG.strips.free.map((column) => ({ ...column, scatter: 1_000_000 })) },
+      strips: {
+        base: EXPLOSIVO_CONFIG.strips.base,
+        free: EXPLOSIVO_CONFIG.strips.free.map((column) => ({ ...column, scatter: 1_000_000 })),
+      },
       ante: { ...EXPLOSIVO_CONFIG.ante, scatterWeight: 1_000_000 },
     }
     const long = spin(createSeededRng('cap-50'), { bet: 100, ante: true }, generous)
@@ -391,7 +416,10 @@ describe('return to player', () => {
   })
 
   it('reproduces the paid-spin component and the trigger rate (seeded, 200k spins each)', () => {
-    for (const [mode, record] of [['base', CALIBRATION.base], ['ante', CALIBRATION.ante]] as const) {
+    for (const [mode, record] of [
+      ['base', CALIBRATION.base],
+      ['ante', CALIBRATION.ante],
+    ] as const) {
       const n = 200_000
       let sum = 0
       let sumSq = 0

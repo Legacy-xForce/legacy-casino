@@ -263,7 +263,9 @@ body {
     color-mix(in oklab, var(--c-surface) 86%, transparent);
   border: 1px solid var(--c-line);
   border-radius: 14px;
-  box-shadow: 0 22px 50px -30px rgb(0 0 0 / 0.9), 0 0 34px -22px var(--c-accent);
+  box-shadow:
+    0 22px 50px -30px rgb(0 0 0 / 0.9),
+    0 0 34px -22px var(--c-accent);
 }
 
 .card-2 {
@@ -321,7 +323,9 @@ body {
   border-radius: 12px;
   color: var(--c-overlay-ink);
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 .hud-icon-btn:hover {
   color: var(--c-accent-2);
@@ -411,7 +415,9 @@ body {
 }
 .btn-ghost:hover:not(:disabled) {
   border-color: var(--c-accent-2);
-  box-shadow: 0 0 18px -6px var(--c-accent-2), inset 0 0 14px -8px var(--c-accent-2);
+  box-shadow:
+    0 0 18px -6px var(--c-accent-2),
+    inset 0 0 14px -8px var(--c-accent-2);
   filter: none;
 }
 

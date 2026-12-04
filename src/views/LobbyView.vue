@@ -147,7 +147,8 @@ function onPointerUp(event: PointerEvent) {
 }
 
 /** Controls that need the arrow keys for themselves. */
-const OWNS_ARROWS = 'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="slider"], [role="tablist"]'
+const OWNS_ARROWS =
+  'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [role="listbox"], [role="slider"], [role="tablist"]'
 
 function onKey(event: KeyboardEvent) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -294,7 +295,17 @@ function walkTo(id: StationId) {
           <template v-else>Pick a room · drag or ← → to walk</template>
         </p>
 
-        <StationNav v-if="narrow" class="hall__nav" :stations="list" :hot="hot" :active="active" carousel @hover="setHot" @select="select" @enter="enter" />
+        <StationNav
+          v-if="narrow"
+          class="hall__nav"
+          :stations="list"
+          :hot="hot"
+          :active="active"
+          carousel
+          @hover="setHot"
+          @select="select"
+          @enter="enter"
+        />
       </div>
     </section>
 
@@ -392,7 +403,11 @@ function walkTo(id: StationId) {
   text-decoration: none;
   white-space: nowrap;
   outline: none;
-  transition: transform 0.4s var(--ease-out-quint), border-color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    transform 0.4s var(--ease-out-quint),
+    border-color 0.3s ease,
+    background-color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 .plate--blackjack {
   --tint: var(--tint-blackjack);
@@ -439,7 +454,9 @@ function walkTo(id: StationId) {
   overflow: hidden;
   font-size: 0.8125rem;
   opacity: 0;
-  transition: max-height 0.35s ease, opacity 0.3s ease;
+  transition:
+    max-height 0.35s ease,
+    opacity 0.3s ease;
 }
 .plate__line {
   color: color-mix(in oklab, var(--tint) 45%, white);

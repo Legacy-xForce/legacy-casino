@@ -28,7 +28,14 @@ interface Box {
   z0: number
   z1: number
 }
-const box = (id: string, group: string, at: Point, w: number, h: number): Box => ({ id, group, x0: at.x - w / 2, x1: at.x + w / 2, z0: at.z - h / 2, z1: at.z + h / 2 })
+const box = (id: string, group: string, at: Point, w: number, h: number): Box => ({
+  id,
+  group,
+  x0: at.x - w / 2,
+  x1: at.x + w / 2,
+  z0: at.z - h / 2,
+  z1: at.z + h / 2,
+})
 const card = (id: string, group: string, spot: CardSpot) => box(id, group, spot, CARD_W * spot.scale, CARD_H * spot.scale)
 const CHIP = 0.039 * CHIP_SCALE
 

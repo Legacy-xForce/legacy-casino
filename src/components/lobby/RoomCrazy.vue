@@ -96,7 +96,11 @@ const label = computed(
         <span class="crazy__secs tabular" aria-hidden="true">{{ live ? '' : seconds }}</span>
         <p class="crazy__clock-text">
           <template v-if="live">The wheel is turning.<br /><span class="crazy__muted">Results land in a moment</span></template>
-          <template v-else>seconds to the next spin<br /><span class="crazy__muted">{{ crazy.totalBets.toLocaleString('en-US') }} chips on the felt</span></template>
+          <template v-else
+            >seconds to the next spin<br /><span class="crazy__muted"
+              >{{ crazy.totalBets.toLocaleString('en-US') }} chips on the felt</span
+            ></template
+          >
         </p>
       </div>
 
@@ -107,13 +111,9 @@ const label = computed(
         </div>
         <div class="crazy__recent" aria-hidden="true">
           <span class="crazy__muted mr-1 text-sm">Last spins</span>
-          <span
-            v-for="(spot, i) in recent"
-            :key="i"
-            class="token tabular"
-            :style="{ '--tone': spot.color }"
-            :title="spot.label"
-          >{{ LAST[spot.spot] ?? spot.short }}</span>
+          <span v-for="(spot, i) in recent" :key="i" class="token tabular" :style="{ '--tone': spot.color }" :title="spot.label">{{
+            LAST[spot.spot] ?? spot.short
+          }}</span>
         </div>
       </div>
     </div>
@@ -206,7 +206,10 @@ const label = computed(
   font-weight: 600;
   color: #0e0622;
   background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--tone) 60%, white), var(--tone) 60%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3), inset 0 -2px 0 rgb(0 0 0 / 0.18), 0 0 0 1px rgb(0 0 0 / 0.5);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.3),
+    inset 0 -2px 0 rgb(0 0 0 / 0.18),
+    0 0 0 1px rgb(0 0 0 / 0.5);
 }
 .token:first-of-type {
   outline: 1px solid var(--c-accent);

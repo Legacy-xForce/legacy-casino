@@ -114,8 +114,26 @@ export interface ExplosivoConfig {
   tiers: { big: number; huge: number }
 }
 
-const BASE_COLUMN: ColumnWeights = { candle: 30000, marigold: 27000, tequila: 24000, trumpet: 18000, guitar: 14000, calavera: 12000, wild: 1000, scatter: 1600 }
-const FREE_COLUMN: ColumnWeights = { candle: 30000, marigold: 27000, tequila: 24000, trumpet: 18000, guitar: 14000, calavera: 12000, wild: 3250, scatter: 600 }
+const BASE_COLUMN: ColumnWeights = {
+  candle: 30000,
+  marigold: 27000,
+  tequila: 24000,
+  trumpet: 18000,
+  guitar: 14000,
+  calavera: 12000,
+  wild: 1000,
+  scatter: 1600,
+}
+const FREE_COLUMN: ColumnWeights = {
+  candle: 30000,
+  marigold: 27000,
+  tequila: 24000,
+  trumpet: 18000,
+  guitar: 14000,
+  calavera: 12000,
+  wild: 3250,
+  scatter: 600,
+}
 
 export const EXPLOSIVO_CONFIG: ExplosivoConfig = {
   columns: 5,

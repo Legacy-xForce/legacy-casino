@@ -42,11 +42,11 @@ const label = computed(() => `${title.value}. ${facts.value.replace(/·/g, ',')}
       <p class="table__facts tabular">{{ facts }}</p>
     </div>
     <div class="table__foot">
-        <div class="flex min-w-0 items-center gap-3">
-          <LivePresence v-if="players.length" :user-ids="players" :max="4" size="sm" />
-          <span class="table__muted truncate text-sm">{{ namesOf(players, 1) }}</span>
-        </div>
-        <EnterMark />
+      <div class="flex min-w-0 items-center gap-3">
+        <LivePresence v-if="players.length" :user-ids="players" :max="4" size="sm" />
+        <span class="table__muted truncate text-sm">{{ namesOf(players, 1) }}</span>
+      </div>
+      <EnterMark />
     </div>
   </GameCard>
 </template>

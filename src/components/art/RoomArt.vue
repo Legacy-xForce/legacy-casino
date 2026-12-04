@@ -68,7 +68,16 @@ const seatPlates = [200, 245, 295, 340, 25, 155].map((deg) => polar(400, 282, 34
 const holeCards = [205, 270, 335].map((deg) => polar(400, 282, 232, deg))
 
 /* ── crazy wheel ── */
-const SEG = { one: '#1f5fae', two: '#e0a526', five: '#c2306a', ten: '#6a3cc2', coin: '#1c9aa6', hunt: '#2e9a4e', pach: '#d9622b', crazy: '#b3122b' }
+const SEG = {
+  one: '#1f5fae',
+  two: '#e0a526',
+  five: '#c2306a',
+  ten: '#6a3cc2',
+  coin: '#1c9aa6',
+  hunt: '#2e9a4e',
+  pach: '#d9622b',
+  crazy: '#b3122b',
+}
 const wheel = computed(() => {
   if (props.room !== 'crazy') return []
   const counts: [keyof typeof SEG, number, string][] = [
@@ -242,15 +251,43 @@ const beams = [
 
       <!-- multiplier ladder -->
       <g v-for="(m, i) in LADDER" :key="`l${i}`" :transform="`translate(${318 + i * 33} 150)`">
-        <rect x="-14" y="-10" width="28" height="18" rx="3" :fill="i === 3 ? u('brassV') : '#120e0b'" :stroke="BRASS" stroke-width="1" :opacity="i > 3 ? 0.55 : 1" />
-        <text y="3.5" text-anchor="middle" font-size="10" font-weight="700" :fill="i === 3 ? '#1a1207' : BRASS_HI" style="font-family: var(--font-sans)">{{ m }}</text>
+        <rect
+          x="-14"
+          y="-10"
+          width="28"
+          height="18"
+          rx="3"
+          :fill="i === 3 ? u('brassV') : '#120e0b'"
+          :stroke="BRASS"
+          stroke-width="1"
+          :opacity="i > 3 ? 0.55 : 1"
+        />
+        <text
+          y="3.5"
+          text-anchor="middle"
+          font-size="10"
+          font-weight="700"
+          :fill="i === 3 ? '#1a1207' : BRASS_HI"
+          style="font-family: var(--font-sans)"
+        >
+          {{ m }}
+        </text>
       </g>
 
       <!-- 5×5 grid -->
       <rect x="280" y="192" width="240" height="194" rx="5" fill="#050404" :stroke="u('brassH')" stroke-width="4" />
       <g v-for="(row, r) in GRID" :key="`gr${r}`">
         <g v-for="(t, c) in row" :key="c" :transform="`translate(${cellX(c)} ${cellY(r)})`">
-          <rect x="-21" y="-17" width="42" height="34" rx="4" :fill="CLUSTER.has(`${r},${c}`) ? '#1f1a12' : '#15110d'" :stroke="CLUSTER.has(`${r},${c}`) ? BRASS_HI : '#2c241b'" :stroke-width="CLUSTER.has(`${r},${c}`) ? 1.6 : 1" />
+          <rect
+            x="-21"
+            y="-17"
+            width="42"
+            height="34"
+            rx="4"
+            :fill="CLUSTER.has(`${r},${c}`) ? '#1f1a12' : '#15110d'"
+            :stroke="CLUSTER.has(`${r},${c}`) ? BRASS_HI : '#2c241b'"
+            :stroke-width="CLUSTER.has(`${r},${c}`) ? 1.6 : 1"
+          />
           <g v-if="t === 'w'">
             <polygon :points="BURST" fill="#ffcf7a" opacity="0.35" transform="scale(1.25)" />
             <polygon :points="BURST" fill="#ffb347" />
@@ -297,14 +334,35 @@ const beams = [
       <path :id="ref_('arc1')" d="M 170 108 A 230 142 0 0 0 630 108" fill="none" />
       <path :id="ref_('arc2')" d="M 226 108 A 174 100 0 0 0 574 108" fill="none" />
       <path d="M 120 108 A 280 186 0 0 0 680 108" fill="none" :stroke="IVORY" stroke-opacity="0.28" stroke-width="1.2" />
-      <text font-size="25" font-style="italic" font-weight="600" letter-spacing="3" :fill="IVORY" fill-opacity="0.62" style="font-family: var(--font-display)">
+      <text
+        font-size="25"
+        font-style="italic"
+        font-weight="600"
+        letter-spacing="3"
+        :fill="IVORY"
+        fill-opacity="0.62"
+        style="font-family: var(--font-display)"
+      >
         <textPath :href="`#${ref_('arc1')}`" startOffset="50%" text-anchor="middle">Blackjack pays 3 to 2</textPath>
       </text>
       <text font-size="11.5" font-weight="500" letter-spacing="2.5" :fill="IVORY" fill-opacity="0.42">
-        <textPath :href="`#${ref_('arc2')}`" startOffset="50%" text-anchor="middle">DEALER STANDS ON ALL 17 · INSURANCE PAYS 2 TO 1</textPath>
+        <textPath :href="`#${ref_('arc2')}`" startOffset="50%" text-anchor="middle">
+          DEALER STANDS ON ALL 17 · INSURANCE PAYS 2 TO 1
+        </textPath>
       </text>
       <!-- betting spots -->
-      <ellipse v-for="(p, i) in bjSpots" :key="`s${i}`" :cx="p[0]" :cy="p[1]" rx="34" ry="21" fill="none" :stroke="IVORY" stroke-opacity="0.4" stroke-width="1.5" />
+      <ellipse
+        v-for="(p, i) in bjSpots"
+        :key="`s${i}`"
+        :cx="p[0]"
+        :cy="p[1]"
+        rx="34"
+        ry="21"
+        fill="none"
+        :stroke="IVORY"
+        stroke-opacity="0.4"
+        stroke-width="1.5"
+      />
       <!-- rail -->
       <path d="M 40 90 A 360 380 0 0 0 760 90" fill="none" stroke="#3a0e13" stroke-width="44" />
       <path d="M 40 90 A 360 380 0 0 0 760 90" fill="none" :stroke="u('leather')" stroke-width="38" />
@@ -314,7 +372,23 @@ const beams = [
       <rect x="0" y="0" width="800" height="92" fill="#0a0807" />
       <rect x="0" y="88" width="800" height="5" :fill="u('brassH')" />
       <rect x="292" y="52" width="216" height="42" rx="3" fill="#120f0c" :stroke="BRASS" stroke-width="1.5" />
-      <g v-for="(c, i) in ['#e7dcc4', '#e7dcc4', '#7d1f2a', '#7d1f2a', '#7d1f2a', '#17523f', '#17523f', '#17523f', '#1f1b16', '#1f1b16', '#c69c52', '#c69c52']" :key="`rk${i}`">
+      <g
+        v-for="(c, i) in [
+          '#e7dcc4',
+          '#e7dcc4',
+          '#7d1f2a',
+          '#7d1f2a',
+          '#7d1f2a',
+          '#17523f',
+          '#17523f',
+          '#17523f',
+          '#1f1b16',
+          '#1f1b16',
+          '#c69c52',
+          '#c69c52',
+        ]"
+        :key="`rk${i}`"
+      >
         <rect :x="299 + i * 17" y="58" width="14" height="32" rx="6" :fill="c" />
         <rect :x="299 + i * 17" y="58" width="14" height="32" rx="6" fill="none" stroke="#000" stroke-opacity="0.35" />
       </g>
@@ -361,7 +435,9 @@ const beams = [
       <ArtChips :x="432" :y="342" :count="5" :r="16" v-bind="CHIP.green" />
       <ellipse cx="540" cy="338" rx="15" ry="9" fill="#000" opacity="0.4" />
       <ellipse cx="538" cy="334" rx="15" ry="9" :fill="IVORY" />
-      <text x="538" y="338.5" text-anchor="middle" font-size="12" font-weight="700" fill="#15120e" style="font-family: var(--font-display)">D</text>
+      <text x="538" y="338.5" text-anchor="middle" font-size="12" font-weight="700" fill="#15120e" style="font-family: var(--font-display)">
+        D
+      </text>
       <!-- opponents -->
       <g v-for="(p, i) in holeCards" :key="`h${i}`">
         <ArtCard :x="p[0] - 9" :y="p[1]" :w="30" back :rotate="-8" :tilt="0.8" />
@@ -413,7 +489,16 @@ const beams = [
         </text>
         <polygon v-else points="0,-9 6,0 0,9 -6,0" fill="#fff4d6" />
       </g>
-      <circle v-for="(s, i) in wheel" :key="`pg${i}`" :cx="s.peg[0]" :cy="s.peg[1]" r="3.4" :fill="BRASS_HI" stroke="#3a2a10" stroke-width="0.8" />
+      <circle
+        v-for="(s, i) in wheel"
+        :key="`pg${i}`"
+        :cx="s.peg[0]"
+        :cy="s.peg[1]"
+        r="3.4"
+        :fill="BRASS_HI"
+        stroke="#3a2a10"
+        stroke-width="0.8"
+      />
       <!-- hub -->
       <circle cx="400" cy="330" r="96" :fill="u('brassV')" />
       <circle cx="400" cy="330" r="90" :fill="u('hub')" />
@@ -421,7 +506,18 @@ const beams = [
         <line v-for="(r, i) in hubRays" :key="`hr${i}`" :x1="r.x1" :y1="r.y1" :x2="r.x2" :y2="r.y2" :opacity="r.long ? 0.9 : 0.45" />
       </g>
       <circle cx="400" cy="330" r="27" :fill="u('brassV')" />
-      <text x="400" y="341" text-anchor="middle" font-size="30" font-style="italic" font-weight="700" fill="#2a1d08" style="font-family: var(--font-display)">L</text>
+      <text
+        x="400"
+        y="341"
+        text-anchor="middle"
+        font-size="30"
+        font-style="italic"
+        font-weight="700"
+        fill="#2a1d08"
+        style="font-family: var(--font-display)"
+      >
+        L
+      </text>
       <!-- flapper -->
       <path d="M 384 60 L 416 60 L 400 104 Z" fill="#3a2a10" transform="translate(2 3)" opacity="0.6" />
       <path d="M 384 60 L 416 60 L 400 104 Z" :fill="u('brassV')" stroke="#3a2a10" stroke-width="1" />

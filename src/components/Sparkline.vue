@@ -31,13 +31,25 @@ const last = computed(() => coords.value[coords.value.length - 1]!)
         </linearGradient>
       </defs>
       <polygon v-if="fill" :points="area" :fill="`url(#${uid}-g)`" />
-      <polyline :points="points" fill="none" :style="{ stroke: color }" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+      <polyline
+        :points="points"
+        fill="none"
+        :style="{ stroke: color }"
+        stroke-width="1.5"
+        stroke-linejoin="round"
+        vector-effect="non-scaling-stroke"
+      />
     </svg>
     <!-- HTML dot so the stretched viewBox cannot distort it -->
     <span
       v-if="dot"
       class="absolute size-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full"
-      :style="{ left: `${last[0]}%`, top: `${(last[1] / 30) * 100}%`, background: color, boxShadow: `0 0 0 3px color-mix(in oklab, ${color} 25%, transparent)` }"
+      :style="{
+        left: `${last[0]}%`,
+        top: `${(last[1] / 30) * 100}%`,
+        background: color,
+        boxShadow: `0 0 0 3px color-mix(in oklab, ${color} 25%, transparent)`,
+      }"
     />
   </span>
 </template>

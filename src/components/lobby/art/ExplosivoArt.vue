@@ -130,7 +130,14 @@ const petals = Array.from({ length: 14 }, (_, i) => (i / 14) * 360)
           stroke-linejoin="round"
         >
           <template v-if="t.glyph === 'marigold'">
-            <circle v-for="(p, k) in petals.slice(0, 10)" :key="k" :cx="Math.sin(rad(p * 1.4)) * 11" :cy="-Math.cos(rad(p * 1.4)) * 11" r="5" :fill="t.lit ? '#ff9a1f' : 'none'" />
+            <circle
+              v-for="(p, k) in petals.slice(0, 10)"
+              :key="k"
+              :cx="Math.sin(rad(p * 1.4)) * 11"
+              :cy="-Math.cos(rad(p * 1.4)) * 11"
+              r="5"
+              :fill="t.lit ? '#ff9a1f' : 'none'"
+            />
             <circle r="5.5" :fill="t.lit ? '#ffd25a' : 'none'" />
           </template>
           <template v-else-if="t.glyph === 'candle'">
@@ -180,7 +187,14 @@ const petals = Array.from({ length: 14 }, (_, i) => (i / 14) * 360)
       <ellipse cx="6" cy="122" rx="74" ry="12" fill="#000" opacity="0.45" />
       <!-- Fuse -->
       <path d="M 30 -104 C 40 -128 66 -128 74 -146" fill="none" stroke="#2a1a10" stroke-width="5" stroke-linecap="round" />
-      <path d="M 30 -104 C 40 -128 66 -128 74 -146" fill="none" stroke="#c79a52" stroke-width="2" stroke-dasharray="3 4" stroke-linecap="round" />
+      <path
+        d="M 30 -104 C 40 -128 66 -128 74 -146"
+        fill="none"
+        stroke="#c79a52"
+        stroke-width="2"
+        stroke-dasharray="3 4"
+        stroke-linecap="round"
+      />
       <g transform="translate(76 -150)" class="explosivo__fuse">
         <circle r="16" fill="#ffd25a" opacity="0.35" :filter="`url(#${id('soft')})`" />
         <path d="M0 -13 L3 -3 L13 0 L3 3 L0 13 L-3 3 L-13 0 L-3 -3Z" fill="#fff4dc" />
@@ -197,12 +211,26 @@ const petals = Array.from({ length: 14 }, (_, i) => (i / 14) * 360)
 
       <!-- Brow: the house fan, in brass -->
       <g transform="translate(0 -36)" stroke="#b9822c" stroke-linecap="round">
-        <line v-for="k in 11" :key="k" :x1="Math.cos(rad(180 + (k - 1) * 18)) * 12" :y1="Math.sin(rad(180 + (k - 1) * 18)) * 12" :x2="Math.cos(rad(180 + (k - 1) * 18)) * (k % 2 ? 36 : 28)" :y2="Math.sin(rad(180 + (k - 1) * 18)) * (k % 2 ? 36 : 28)" :stroke-width="k % 2 ? 2.4 : 1.5" />
+        <line
+          v-for="k in 11"
+          :key="k"
+          :x1="Math.cos(rad(180 + (k - 1) * 18)) * 12"
+          :y1="Math.sin(rad(180 + (k - 1) * 18)) * 12"
+          :x2="Math.cos(rad(180 + (k - 1) * 18)) * (k % 2 ? 36 : 28)"
+          :y2="Math.sin(rad(180 + (k - 1) * 18)) * (k % 2 ? 36 : 28)"
+          :stroke-width="k % 2 ? 2.4 : 1.5"
+        />
         <path d="M -9 0 A 9 9 0 0 1 9 0 Z" fill="#b9822c" stroke="none" />
         <line x1="-40" y1="1.5" x2="40" y2="1.5" stroke-width="2" />
       </g>
       <g fill="#ff2a8a">
-        <circle v-for="k in 9" :key="k" :cx="Math.cos(rad(200 + (k - 1) * 17.5)) * 50" :cy="-36 + Math.sin(rad(200 + (k - 1) * 17.5)) * 50" r="2.6" />
+        <circle
+          v-for="k in 9"
+          :key="k"
+          :cx="Math.cos(rad(200 + (k - 1) * 17.5)) * 50"
+          :cy="-36 + Math.sin(rad(200 + (k - 1) * 17.5)) * 50"
+          r="2.6"
+        />
       </g>
 
       <!-- Eyes: marigolds in the sockets -->
@@ -257,7 +285,12 @@ const petals = Array.from({ length: 14 }, (_, i) => (i / 14) * 360)
 
     <!-- Sparks -->
     <g v-for="(s, i) in SPARKS" :key="i" :transform="`translate(${s.x} ${s.y}) scale(${s.s})`">
-      <path class="explosivo__spark" :style="{ animationDelay: `${s.d}s` }" d="M0 -10 L2 -2 L10 0 L2 2 L0 10 L-2 2 L-10 0 L-2 -2Z" fill="#ffe3a8" />
+      <path
+        class="explosivo__spark"
+        :style="{ animationDelay: `${s.d}s` }"
+        d="M0 -10 L2 -2 L10 0 L2 2 L0 10 L-2 2 L-10 0 L-2 -2Z"
+        fill="#ffe3a8"
+      />
     </g>
   </svg>
 </template>

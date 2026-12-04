@@ -3,7 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSeededRng } from '@/shared/rng'
 import { TIMING, WHEEL_ORDER, type CrazySpot } from '@/shared/crazytime/config'
 import type { CrazyEvent } from '@/shared/crazytime/events'
-import { createRoundPayload, defaultPick, finalMultiplier, payoutFor, resolveRound, type CrazyRoundPayload } from '@/shared/crazytime/resolve'
+import {
+  createRoundPayload,
+  defaultPick,
+  finalMultiplier,
+  payoutFor,
+  resolveRound,
+  type CrazyRoundPayload,
+} from '@/shared/crazytime/resolve'
 import { segmentAtAngle } from '@/shared/crazytime/wheel'
 import { useCrazyTimeStore } from './crazyTime'
 import { useSessionStore } from './session'
@@ -43,7 +50,9 @@ describe('crazy time store', () => {
     expect(store.placeBet('TEN', 100)).toBe(true)
     expect(store.placeBet('TEN', 50)).toBe(true)
     expect(store.spotBets.TEN).toMatchObject({ yours: 150, total: before + 150 })
-    expect(store.bets.filter((bet) => bet.spot === 'TEN' && bet.userId === 'u-you')).toEqual([{ spot: 'TEN', userId: 'u-you', amount: 150 }])
+    expect(store.bets.filter((bet) => bet.spot === 'TEN' && bet.userId === 'u-you')).toEqual([
+      { spot: 'TEN', userId: 'u-you', amount: 150 },
+    ])
     expect(session.balance).toBe(balance - 150)
     expect(store.placeBet('TEN', balance)).toBe(false)
     expect(store.placeBet('TEN', 0)).toBe(false)
@@ -173,7 +182,11 @@ describe('crazy time store', () => {
     await done
     const round = resolveRound(payload)
     const choice = defaultPick(round, 'u-you')
-    expect(store.lastResult).toMatchObject({ pick: choice, pickedByDefault: true, won: payoutFor(20, finalMultiplier(round, choice).multiplier) })
+    expect(store.lastResult).toMatchObject({
+      pick: choice,
+      pickedByDefault: true,
+      won: payoutFor(20, finalMultiplier(round, choice).multiplier),
+    })
   })
 
   it('skip() closes the window at once', async () => {

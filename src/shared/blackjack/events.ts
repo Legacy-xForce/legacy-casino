@@ -33,7 +33,8 @@ import type { BlackjackMove } from './strategy'
 
 export type { BlackjackMove }
 
-export type HandEndReason = 'stand' | 'bust' | 'twenty-one' | 'blackjack' | 'doubled' | 'split-aces' | 'timeout' | 'even-money' | 'dealer-blackjack'
+export type HandEndReason =
+  'stand' | 'bust' | 'twenty-one' | 'blackjack' | 'doubled' | 'split-aces' | 'timeout' | 'even-money' | 'dealer-blackjack'
 
 export type HandOutcome = 'blackjack' | 'win' | 'push' | 'lose' | 'bust' | 'even-money'
 
@@ -60,7 +61,16 @@ export type BlackjackEvent =
    * The second card of `handId` slides into a new hand with its own equal bet.
    * Hands after `handIndex` shift right by one.
    */
-  | { type: 'split'; seat: number; handId: string; handIndex: number; newHandId: string; newHandIndex: number; movedCardId: string; bet: number }
+  | {
+      type: 'split'
+      seat: number
+      handId: string
+      handIndex: number
+      newHandId: string
+      newHandIndex: number
+      movedCardId: string
+      bet: number
+    }
   | { type: 'hand-done'; seat: number; handId: string; reason: HandEndReason; total: number; auto: boolean }
   | { type: 'hole-revealed'; card: CardData; total: number; soft: boolean }
   | { type: 'dealer-done'; total: number; bust: boolean; blackjack: boolean }

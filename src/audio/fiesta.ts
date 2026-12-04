@@ -55,7 +55,7 @@ export function midiOf(name: string): number {
 /** The note two scale steps down (G major). */
 export function thirdBelow(midi: number): number {
   let note = midi
-  for (let steps = 0; steps < 2; ) {
+  for (let steps = 0; steps < 2;) {
     note -= 1
     if (SCALE.includes(note % 12)) steps += 1
   }
@@ -149,7 +149,10 @@ export function renderFiesta(sampleRate: number): Float32Array {
       const t = i / sampleRate
       const envelope = Math.min(1, t / 0.006) * Math.exp(-t * 8.5) * Math.min(1, (total - i) / (total * 0.2))
       const w = 2 * Math.PI * f * t
-      mix(start + i, gain * envelope * (Math.sin(w) + 0.55 * Math.sin(2 * w) * Math.exp(-t * 6) + 0.18 * Math.sin(3 * w) * Math.exp(-t * 14)))
+      mix(
+        start + i,
+        gain * envelope * (Math.sin(w) + 0.55 * Math.sin(2 * w) * Math.exp(-t * 6) + 0.18 * Math.sin(3 * w) * Math.exp(-t * 14)),
+      )
     }
     pluck(midi + 12, at, 0.2, gain * 0.28)
   }

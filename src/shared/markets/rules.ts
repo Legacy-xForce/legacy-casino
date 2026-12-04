@@ -35,10 +35,7 @@ export interface MarketTrade {
 
 /** Chips a user has put in and not taken back. Negative once they are in profit. */
 export function netSpend(trades: MarketTrade[], userId: string): number {
-  return trades.reduce(
-    (sum, trade) => (trade.userId === userId ? sum + (trade.side === 'BUY' ? trade.chips : -trade.chips) : sum),
-    0,
-  )
+  return trades.reduce((sum, trade) => (trade.userId === userId ? sum + (trade.side === 'BUY' ? trade.chips : -trade.chips) : sum), 0)
 }
 
 /** Shares each user holds, per option. */
