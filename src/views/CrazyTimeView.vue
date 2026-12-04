@@ -248,9 +248,9 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
             :class="{ 'is-selected': game.selectedSpot === spot.spot, 'is-bonus': !spot.multiplier }"
             :style="{ '--tint': spot.color }"
             :disabled="game.spinning || short"
-            :aria-label="`Bet ${game.betAmount} on ${spot.label}. ${format(game.spotBets[spot.spot].total)} chips on it${game.spotBets[spot.spot].yours ? `, ${format(game.spotBets[spot.spot].yours)} yours` : ''}.`"
             @click="bet(spot.spot)"
           >
+            <span class="sr-only">Bet {{ game.betAmount }} on </span>
             <span class="ct-spot__name">{{ spot.multiplier ? spot.short : spot.label }}</span>
             <span class="ct-spot__pays">
               <template v-if="spot.multiplier"><span class="ct-spot__word">Pays </span>{{ spot.multiplier }}:1</template>
@@ -267,6 +267,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
                 />
               </span>
               <span class="tabular">{{ game.spotBets[spot.spot].total ? format(game.spotBets[spot.spot].total) : '' }}</span>
+              <span v-if="game.spotBets[spot.spot].total" class="sr-only">chips on it</span>
               <span v-if="game.spotBets[spot.spot].yours" class="ct-spot__yours tabular"
                 >you {{ format(game.spotBets[spot.spot].yours) }}</span
               >

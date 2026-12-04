@@ -34,7 +34,7 @@ Checks run on 2026-12-04 (including the uncommitted change):
 | `npm test` | 31 files, 417 tests pass |
 | `vite build` | passes; entry chunk 385 kB / 135 kB gzip; largest lazy chunk 741 kB / 267 kB gzip (post-processing); Vite warns above 500 kB |
 | CI | `.github/workflows/ci.yml`; not yet run on GitHub |
-| Latest run | `format:check`, typecheck, build, `budget`, `validate` pass; 37 files, 443 tests pass, 1 skipped (`calibrate`, on demand) |
+| Latest run | `format:check`, typecheck, build, `budget`, `a11y`, `validate` pass locally; 40 files, 451 tests pass, 1 skipped (`calibrate`, on demand) |
 
 ### S.1 Backend and ecosystem — all MISSING
 
@@ -71,7 +71,7 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | Shell: desktop rail, mobile bottom nav, wallet pill, social drawer | DONE | |
 | Themes Synthwave / Midnight / Vaporwave | DONE | CSS blocks in `src/style.css`; contrast test `src/style.contrast.test.ts` |
 | Single token source `src/shared/tokens.json` | DONE | `npm run tokens` writes `src/tokens.css`; `tokens.test.ts` refuses hex literals outside artwork |
-| Accessibility: keyboard hotkeys, aria-live, reduced motion | PARTIAL | widely implemented; no axe run, no audit record |
+| Accessibility: keyboard hotkeys, aria-live, reduced motion | PARTIAL | `npm run a11y` (axe, every route, desktop and phone) is clean and runs in CI; no manual screen-reader or open-panel audit |
 | Haptics (`navigator.vibrate`) | MISSING | |
 | PWA | MISSING | |
 | Audio: synthesised SFX, music, voices, mute | DONE | `src/audio/`; final mix UNVERIFIED |
@@ -137,7 +137,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-33 | Disconnect / sit-out; poker buy-in range | with T-17 / T-21 | PARTIAL: poker buy-in 40–200 BB and sit-out after three timed-out hands (`stores/tables.test.ts`). Blackjack auto-sit-out and real disconnects need server-run rounds (the mock deals only when you press Deal) |
 | T-34 | ~~Entry bundle~~ | DONE: 123 kB gzip (socket.io now loads only with `VITE_REALTIME_URL`); the rest is Vue, router, Pinia, and the game stores, engines and audio that must run outside their routes. `npm run budget` in CI (entry ≤130 kB, chunk ≤280 kB, `public/` ≤600 kB) |
 | T-35 | ~~Token source file, remove non-artwork hex literals~~ | low-medium | contrast test reads generated CSS. DONE |
-| T-36 | axe pass, haptics | low | axe clean |
+| T-36 | ~~axe pass, haptics~~ | low | axe clean. DONE (`scripts/a11y.mjs`, `lib/haptics.ts`) |
 | T-37 | ~~Housekeeping~~ | DONE: `troika-three-text` and `stats-gl` removed; stills are WebP (5.7 MB → 0.4 MB); README updated |
 
 ### Z. Last

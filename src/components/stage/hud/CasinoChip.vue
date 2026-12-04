@@ -5,7 +5,7 @@ import { computed, useId } from 'vue'
  * A clay casino chip in SVG: edge spots, printed ring, inlay with the house fan.
  * Chip colours are object colours (like the 3D chips), so they do not follow the theme.
  */
-const props = withDefaults(defineProps<{ value: number; size?: number }>(), { size: 52 })
+const props = withDefaults(defineProps<{ value: number; size?: number; blank?: boolean }>(), { size: 52, blank: false })
 
 interface ChipLook {
   body: string
@@ -69,6 +69,7 @@ const fanRays = Array.from({ length: 9 }, (_, i) => {
     </g>
     <path d="M 46 40 A 4 4 0 0 1 54 40 Z" :fill="look.ring" />
     <text
+      v-if="!blank"
       x="50"
       y="64"
       text-anchor="middle"

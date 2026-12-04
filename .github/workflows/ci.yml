@@ -36,6 +36,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright-core install --with-deps chromium
+      - run: npm run a11y
       - run: npm run validate -- --software --shots shots
       - uses: actions/upload-artifact@v7
         if: always()

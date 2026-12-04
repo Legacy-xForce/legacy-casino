@@ -13,6 +13,7 @@
     "format:check": "prettier --check .",
     "budget": "node scripts/budget.mjs",
     "tokens": "node scripts/tokens.mjs",
+    "a11y": "node scripts/a11y.mjs",
     "validate": "node scripts/validate.mjs"
   },
   "dependencies": {
@@ -32,6 +33,7 @@
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-vue": "^6.0.11",
+    "axe-core": "^4.14.1",
     "playwright-core": "^1.65.1",
     "prettier": "3.10.2",
     "tailwindcss": "^4.3.5",

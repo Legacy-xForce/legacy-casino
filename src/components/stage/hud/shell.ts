@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { sfx, type SfxName } from '@/audio'
+import { haptic } from '@/lib/haptics'
 
 /**
  * App-wide HUD state shared by App.vue, GameShell and the sound toggle.
@@ -58,7 +59,8 @@ export function installAudioUnlock() {
   window.addEventListener('keydown', unlock, true)
 }
 
-/** Play a UI sound; safe to call before unlock (the engine ignores it). */
+/** Play a UI sound, with a haptic tick where it has one; safe to call before unlock. */
 export function tap(name: SfxName = 'ui-tap') {
   sfx.play(name)
+  haptic(name)
 }

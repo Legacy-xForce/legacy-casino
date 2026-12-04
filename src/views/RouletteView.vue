@@ -278,10 +278,10 @@ const COMBO_LABEL: Record<BetKind, string> = {
                     class="rv-cell rv-cell--group"
                     :class="{ 'is-selected': game.selectedBet === dozenKey(index + 1) }"
                     :disabled="game.spinning || short"
-                    :aria-label="`Bet ${game.betAmount} on dozen ${index + 1}, pays ${pays(dozenKey(index + 1))}`"
                     @click="bet(dozenKey(index + 1))"
                   >
                     <span>{{ name }}</span>
+                    <span class="sr-only">, bet {{ game.betAmount }}, pays {{ pays(dozenKey(index + 1)) }}. </span>
                     <span v-if="yourStake(dozenKey(index + 1))" class="rv-cell__stake tabular">{{
                       format(yourStake(dozenKey(index + 1)))
                     }}</span>
@@ -297,10 +297,10 @@ const COMBO_LABEL: Record<BetKind, string> = {
                     :style="{ '--col': column }"
                     :class="{ 'is-selected': game.selectedBet === columnKey(column) }"
                     :disabled="game.spinning || short"
-                    :aria-label="`Bet ${game.betAmount} on column ${column}, pays ${pays(columnKey(column))}`"
                     @click="bet(columnKey(column))"
                   >
                     <span>2:1</span>
+                    <span class="sr-only">column {{ column }}, bet {{ game.betAmount }}. </span>
                     <span v-if="yourStake(columnKey(column))" class="rv-cell__stake tabular">{{
                       format(yourStake(columnKey(column)))
                     }}</span>

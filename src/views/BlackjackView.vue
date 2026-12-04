@@ -333,7 +333,7 @@ function sit(index: number) {
               :key="value"
               type="button"
               class="bj-chip"
-              :aria-label="`Add ${value} chips`"
+              :aria-label="`Add ${value >= 1000 ? `${value / 1000}K` : value} chips`"
               :disabled="!waiting || table.bet + value > BLACKJACK_RULES.maxBet || table.bet + value > session.balance"
               @click="addChip(value)"
             >

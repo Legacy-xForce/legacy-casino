@@ -306,7 +306,7 @@ function buyBonus() {
         type="button"
         class="ex-buy hud-plate"
         :disabled="!game.canBuyBonus"
-        :aria-label="`Buy the free spins bonus for ${format(game.bonusCost)} chips`"
+        :aria-label="`Buy bonus ${format(game.bonusCost)} chips: free spins`"
         :title="game.bonusCost > session.balance ? `The bonus costs ${format(game.bonusCost)} chips` : undefined"
         @click="buyBonus"
       >

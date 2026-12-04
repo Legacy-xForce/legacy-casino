@@ -115,7 +115,6 @@ defineExpose({ step })
             :href="href"
             class="station entrance"
             :class="[`station--${station.id}`, { 'is-hot': hot === station.id, 'is-active': active === station.id }]"
-            :aria-label="station.label"
             :aria-current="active === station.id && !carousel ? 'true' : undefined"
             @click="onClick($event, station.id)"
             @keydown="onKey($event, index)"

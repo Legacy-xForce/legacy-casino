@@ -47,7 +47,7 @@ onBeforeUnmount(() => {
       :aria-label="`Balance ${format(session.visibleBalance)} chips. Open wallet`"
       @click="open = !open"
     >
-      <CasinoChip :value="1000" :size="22" class="-my-1 shrink-0" />
+      <CasinoChip :value="1000" :size="22" blank class="-my-1 shrink-0" />
       <span class="tabular text-[0.9375rem] font-semibold">{{ format(session.visibleBalance) }}</span>
       <span v-if="!session.dailyClaimed || session.bailoutAvailable" class="size-2 rounded-full bg-gold" aria-hidden="true" />
       <ChevronDown :size="15" class="text-muted transition-transform" :class="{ 'rotate-180': open }" />
