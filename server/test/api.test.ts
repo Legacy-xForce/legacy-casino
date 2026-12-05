@@ -151,6 +151,7 @@ describe('service', () => {
     expect(Object.keys(body.paths).sort()).toEqual([
       '/api/v1/claims/bailout',
       '/api/v1/claims/daily',
+      '/api/v1/games/blackjack',
       '/api/v1/games/crazy-time',
       '/api/v1/games/roulette',
       '/api/v1/leaderboard',

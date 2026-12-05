@@ -7,16 +7,29 @@
  * state, awaits `channel.play(event)`, and only after `round-end` has played
  * credits winnings to the visible balance. Decisions (yours or a mock
  * player's) are only taken once the queue has drained.
+ *
+ * With a casino server the table is the server's (`src/shared/blackjack/live.ts`):
+ * its updates fill the same queue, your moves are sent as intents, and a win stays
+ * off the visible balance until the settlement has played.
  */
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef } from 'vue'
-import { BLACKJACK_SEATS, YOU, getUser } from '@/mock/data'
+import { BLACKJACK_SEATS, YOU, getUser, registerMembers } from '@/mock/data'
 import { Shoe } from '@/shared/cards'
 import { BlackjackRound, type Decision } from '@/shared/blackjack/engine'
+import type {
+  BlackjackBoard,
+  BlackjackPaidMessage,
+  BlackjackResult,
+  BlackjackStateMessage,
+  BlackjackTurn,
+  BlackjackUpdate,
+} from '@/shared/blackjack/live'
 import type { BlackjackEvent, BlackjackMove, BlackjackPhase, BlackjackSeatView, BlackjackSnapshot } from '@/shared/blackjack/events'
 import { BLACKJACK_RULES, handValue, visibleValue } from '@/shared/blackjack/rules'
 import { basicStrategy } from '@/shared/blackjack/strategy'
 import { createStageChannel } from '@/shared/stage'
+import { useAccountStore } from './account'
 import { useActivityStore } from './activity'
 import { useSessionStore } from './session'
 
@@ -29,31 +42,35 @@ interface SeatMeta {
   baseBet: number
 }
 
-type Queued = { event: BlackjackEvent; snap: Omit<BlackjackSnapshot, 'legal' | 'result'> }
+/** `event` null: the table changed with nothing to play. */
+type Queued = { event: BlackjackEvent | null; snap: Omit<BlackjackSnapshot, 'legal' | 'result'> }
 
 const BOT_DELAY_MS = [700, 1400] as const
 const CLEAR_DELAY_MS = 3200
+/** A queue this long means the tab was away: jump to the table as it is. */
+const BACKLOG = 60
+const HOLD = 'blackjack'
 
 export const useBlackjackStore = defineStore('blackjack', () => {
   const session = useSessionStore()
+  const account = useAccountStore()
+  const server = account.enabled
   const channel = markRaw(createStageChannel<BlackjackEvent>())
   const random: () => number = Math.random
   const shoe = markRaw(new Shoe({ decks: BLACKJACK_RULES.decks, penetration: BLACKJACK_RULES.penetration, rng: random, prefix: 'bj' }))
 
   const seats = ref<SeatMeta[]>(
-    BLACKJACK_SEATS.map((seat) => ({
-      seat: seat.index,
-      userId: seat.userId,
-      stack: seat.stack,
-      connected: seat.connected,
-      baseBet: 50 + 50 * (seat.index % 2),
-    })),
+    BLACKJACK_SEATS.map((seat) =>
+      server
+        ? { seat: seat.index, stack: 0, connected: false, baseBet: 0 }
+        : { seat: seat.index, userId: seat.userId, stack: seat.stack, connected: seat.connected, baseBet: 50 + 50 * (seat.index % 2) },
+    ),
   )
   /** Your base bet (chip tray). Doubles and splits never change it. */
   const bet = ref(100)
-  const handNo = ref(41)
+  const handNo = ref(server ? 0 : 41)
   const result = ref('')
-  const log = ref<string[]>(['Place a bet and deal to start the hand.'])
+  const log = ref<string[]>([server ? 'Take a seat and put a bet down.' : 'Place a bet and deal to start the hand.'])
   const countdown = ref<number>(BLACKJACK_RULES.turnMs / 1000)
   const pumping = ref(false)
   const decision = shallowRef<Decision | null>(null)
@@ -62,6 +79,15 @@ export const useBlackjackStore = defineStore('blackjack', () => {
   let queue: Queued[] = []
   let epoch = 0
   let pendingCredits: { seat: number; paid: number }[] = []
+  /** Server mode: whose turn the latest update says it is. */
+  let serverTurn: BlackjackTurn | null = null
+  /** Server clock to local. */
+  let shift = 0
+  let version = 0
+  let stop: (() => void) | null = null
+  /** Local clock; set while a betting window is open. */
+  const closesAt = ref<number | null>(null)
+  const problem = ref<string | null>(null)
 
   const yourSeat = computed(() => seats.value.find((seat) => seat.userId === YOU.id))
   const occupied = computed(() => seats.value.filter((seat) => seat.userId).length)
@@ -120,7 +146,13 @@ export const useBlackjackStore = defineStore('blackjack', () => {
     const d = decision.value
     return {
       ...snap,
-      seats: snap.seats.map((seat) => (seat.isYou ? { ...seat, stack: session.balance, baseBet: bet.value } : seat)),
+      seats: snap.seats.map((seat) => {
+        if (!seat.isYou) return seat
+        if (!server) return { ...seat, stack: session.balance, baseBet: bet.value }
+        // The chosen bet lies in the circle until it is placed.
+        const chosen = snap.phase === 'WAITING_FOR_BETS' ? bet.value : 0
+        return { ...seat, stack: session.visibleBalance, baseBet: seat.baseBet || chosen }
+      }),
       turn:
         d && !pumping.value
           ? {
@@ -176,8 +208,9 @@ export const useBlackjackStore = defineStore('blackjack', () => {
       while (queue.length && mine === epoch) {
         const item = queue.shift()!
         shown.value = item.snap
+        if (!item.event) continue
         await channel.play(item.event)
-        afterPlay(item.event)
+        if (mine === epoch) afterPlay(item.event)
       }
     } finally {
       pumping.value = false
@@ -186,6 +219,10 @@ export const useBlackjackStore = defineStore('blackjack', () => {
   }
 
   function afterPlay(event: BlackjackEvent) {
+    if (server && event.type === 'round-start') {
+      result.value = ''
+      log.value.unshift(`Hand #${event.handNo} dealt`)
+    }
     if (event.type === 'round-end') applyCredits(event)
   }
 
@@ -197,10 +234,13 @@ export const useBlackjackStore = defineStore('blackjack', () => {
       else meta.stack += credit.paid
     }
     pendingCredits = []
-    shown.value = { ...shown.value, seats: seatViews() }
-    const mine = yourSeat.value && event.results.find((r) => r.seat === yourSeat.value!.seat)
-    if (!mine || !round) return
-    const hands = round.handViews(mine.seat)
+    // The server has already paid; the chips it holds back may show now.
+    if (server) session.revealPending(HOLD)
+    else shown.value = { ...shown.value, seats: seatViews() }
+    const seat = shown.value.seats.find((item) => item.isYou)
+    const mine = seat && event.results.find((r) => r.seat === seat.seat)
+    if (!mine) return
+    const hands = seat.hands
     const words = hands.map(
       (hand) =>
         ({ blackjack: 'Blackjack 3:2', win: 'Win', push: 'Push', lose: 'Lose', bust: 'Bust', 'even-money': 'Even money' })[
@@ -223,6 +263,7 @@ export const useBlackjackStore = defineStore('blackjack', () => {
   }
 
   function onIdle() {
+    if (server) return askServerTurn()
     if (!round) return
     const d = round.pending()
     decision.value = d
@@ -267,11 +308,156 @@ export const useBlackjackStore = defineStore('blackjack', () => {
     }, CLEAR_DELAY_MS)
   }
 
+  // ------------------------------------------------------------ server
+
+  const local = (userId: string) => (userId === account.me?.id ? YOU.id : userId)
+
+  function fromBoard(board: BlackjackBoard): Queued['snap'] {
+    return {
+      roundId: board.roundId ?? '',
+      handNo: board.handNo,
+      phase: board.phase,
+      seats: board.seats.map((item) => {
+        const playerId = item.userId === null ? undefined : local(item.userId)
+        return {
+          seat: item.seat,
+          playerId,
+          name: getUser(playerId)?.displayName ?? 'Empty seat',
+          isYou: playerId === YOU.id,
+          connected: item.connected,
+          playing: item.playing,
+          stack: item.stack,
+          hands: item.hands,
+          insurance: item.insurance,
+          insuranceDecided: item.insuranceDecided,
+          baseBet: item.bet,
+        }
+      }),
+      dealer: board.dealer,
+      shoe: board.shoe,
+    }
+  }
+
+  /** The turn the latest update names, once everything before it has been shown. */
+  function askServerTurn() {
+    const turn = serverTurn
+    if (!turn) return void (decision.value = null)
+    decision.value =
+      turn.kind === 'insurance'
+        ? { kind: 'insurance', seat: turn.seat, amount: turn.amount, evenMoney: turn.evenMoney }
+        : { kind: 'play', seat: turn.seat, handId: turn.handId!, handIndex: turn.handIndex!, legal: turn.legal }
+    countServer()
+  }
+
+  function countServer() {
+    const until = decision.value ? serverTurn?.deadline : null
+    const target = until ? until + shift : closesAt.value
+    if (target === null || target === undefined) return
+    countdown.value = Math.max(0, Math.min(BLACKJACK_RULES.turnMs / 1000, Math.ceil((target - Date.now()) / 1000)))
+  }
+
+  function take(update: BlackjackUpdate) {
+    shift = Date.now() - update.serverNow
+    version = update.version
+    registerMembers(update.members.filter((member) => local(member.id) === member.id))
+    seats.value = update.board.seats.map((item) => ({
+      seat: item.seat,
+      userId: item.userId === null ? undefined : local(item.userId),
+      stack: item.stack,
+      connected: item.connected,
+      baseBet: item.bet,
+    }))
+    handNo.value = update.board.handNo
+    serverTurn = update.turn
+    closesAt.value = update.closesAt === null ? null : update.closesAt + shift
+    decision.value = null
+    countServer()
+  }
+
+  /** Drops what is being played and shows the table as the server has it. */
+  function jump(update: BlackjackUpdate) {
+    epoch += 1
+    queue = []
+    channel.skip()
+    take(update)
+    shown.value = fromBoard(update.board)
+    session.revealPending(HOLD)
+    // A pump cut short hands over here; one still unwinding asks again itself.
+    if (!pumping.value) askServerTurn()
+    else void Promise.resolve().then(() => pump())
+  }
+
+  function onUpdate(update: BlackjackUpdate) {
+    if (update.version <= version) return
+    if (update.voided) {
+      problem.value = 'That hand was voided. Every stake on it was returned.'
+      jump(update)
+      return void account.refresh()
+    }
+    take(update)
+    for (const step of update.steps) queue.push({ event: step.event, snap: fromBoard(step.board) })
+    queue.push({ event: null, snap: fromBoard(update.board) })
+    if (queue.length > BACKLOG) return jump(update)
+    void pump()
+  }
+
+  function onPaid(message: BlackjackPaidMessage) {
+    // Held first, so the chips never show ahead of the cards.
+    session.holdWin(HOLD, message.roundId, message.amount)
+    account.settle(message.balance)
+  }
+
+  async function sync() {
+    let state: BlackjackStateMessage
+    try {
+      state = await account.read<BlackjackStateMessage>('/api/v1/games/blackjack')
+    } catch {
+      return
+    }
+    result.value = ''
+    jump(state)
+    await account.refresh()
+  }
+
+  function connect() {
+    if (stop) return
+    stop = account.watch({
+      events: {
+        'blackjack:update': (message) => onUpdate(message as BlackjackUpdate),
+        'blackjack:paid': (message) => onPaid(message as BlackjackPaidMessage),
+      },
+      // The server may have restarted and begun counting again.
+      connected: () => {
+        version = 0
+        void sync()
+      },
+    })
+  }
+
+  function disconnect() {
+    stop?.()
+    stop = null
+    serverTurn = null
+    decision.value = null
+  }
+
+  async function send(type: string, data: unknown, inRound = false) {
+    problem.value = null
+    try {
+      const answer = await account.intent<Partial<BlackjackResult>>(type, data, inRound ? shown.value.roundId : undefined)
+      if (answer.balance !== undefined) account.settle(answer.balance)
+    } catch (failure) {
+      problem.value = failure instanceof Error ? failure.message : 'That did not go through.'
+      await sync()
+    }
+  }
+
   // ------------------------------------------------------------ actions
 
   function sit(index: number) {
     const seat = seats.value.find((s) => s.seat === index)
     if (!seat || seat.userId || yourSeat.value) return
+    if (server) return void send('BJ_SIT', { seat: index })
     seat.userId = YOU.id
     seat.connected = true
     shown.value = project(phase.value)
@@ -279,14 +465,36 @@ export const useBlackjackStore = defineStore('blackjack', () => {
   }
 
   function leave() {
-    if (!yourSeat.value || round) return
+    if (!yourSeat.value || round || placed.value) return
+    if (server) return void send('BJ_LEAVE', {})
     yourSeat.value.userId = undefined
     shown.value = project()
     log.value.unshift('You left the table.')
   }
 
+  /** Your bet is down and the hand not yet dealt (server table). */
+  const placed = computed(() => server && shown.value.phase === 'WAITING_FOR_BETS' && (yourSeat.value?.baseBet ?? 0) > 0)
+  const sending = ref(false)
+  /** `bet` may be put down (and, without a server, dealt) now. */
+  const canBet = computed(
+    () =>
+      !!yourSeat.value &&
+      phase.value === 'WAITING_FOR_BETS' &&
+      !pumping.value &&
+      !placed.value &&
+      !sending.value &&
+      bet.value >= BLACKJACK_RULES.minBet &&
+      bet.value <= BLACKJACK_RULES.maxBet &&
+      bet.value <= session.spendable,
+  )
+
   /** Place your base bet and deal. Mock players bet alongside. */
   function start() {
+    if (server) {
+      if (!canBet.value) return
+      sending.value = true
+      return void send('BJ_BET', { amount: Math.round(bet.value) }).finally(() => (sending.value = false))
+    }
     const you = yourSeat.value
     if (!you || round || pumping.value) return
     const amount = Math.round(bet.value)
@@ -317,8 +525,10 @@ export const useBlackjackStore = defineStore('blackjack', () => {
 
   function yourMove(move: BlackjackMove) {
     const d = decision.value
-    if (!round || !canAct.value || !d || d.kind !== 'play' || !d.legal.includes(move)) return
+    if (!canAct.value || !d || d.kind !== 'play' || !d.legal.includes(move)) return
     decision.value = null
+    if (server) return void send('BJ_ACT', { move }, true)
+    if (!round) return
     round.act(d.seat, move)
     void pump()
   }
@@ -331,14 +541,18 @@ export const useBlackjackStore = defineStore('blackjack', () => {
   /** Answer an insurance / even-money offer. */
   function insure(take: boolean) {
     const offer = insuranceOffer.value
-    if (!round || !offer) return
+    if (!offer) return
     decision.value = null
+    if (server) return void send('BJ_INSURE', { take }, true)
+    if (!round) return
     round.insurance(offer.seat, take)
     void pump()
   }
 
   /** Called every second by App.vue. Your decision times out to stand / no insurance. */
   function tick() {
+    // The server keeps the time; this only counts it down.
+    if (server) return countServer()
     const d = decision.value
     if (!round || !d || pumping.value || d.seat !== yourSeat.value?.seat) return
     countdown.value -= 1
@@ -359,6 +573,13 @@ export const useBlackjackStore = defineStore('blackjack', () => {
   }
 
   return {
+    server,
+    problem,
+    closesAt,
+    placed,
+    canBet,
+    connect,
+    disconnect,
     channel,
     snapshot,
     seats,

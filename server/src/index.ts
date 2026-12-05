@@ -7,6 +7,7 @@ import { createTickets } from './auth/tickets.ts'
 import { createVerifier, remoteKeys } from './auth/verify.ts'
 import { loadConfig } from './config.ts'
 import { createDb } from './db.ts'
+import { createBlackjackTable, registerBlackjack } from './games/blackjack.ts'
 import { createCrazyTable, registerCrazyTime } from './games/crazytime.ts'
 import { registerSlots } from './games/slots.ts'
 import { createRouletteTable, registerRoulette } from './games/roulette.ts'
@@ -40,6 +41,8 @@ const crazy = createCrazyTable({ db, log: logger, live, everyMs: config.crazyEve
 registerCrazyTime(intents, crazy)
 const roulette = createRouletteTable({ db, log: logger, live, everyMs: config.rouletteEveryMs })
 registerRoulette(intents, roulette)
+const blackjack = createBlackjackTable({ db, log: logger, live: { ...live, online: (userId) => hub?.online(userId) ?? false } })
+registerBlackjack(intents, blackjack)
 const app = createApp({
   db,
   config,
@@ -49,7 +52,7 @@ const app = createApp({
   sessions,
   tickets,
   intents,
-  games: { crazy, roulette },
+  games: { crazy, roulette, blackjack },
 })
 
 async function reconcile() {
@@ -71,12 +74,14 @@ hub = createHub(server as Server, { db, tickets, sessions, intents, corsOrigins:
 
 crazy.start()
 roulette.start()
+blackjack.start()
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     clearInterval(timer)
     crazy.stop()
     roulette.stop()
+    blackjack.stop()
     void hub!.close().then(async () => {
       await db.$disconnect()
       process.exit(0)

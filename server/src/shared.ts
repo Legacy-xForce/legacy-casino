@@ -47,3 +47,17 @@ export {
 } from '../../src/shared/roulette/config.ts'
 export type { RouletteBetData, RouletteStateMessage } from '../../src/shared/roulette/live.ts'
 export type { WheelBetResult, WheelOpenMessage, WheelSpinMessage, WheelStateMessage } from '../../src/shared/wheel.ts'
+export { BlackjackRound } from '../../src/shared/blackjack/engine.ts'
+export { BLACKJACK_RULES, visibleValue } from '../../src/shared/blackjack/rules.ts'
+export type { BlackjackEvent, BlackjackMove } from '../../src/shared/blackjack/events.ts'
+export type {
+  BlackjackActData,
+  BlackjackBetData,
+  BlackjackBoard,
+  BlackjackInsureData,
+  BlackjackResult,
+  BlackjackSitData,
+  BlackjackTurn,
+  BlackjackUpdate,
+} from '../../src/shared/blackjack/live.ts'
+export { Shoe } from '../../src/shared/cards.ts'

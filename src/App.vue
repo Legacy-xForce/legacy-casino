@@ -109,14 +109,14 @@ watch(
   },
 )
 
-// Wheels the server runs go on for everyone: follow them while signed in.
+// Tables the server runs go on for everyone: follow them while signed in.
 watch(
   () => auth.signedIn,
   (signedIn) => {
-    for (const wheel of [crazy, roulette]) {
-      if (!wheel.server) continue
-      if (signedIn) wheel.connect()
-      else wheel.disconnect()
+    for (const game of [crazy, roulette, blackjack]) {
+      if (!game.server) continue
+      if (signedIn) game.connect()
+      else game.disconnect()
     }
   },
   { immediate: true },

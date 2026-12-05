@@ -48,6 +48,7 @@ sh scripts/smoke.sh     # builds the image and boots it against an empty databas
 | `GET /api/v1/rounds/:id` | `casino.read` | a round; seed and outcome once it has ended |
 | `GET /api/v1/games/crazy-time` | `casino.read` | the open round or the latest spin, and recent results |
 | `GET /api/v1/games/roulette` | `casino.read` | the same for the roulette wheel |
+| `GET /api/v1/games/blackjack` | `casino.read` | the table: seats, cards (hole card hidden), whose turn |
 | `GET /api/v1/state/snapshot?client=` | `casino.read` | member, open rounds, own stakes, intent position |
 | `POST /auth/backchannel-logout` | logout token | Legacy Auth ends a session |
 
@@ -94,6 +95,9 @@ hand, then loads a snapshot.
 | `CRAZY_BET` (in a round) | `{ spot, amount }` | the chips left |
 | `CRAZY_PICK` (in a round) | `{ pick }` | a Cash Hunt tile or Crazy Time flapper, until the window closes |
 | `ROULETTE_BET` (in a round) | `{ key, amount }` | the chips left |
+| `BJ_SIT`, `BJ_LEAVE` | `{ seat }`, `{}` | |
+| `BJ_BET` | `{ amount }` | the chips left |
+| `BJ_ACT`, `BJ_INSURE` (in a round) | `{ move }`, `{ take }` | the chips left |
 
 A slot round commits and reveals in the same transaction, so the revealed seed
 shows that the round replays, not that the seed was fixed before the bet.
@@ -110,6 +114,19 @@ interrupts is voided.
 | :--- | :--- | :--- | :--- |
 | Crazy Time (`crazy`) | `CRAZY_ROUND_SECONDS` (120) | 15 s | Cash Hunt and Crazy Time rounds that someone backs are settled when the pick window ends |
 | Roulette (`roulette`) | `ROULETTE_ROUND_SECONDS` (45) | 20 s | settled as the wheel starts to turn; at most 5,000 on one bet |
+
+## Blackjack
+
+`src/games/blackjack.ts` holds one five-seat table. The first bet opens a hand and
+a 15 s betting window, which closes early once everyone seated and connected has
+bet. Decisions have 15 s plus the time it takes to watch the cards before them; a
+timeout stands, or declines insurance. Updates (`blackjack:update`, each step with
+the table as of that moment) and `blackjack:paid` are in
+`../src/shared/blackjack/live.ts`. A seat is given up after two missed hands, or
+after two minutes without a connection while it has nothing at stake. Each hand is
+dealt from six decks shuffled from the round's seed, so the revealed seed and the
+recorded moves replay it. Seats live in memory: a restart empties them and voids
+the hand in play.
 
 ## Schema
 

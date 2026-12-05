@@ -159,6 +159,8 @@ export function createHub(server: HttpServer, { db, tickets, sessions, intents, 
     publish: (room: string, event: string, payload: unknown) => void io.to(room).emit(event, payload),
     /** To every connection of one member, and no one else. */
     tell: (userId: string, event: string, payload: unknown) => void io.to(userRoom(userId)).emit(event, payload),
+    /** Whether a member has a connection open. */
+    online: (userId: string) => io.sockets.adapter.rooms.has(userRoom(userId)),
     /** Closes every connection and the HTTP server under them. */
     close() {
       stopListening()

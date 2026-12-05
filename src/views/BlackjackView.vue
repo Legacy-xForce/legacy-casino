@@ -69,7 +69,9 @@ const snap = computed(() => table.snapshot)
 const you = computed(() => snap.value.seats.find((s) => s.isYou))
 const waiting = computed(() => snap.value.phase === 'WAITING_FOR_BETS' && !table.animating)
 const can = (move: 'hit' | 'stand' | 'double' | 'split') => table.legal.includes(move)
-const canDeal = computed(() => !!table.yourSeat && waiting.value && table.bet >= BLACKJACK_RULES.minBet && table.bet <= session.balance)
+/** Chips can still be moved onto your bet. */
+const choosing = computed(() => waiting.value && !table.placed)
+const canSit = computed(() => !table.yourSeat && (table.server || waiting.value))
 const seatsByIndex = computed(() => new Map(pinned.value.seats.map((s) => [s.seat, s])))
 const hands = computed(() => {
   const out = new Map<string, { hand: BlackjackHandView; seat: BlackjackSeatView }>()
@@ -111,7 +113,7 @@ const dealerText = computed(() => {
 const phaseLabel = computed(() => {
   switch (snap.value.phase) {
     case 'WAITING_FOR_BETS':
-      return 'Place bets'
+      return table.placed ? 'Bet placed' : 'Place bets'
     case 'DEALING':
       return 'Dealing'
     case 'INSURANCE':
@@ -124,7 +126,7 @@ const phaseLabel = computed(() => {
       return 'Payout'
   }
 })
-const showTimer = computed(() => table.canAct || !!table.insuranceOffer)
+const showTimer = computed(() => table.canAct || !!table.insuranceOffer || (table.closesAt !== null && waiting.value))
 
 /** The announced sentence; never names a hidden card or an outcome before it is shown. */
 const status = computed(() => {
@@ -142,10 +144,10 @@ const status = computed(() => {
       : 'Your turn.'
   }
   if (s.phase === 'WAITING_FOR_BETS') {
+    if (table.placed) return `Bet placed. The cards come when everyone has bet, or in ${table.countdown}s.`
     if (table.result && !table.animating) return table.result
-    return table.bet < BLACKJACK_RULES.minBet
-      ? `Add chips: minimum bet ${BLACKJACK_RULES.minBet}.`
-      : `Bet ${format(table.bet)}. Press Deal.`
+    if (table.bet < BLACKJACK_RULES.minBet) return `Add chips: minimum bet ${BLACKJACK_RULES.minBet}.`
+    return `Bet ${format(table.bet)}. Press ${table.server ? 'Bet' : 'Deal'}.`
   }
   if (s.phase === 'PAYOUT' && table.result && !table.animating) return table.result
   if (turnSeat.value && !table.animating) return `Waiting for ${turnSeat.value.name}…`
@@ -180,7 +182,7 @@ const banner = computed(() => {
 // ---- Betting
 const CHIPS = [10, 50, 100, 500, 1000]
 function addChip(value: number) {
-  const next = Math.min(BLACKJACK_RULES.maxBet, session.balance, table.bet + value)
+  const next = Math.min(BLACKJACK_RULES.maxBet, session.spendable, table.bet + value)
   if (next === table.bet) return
   table.bet = next
   tap('chip-place')
@@ -242,9 +244,7 @@ function sit(index: number) {
                     <span class="bj-seat__stack tabular">{{ format(seat.stack) }}</span>
                   </span>
                 </div>
-                <button v-else-if="seat && !table.yourSeat && waiting" type="button" class="bj-seat bj-seat--empty" @click="sit(seat.seat)">
-                  Sit here
-                </button>
+                <button v-else-if="seat && canSit" type="button" class="bj-seat bj-seat--empty" @click="sit(seat.seat)">Sit here</button>
               </template>
             </template>
             <!-- Hand totals -->
@@ -280,7 +280,7 @@ function sit(index: number) {
 
     <template #info>
       <span class="bj-info">
-        <span class="tabular">Hand #{{ table.handNo }}</span>
+        <span v-if="table.handNo" class="tabular">Hand #{{ table.handNo }}</span>
         <span class="bj-info__dim">{{ table.occupied }}/5 seats</span>
       </span>
     </template>
@@ -308,6 +308,7 @@ function sit(index: number) {
     <template #actions>
       <div class="bj-hud">
         <p class="bj-line" :class="{ 'is-turn': table.canAct || !!table.insuranceOffer }" aria-live="polite">{{ status }}</p>
+        <p v-if="table.problem" class="bj-line bj-line--problem" role="alert">{{ table.problem }}</p>
 
         <!-- Insurance -->
         <div v-if="table.insuranceOffer" class="bj-row" role="group" aria-label="Insurance">
@@ -334,7 +335,7 @@ function sit(index: number) {
               type="button"
               class="bj-chip"
               :aria-label="`Add ${value >= 1000 ? `${value / 1000}K` : value} chips`"
-              :disabled="!waiting || table.bet + value > BLACKJACK_RULES.maxBet || table.bet + value > session.balance"
+              :disabled="!choosing || table.bet + value > BLACKJACK_RULES.maxBet || table.bet + value > session.spendable"
               @click="addChip(value)"
             >
               <CasinoChip :value="value" :size="40" />
@@ -344,15 +345,17 @@ function sit(index: number) {
             <span>{{ format(table.bet) }}</span>
             <span class="bj-bet__label">bet · {{ BLACKJACK_RULES.minBet }}–{{ format(BLACKJACK_RULES.maxBet) }}</span>
           </p>
-          <ActionButton variant="quiet" :disabled="!waiting || !table.bet" @click="clearBet()">Clear</ActionButton>
-          <ActionButton variant="primary" round hotkey=" " :disabled="!canDeal" @click="table.start()">Deal</ActionButton>
-          <ActionButton variant="quiet" :disabled="!waiting" @click="table.leave()">Leave</ActionButton>
+          <ActionButton variant="quiet" :disabled="!choosing || !table.bet" @click="clearBet()">Clear</ActionButton>
+          <ActionButton variant="primary" round hotkey=" " :disabled="!table.canBet" @click="table.start()">{{
+            table.server ? 'Bet' : 'Deal'
+          }}</ActionButton>
+          <ActionButton variant="quiet" :disabled="!choosing" @click="table.leave()">Leave</ActionButton>
         </div>
 
         <div v-else-if="!table.yourSeat" class="bj-row">
           <ActionButton
             variant="primary"
-            :disabled="!waiting || !table.seats.some((s) => !s.userId)"
+            :disabled="!canSit || !table.seats.some((s) => !s.userId)"
             @click="sit(table.seats.find((s) => !s.userId)?.seat ?? 0)"
             >Take a seat</ActionButton
           >
@@ -362,7 +365,14 @@ function sit(index: number) {
 
     <template #drawer>
       <h3>The game</h3>
-      <p>Six decks, reshuffled at 75% penetration. The dealer stands on all 17s and peeks for blackjack under an ace or ten.</p>
+      <p>
+        {{
+          table.server
+            ? 'Six decks, shuffled afresh for every hand from the seed the round committed to.'
+            : 'Six decks, reshuffled at 75% penetration.'
+        }}
+        The dealer stands on all 17s and peeks for blackjack under an ace or ten.
+      </p>
       <h3>Payouts</h3>
       <p>Blackjack pays 3:2; 21 after a split pays 1:1. Insurance pays 2:1; even money is offered on your blackjack against an ace.</p>
       <h3>Moves</h3>
@@ -725,5 +735,8 @@ function sit(index: number) {
     font-size: 0.82rem;
     letter-spacing: 0.06em;
   }
+}
+.bj-line.bj-line--problem {
+  color: var(--c-lose);
 }
 </style>

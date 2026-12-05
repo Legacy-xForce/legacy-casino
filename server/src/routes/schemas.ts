@@ -124,3 +124,16 @@ export const answers = <T extends z.ZodType>(schema: T, description: string) => 
 })
 
 export { json }
+
+/** The messages inside follow `src/shared/blackjack/live.ts`. */
+export const BlackjackState = z
+  .object({
+    version: z.number(),
+    serverNow: z.number(),
+    steps: z.array(z.any()),
+    board: z.any(),
+    turn: z.any(),
+    closesAt: z.number().nullable(),
+    members: z.array(z.any()),
+  })
+  .openapi('BlackjackState')
