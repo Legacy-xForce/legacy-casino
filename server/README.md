@@ -46,6 +46,7 @@ sh scripts/smoke.sh     # builds the image and boots it against an empty databas
 | `POST /api/v1/claims/bailout` | `casino.write` | once a day, only at zero chips |
 | `POST /api/v1/streams/ticket` | `casino.read` | single-use ticket for a live connection, 30 s |
 | `GET /api/v1/rounds/:id` | `casino.read` | a round; seed and outcome once it has ended |
+| `GET /api/v1/games/crazy-time` | `casino.read` | the open round or the latest spin, and recent results |
 | `GET /api/v1/state/snapshot?client=` | `casino.read` | member, open rounds, own stakes, intent position |
 | `POST /auth/backchannel-logout` | logout token | Legacy Auth ends a session |
 
@@ -89,9 +90,20 @@ hand, then loads a snapshot.
 | Intent | Data | Result |
 | :--- | :--- | :--- |
 | `SPIN` | `{ bet, mode: base \| ante \| buy }` | a whole slot round, settled, with its revealed seed |
+| `CRAZY_BET` (in a round) | `{ spot, amount }` | the chips left |
+| `CRAZY_PICK` (in a round) | `{ pick }` | a Cash Hunt tile or Crazy Time flapper, until the window closes |
 
 A slot round commits and reveals in the same transaction, so the revealed seed
 shows that the round replays, not that the seed was fixed before the bet.
+
+## Crazy Time
+
+`src/games/crazytime.ts` runs one wheel for everyone: a round opens every
+`CRAZY_ROUND_SECONDS` (120), takes bets for 15 s, and is decided from its
+committed seed when they close. Cash Hunt and Crazy Time rounds that someone
+backs are settled when the pick window ends. Messages (`crazy:open`, `bets`,
+`spin`, `outcome`, `paid`, `void`) are in `../src/shared/crazytime/live.ts`;
+`paid` goes only to the winner. A round a restart interrupts is voided.
 
 ## Schema
 
@@ -103,4 +115,5 @@ migration by hand.
 
 `docker build -f server/Dockerfile .` from the repository root. It applies pending
 migrations, then serves on `PORT` (3000). Needs `DATABASE_URL`; optional
-`AUTH_ISSUER`, `OIDC_CLIENT_ID`, `CORS_ORIGINS`, `APP_VERSION`.
+`AUTH_ISSUER`, `OIDC_CLIENT_ID`, `CORS_ORIGINS`, `APP_VERSION`,
+`CRAZY_ROUND_SECONDS` (at least 45).

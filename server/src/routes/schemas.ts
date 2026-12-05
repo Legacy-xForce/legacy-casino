@@ -83,6 +83,18 @@ export const RoundRecord = z
   })
   .openapi('RoundRecord')
 
+/** The messages inside follow `src/shared/crazytime/live.ts`. */
+export const CrazyState = z
+  .object({
+    serverNow: z.number(),
+    nextOpensAt: z.number().nullable(),
+    open: z.any().openapi({ description: 'The round taking bets, or null' }),
+    spin: z.any().openapi({ description: 'The latest spin until the next round opens, or null' }),
+    pick: z.any(),
+    history: z.array(z.string()),
+  })
+  .openapi('CrazyTimeState')
+
 export const StreamTicket = z
   .object({ ticket: z.string(), expiresIn: z.number().int().openapi({ description: 'Seconds' }) })
   .openapi('StreamTicket')

@@ -1,3 +1,4 @@
+import type { ApiMember } from '@/shared/api'
 import { reactive } from 'vue'
 import type { ActivityEvent, PokerTable, Seat, User, UserId } from '@/types'
 
@@ -31,8 +32,19 @@ export function applyIdentity(identity: Pick<User, 'username' | 'displayName' | 
   Object.assign(you, { username, displayName, avatarUrl, isAdmin })
 }
 
+/** Members the casino server has named, by account id. */
+const named = reactive(new Map<UserId, User>())
+
+export function registerMembers(members: readonly ApiMember[]) {
+  for (const member of members) {
+    // One of the cast's colours, the same for a member every time.
+    const index = [...member.id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % USERS.length
+    named.set(member.id, { ...member, avatarUrl: member.avatarUrl ?? undefined, color: USERS[index]!.color })
+  }
+}
+
 export function getUser(id?: UserId): User | undefined {
-  return USERS.find((user) => user.id === id)
+  return USERS.find((user) => user.id === id) ?? (id === undefined ? undefined : named.get(id))
 }
 
 export function displayName(id?: UserId): string {

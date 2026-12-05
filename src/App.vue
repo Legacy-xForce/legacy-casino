@@ -33,6 +33,7 @@ import { useAccountStore } from '@/stores/account'
 import { useAuthStore } from '@/stores/auth'
 import { useBlackjackStore } from '@/stores/blackjack'
 import { useCrazyTimeStore } from '@/stores/crazyTime'
+import { clockText } from '@/lib/clock'
 import { usePresenceStore } from '@/stores/presence'
 import { useRealtimeStore, registerRealtime } from '@/stores/realtime'
 import { useRouletteStore } from '@/stores/roulette'
@@ -93,7 +94,7 @@ function cycleTheme() {
   session.setTheme(nextTheme.value.id)
 }
 
-const countdown = computed(() => (crazy.spinning ? 'Spinning' : `0:${String(crazy.countdown).padStart(2, '0')}`))
+const countdown = computed(() => (crazy.spinning ? 'Spinning' : clockText(crazy.countdown)))
 
 watch(
   () => route.fullPath,
@@ -106,6 +107,17 @@ watch(
   (signedIn, was) => {
     if (was && !signedIn) void router.replace({ path: LOGIN_PATH, query: { redirect: route.fullPath } })
   },
+)
+
+// Wheels the server runs go on for everyone: follow them while signed in.
+watch(
+  () => auth.signedIn,
+  (signedIn) => {
+    if (!crazy.server) return
+    if (signedIn) crazy.connect()
+    else crazy.disconnect()
+  },
+  { immediate: true },
 )
 
 // Coming back to the tab: claims and standings may have moved on elsewhere.

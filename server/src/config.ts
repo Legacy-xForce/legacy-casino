@@ -8,6 +8,8 @@ export interface Config {
   /** Browser origins allowed to call the API. */
   corsOrigins: string[]
   version: string
+  /** Crazy Time opens a round this often (PLAN.md §7.2: every two minutes). */
+  crazyEveryMs: number
 }
 
 const DEFAULT_ORIGINS = 'https://casino.legacy-group.tech,https://legacy-casino.pages.dev,http://localhost:5173'
@@ -21,7 +23,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!env.DATABASE_URL) throw new Error('DATABASE_URL is required')
   const port = Number(env.PORT || 3000)
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT is not a port number')
+  const crazyEvery = Number(env.CRAZY_ROUND_SECONDS || 120)
+  if (!(crazyEvery >= 45)) throw new Error('CRAZY_ROUND_SECONDS is at least 45')
   return {
+    crazyEveryMs: crazyEvery * 1000,
     databaseUrl: env.DATABASE_URL,
     port,
     authIssuer: url('AUTH_ISSUER', env.AUTH_ISSUER || 'https://auth.legacy-group.tech'),

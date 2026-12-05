@@ -17,3 +17,22 @@ export { MAX_MULTIPLIER as CRAZY_MAX_MULTIPLIER, type CrazySpot } from '../../sr
 export { buyBonus, spin } from '../../src/shared/explosivo/spin.ts'
 export { configFingerprint, EXPLOSIVO_CONFIG } from '../../src/shared/explosivo/config.ts'
 export type { RoundOutcome } from '../../src/shared/explosivo/types.ts'
+export {
+  createRoundPayload,
+  needsPick,
+  resolveRound,
+  settleRound as settleCrazy,
+  type CrazyRound,
+  type CrazyRoundPayload,
+} from '../../src/shared/crazytime/resolve.ts'
+export { isValidPick, type BonusPick } from '../../src/shared/crazytime/bonus.ts'
+export { CRAZY_SPOTS, TIMING, type CrazyBet } from '../../src/shared/crazytime/config.ts'
+export type {
+  CrazyBetData,
+  CrazyBetResult,
+  CrazyOpenMessage,
+  CrazyOutcomeMessage,
+  CrazyPickData,
+  CrazySpinMessage,
+  CrazyStateMessage,
+} from '../../src/shared/crazytime/live.ts'

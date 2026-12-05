@@ -7,8 +7,10 @@ import { createTickets } from './auth/tickets.ts'
 import { createVerifier, remoteKeys } from './auth/verify.ts'
 import { loadConfig } from './config.ts'
 import { createDb } from './db.ts'
+import { createCrazyTable, registerCrazyTime } from './games/crazytime.ts'
 import { registerSlots } from './games/slots.ts'
-import { createHub } from './live/hub.ts'
+import type { Broadcast } from './games/table.ts'
+import { createHub, type Hub } from './live/hub.ts'
 import { createIntents } from './live/intents.ts'
 import { findMismatches } from './ledger/reconcile.ts'
 import { voidAbandonedRounds } from './ledger/rounds.ts'
@@ -27,6 +29,14 @@ const sessions = createSessions(db)
 const tickets = createTickets()
 const intents = createIntents({ db, log: logger })
 registerSlots(intents, { db, log: logger })
+// The tables are built before the connection that carries what they say.
+let hub: Hub | undefined
+const live: Broadcast = {
+  publish: (room, event, payload) => hub?.publish(room, event, payload),
+  tell: (userId, event, payload) => hub?.tell(userId, event, payload),
+}
+const crazy = createCrazyTable({ db, log: logger, live, everyMs: config.crazyEveryMs })
+registerCrazyTime(intents, crazy)
 const app = createApp({
   db,
   config,
@@ -36,6 +46,7 @@ const app = createApp({
   sessions,
   tickets,
   intents,
+  games: { crazy },
 })
 
 async function reconcile() {
@@ -53,12 +64,15 @@ const timer = setInterval(reconcile, RECONCILE_EVERY_MS)
 const server = serve({ fetch: app.fetch, port: config.port }, ({ port }) => logger.info('listening', { port, version: config.version }))
 
 // `serve` types its result as any of Node's servers; without TLS options it is the plain one.
-const hub = createHub(server as Server, { db, tickets, sessions, intents, corsOrigins: config.corsOrigins, log: logger })
+hub = createHub(server as Server, { db, tickets, sessions, intents, corsOrigins: config.corsOrigins, log: logger })
+
+crazy.start()
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     clearInterval(timer)
-    void hub.close().then(async () => {
+    crazy.stop()
+    void hub!.close().then(async () => {
       await db.$disconnect()
       process.exit(0)
     })

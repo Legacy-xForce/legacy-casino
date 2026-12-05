@@ -2,7 +2,7 @@
 
 Vue 3 + TypeScript + Vite + Pinia + Tailwind 4 + three.js 0.187. The web app runs
 on local mock data unless `VITE_API_URL` points it at `server/` (chips, claims,
-standings, slot rounds; the other games stay mock). Plan: `PLAN.md` is the single plan
+standings, slot and Crazy Time rounds; the other games stay mock). Plan: `PLAN.md` is the single plan
 (status, ordered roadmap, spec). Read its §0 first; keep §S and §R current.
 
 ## Commands
@@ -18,7 +18,7 @@ standings, slot rounds; the other games stay mock). Plan: `PLAN.md` is the singl
 - `src/shared/explosivo/` — Esqueleto Explosivo rules, config, calibration (the slot game; `PLAN.md` §7.3). Scene: `src/three/games/explosivo/`, grid kit `src/three/kit/tileGrid.ts`. Store `src/stores/explosivo.ts` (id `slots`).
 - `src/shared/roulette/` — American roulette pockets, felt, resolver and exact RTP (`PLAN.md` §7.6). Scene `src/three/games/roulette/`, 2D wheel `src/components/fallback/Roulette2D.vue`, store `src/stores/roulette.ts`. The felt lives in the DOM; the scene frames itself between the HUD insets.
 - Poker: rules `src/shared/poker/`, store `src/stores/poker.ts`, scene `src/three/games/poker/` (`layout.ts` is pure maths, seats rotate so yours is bottom; a phone turns the table), view `src/views/PokerView.vue`, 2D fallback `Poker2D.vue`.
-- A game the server runs is not decided in the browser: the store sends an intent (`account.intent`, `src/lib/live/`), holds the win with `session.holdWin`, and bets `session.spendable`. Slots is the pattern.
+- A game the server runs is not decided in the browser: the store sends an intent (`account.intent`, `src/lib/live/`), holds the win with `session.holdWin`, and bets `session.spendable`. Slots is the pattern; a wheel everyone shares goes through `src/stores/wheelLink.ts`.
 - Session: `balance` is truth; HUD shows `visibleBalance`. `applyDelta(x, label, { defer: key })` + `revealPending(key)` hold a win until its presentation ends.
 - `src/stores/` — truth. With a server, `account.ts` holds its answers and `session.ts` derives from them; wire types in `src/shared/api.ts`.
 - Sign-in: `src/lib/auth/` (OIDC against Legacy Auth), `src/stores/auth.ts`, guard in `src/router/index.ts`. `VITE_AUTH_DISABLED=true` skips it (`a11y` and `validate` set it; set it for `shot.mjs`).

@@ -3,6 +3,7 @@
  * and link show, plus the snapshot the hall scene renders. Derived from the
  * stores; nothing is invented for display.
  */
+import { clockText } from '@/lib/clock'
 import { computed } from 'vue'
 import { BLACKJACK_RULES } from '@/shared/blackjack/rules'
 import { EXPLOSIVO_CONFIG } from '@/shared/explosivo/config'
@@ -78,8 +79,8 @@ export function useStations() {
     return {
       crazy: entry(
         'crazy',
-        live ? 'The wheel is turning' : `Next spin in ${seconds} s`,
-        `Round ${crazy.roundId} · ${crazy.totalBets.toLocaleString('en-US')} chips on the felt`,
+        live ? 'The wheel is turning' : crazy.bettingOpen ? `Next spin in ${seconds} s` : `Bets open in ${clockText(seconds)}`,
+        `Round ${crazy.roundLabel} · ${crazy.totalBets.toLocaleString('en-US')} chips on the felt`,
         who(occ.crazy, 'Nobody at the wheel yet'),
         true,
       ),

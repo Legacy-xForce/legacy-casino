@@ -24,15 +24,15 @@ uncommitted change to the roulette ball.
 
 ## S. Status snapshot
 
-One line: **the frontend is largely built and signs in through Legacy Auth; the server has sign-in checks, the ledger, fair rounds, a live connection and the slots, and is not deployed; the web app uses it only when `VITE_API_URL` is set.**
+One line: **the frontend is largely built and signs in through Legacy Auth; the server has sign-in checks, the ledger, fair rounds, a live connection, the slots and Crazy Time, and is not deployed; the web app uses it only when `VITE_API_URL` is set.**
 
 Checks run on 2026-12-05 on branch `feat/server`:
 
 | Check | Result |
 | :--- | :--- |
 | `format:check`, `typecheck`, `build` | pass |
-| `npm test` | 45 files, 478 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 103 pass |
-| `npm run budget` | entry 102.3 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
+| `npm test` | 46 files, 486 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 113 pass |
+| `npm run budget` | entry 104.3 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
 | `npm run a11y`, `npm run validate` | pass |
 | Browser walk, every route at 1440 and 360 px | no page errors or sideways scroll; its gaps (T-50 to T-54) are fixed |
 | CI | `.github/workflows/ci.yml`, green on PR #2 and #3; `main` has no branch protection |
@@ -51,6 +51,7 @@ Checks run on 2026-12-05 on branch `feat/server`:
 | Commit–reveal RNG, round ledger, payout ceilings, write rate limit | DONE | `server/test/rounds.test.ts`, `rng.test.ts` |
 | Socket.IO connection by ticket, rooms, intent checks, snapshot | DONE | `server/test/live.test.ts` |
 | Slot rounds: `SPIN` intent, round record with revealed seed | DONE | `server/test/slots.test.ts` |
+| Crazy Time server wheel: scheduler, bets, picks, payouts, late join | DONE | `server/test/crazytime.test.ts` |
 
 MISSING: game and market routes and intents, chat, activity and presence,
 metrics, FCM, admin tools, deployment.
@@ -64,7 +65,7 @@ against a local `legacy-auth`; `casino-spa` is enabled in production
 
 With `VITE_API_URL` set and sign-in on (`src/lib/api/`, `src/stores/account.ts`,
 `account.test.ts`), balance, net worth, streak, daily claim, bailout, wallet
-history, the leaderboard and slot rounds are the server's. The other games, markets, activity, chat and
+history, the leaderboard, slot rounds and Crazy Time are the server's. The other games, markets, activity, chat and
 presence stay mock: their chips show on top of the saved balance as practice
 play and are dropped on reload. Seen end to end on 2026-12-05 with a local
 `legacy-auth`, the server and the web app (real OIDC access tokens accepted; two
@@ -149,7 +150,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-16 | ~~Phase 1 — Slots server rounds~~ | T-14, T-15 | DONE: `SPIN` intent settles in one transaction and replays from its seed (`server/test/slots.test.ts`); calibration test green; played in a browser against a local `legacy-auth` and server (2026-12-05) |
 | T-17 | Phase 2 — Blackjack server tables, timers, disconnects | T-15 | two clients play one hand; timeout/disconnect settle correctly |
 | T-18 | Phase 3 — Markets server, persisted price points, 48 h/admin fallback | T-15 | disputed market resolves by vote; net worth matches leaderboard; two-week chips in/out review scheduled |
-| T-19 | Phase 4 — Crazy Time 24/7 scheduler (T-03 done) | T-15 | all clients render one spin; restart resumes safely |
+| T-19 | ~~Phase 4 — Crazy Time 24/7 scheduler~~ | T-15 | DONE: one server wheel, a round every 120 s; a restart voids the open round and the wheel goes on (`server/test/crazytime.test.ts`, `src/stores/crazyTime.server.test.ts`); played in a browser with two members, including a reload mid-spin and a server restart (2026-12-05) |
 | T-20 | Roulette server rounds (not in the original phases; shares T-19's scheduler) | T-19 | `settleRound()` runs server-side with commit/reveal |
 | T-21 | Phase 5 — Poker server | T-15 | 10-player all-in splits exactly; no hole-card leak; second table opens without config change; hand history |
 | T-22 | Deploy to `casino.legacy-group.tech`, DB container, backups (§10.3) | T-16 | healthcheck gates the deploy |
@@ -171,7 +172,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-52 | ~~Whole game titles at 360 px~~ | medium | DONE: all five measured clear of the controls at 360 and 390 px |
 | T-53 | ~~Entry bundle headroom~~ | high, before T-12 | DONE: the lobby is a lazy route, entry 100.2 of 130 kB; `vite.config.ts` keeps three and post-processing in separate chunks |
 | T-54 | ~~`/lab` out of production, tab titles~~ | low | DONE: lab is a development route; the title follows `meta.title` |
-| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | PARTIAL: API client, wallet, claims, leaderboard and slot rounds take server data (`src/stores/account.test.ts`, `explosivo.server.test.ts`, `src/lib/live/client.test.ts`). Left: member ids, connection state, snapshot apply, and the other games and markets (practice until T-17 to T-21) |
+| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | PARTIAL: API client, wallet, claims, leaderboard, slot rounds and Crazy Time take server data; Crazy Time shows members by their account (`src/stores/account.test.ts`, `explosivo.server.test.ts`, `src/lib/live/client.test.ts`). Left: member ids, connection state, snapshot apply, and the other games and markets (practice until T-17 to T-21) |
 
 ### Z. Last
 
@@ -189,7 +190,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | D1 | RESOLVED 2026-12-04 (owner): wins pay like the real table (multiplier:1, stake returned); the top slot spot reel got its own weights, Pachinko buckets and the Crazy Time wheel were retuned. See §7.2. |
 | D2 | RESOLVED 2026-12-04 (owner): rules kept, target fixed to the measured edge. See §7.1. |
 | D3 | RESOLVED (T-35): `src/tokens.test.ts` refuses hex literals outside artwork. |
-| D4 | Crazy Time rounds: spec every 2 min; mock feed 32 s (mock pacing — the server must use the spec). |
+| D4 | Crazy Time rounds: spec every 2 min, which the server runs (`CRAZY_ROUND_SECONDS`); the mock feed keeps 32 s. |
 | D5 | RESOLVED 2026-12-05 (owner): the bailout looks at liquid chips only, so a member with none and held market shares can collect it (`canBailout`). |
 | D6 | RESOLVED 2026-12-05 (owner): the sign-in session stays in the browser; the server does not store refresh tokens, it refuses signed-out sessions. |
 
@@ -301,7 +302,7 @@ insurance declined: **0.35–0.38%** of initial bets (measured 0.363%,
 - 54 segments: 1×21, 2×13, 5×7, 10×4, Coin Flip×4, Cash Hunt×2, Pachinko×2, Crazy Time×1; fixed interleaved order in config.
 - A winning stake pays `multiplier`:1 **and comes back** (`payoutFor`): a 5 returns 6× the stake. Number spots pay 1, 2, 5, 10. Bonus and top-slot multipliers follow the same rule.
 - Top slot: spot reel with its own weights (`TOP_SLOT_SPOTS`, solved per spot for the RTP target, not the wheel counts) + multiplier reel up to 50×; applies when the wheel result equals the top-slot spot (server comparison), to every backer, bonuses included.
-- Betting 15 s. Rounds every 2 min, 24/7, durable round ids.
+- Betting 15 s. Rounds every 2 min, 24/7, durable round ids. On the server (`server/src/games/crazytime.ts`) bets open and the seed is committed together; between rounds the felt is closed. Pick bonuses that nobody backs do not wait.
 - Bonuses: Coin Flip (two weighted sides, 50/50); Cash Hunt (108 tiles, 10 s pick, random default); Pachinko (buckets with DOUBLE/BONUS re-drops, max 10); Crazy Time (54-segment wheel with DOUBLE/TRIPLE, pick one of 3 flappers, max 10 re-spins; wheel counts 10×20, 15×13, 20×7, 25×4, 50×3, 100×2, 200×2, DOUBLE×2, TRIPLE×1). Cap 20,000×. Tables: `config.ts`.
 - RTP target 96–97% per spot including top slot and bonus EV, asserted by exhaustive enumeration in `rtp.test.ts`. A table change must update it in the same PR.
 - Payload: `{ roundId, seq, targetAngle/winningSegment, startedAt, durationMs, revealAt, topSlot, serverNow }`; clients derive angles, correct clock skew, seek on late join.

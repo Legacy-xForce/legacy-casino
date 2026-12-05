@@ -57,7 +57,7 @@ export function registerRealtime() {
   markets.advance()
   window.setInterval(() => markets.advance(), 30_000)
   socket.on('crazy:round:start', (payload: Parameters<typeof crazy.startRound>[0]) => {
-    if (!crazy.held) void crazy.startRound(payload)
+    if (!crazy.server && !crazy.held) void crazy.startRound(payload)
     track('crazy:round:start')
   })
   socket.on('roulette:round:start', (payload: Parameters<typeof roulette.startRound>[0]) => {

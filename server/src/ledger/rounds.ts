@@ -59,10 +59,12 @@ export interface Stake {
    */
   capStake?: number
   data?: Prisma.InputJsonObject
+  /** Names this addition to a bet already placed (more chips on a spot); each name counts once. */
+  addition?: string
 }
 
 /** Debits a bet. Repeating it with the same amount changes nothing. */
-export async function placeBet(tx: Tx, { roundId, userId, betKey, amount, capStake = amount, data }: Stake) {
+export async function placeBet(tx: Tx, { roundId, userId, betKey, amount, capStake = amount, data, addition }: Stake) {
   if (!(amount > 0)) throw new RangeError('a stake is positive')
   if (!(capStake > 0 && capStake <= amount)) throw new RangeError('capStake lies in (0, amount]')
   const round = await lockRound(tx, roundId)
@@ -71,10 +73,21 @@ export async function placeBet(tx: Tx, { roundId, userId, betKey, amount, capSta
     userId,
     amount: new Prisma.Decimal(amount).negated(),
     type: LedgerType.BET_PLACED,
-    idempotencyKey: key(roundId, userId, 'bet', betKey),
+    idempotencyKey: key(roundId, userId, 'bet', betKey) + (addition ? `:${addition}` : ''),
     reference: { type: 'GAME_ROUND', id: roundId },
   })
-  if (!posted.replayed) await tx.gameBet.create({ data: { roundId, userId, betKey, amount, data: { ...data, capStake } } })
+  if (posted.replayed) return posted
+  const where = { roundId_userId_betKey: { roundId, userId, betKey } }
+  const placed = addition ? await tx.gameBet.findUnique({ where }) : null
+  if (!placed) {
+    await tx.gameBet.create({ data: { roundId, userId, betKey, amount, data: { ...data, capStake } } })
+    return posted
+  }
+  const held = placed.data as { capStake: number }
+  await tx.gameBet.update({
+    where,
+    data: { amount: { increment: amount }, data: { ...held, ...data, capStake: held.capStake + capStake } },
+  })
   return posted
 }
 
