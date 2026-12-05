@@ -24,16 +24,16 @@ uncommitted change to the roulette ball.
 
 ## S. Status snapshot
 
-One line: **the frontend mockup is largely built and signs in through Legacy Auth; the server has its scaffold, token checks and ledger, is not deployed, and the web app does not call it.**
+One line: **the frontend mockup is largely built and signs in through Legacy Auth; the server has its scaffold, token checks and ledger and is not deployed; the web app takes chips, claims and standings from it only when `VITE_API_URL` is set.**
 
-Checks run on 2026-12-05 (including the uncommitted profile, monitor-picture and
-debug-panel work):
+Checks run on 2026-12-05 on branch `feat/server` (`validate` last ran on the
+commit before it):
 
 | Check | Result |
 | :--- | :--- |
 | `format:check`, `typecheck`, `build` | pass |
-| `npm test` | 42 files, 462 tests pass, 1 skipped (`calibrate`, on demand) |
-| `npm run budget` | entry 100.2 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
+| `npm test` | 43 files, 468 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 36 pass |
+| `npm run budget` | entry 101.3 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
 | `npm run a11y`, `npm run validate` | pass |
 | Browser walk, every route at 1440 and 360 px | no page errors or sideways scroll; its gaps (T-50 to T-54) are fixed |
 | CI | `.github/workflows/ci.yml`, green on PR #2 and #3; `main` has no branch protection |
@@ -60,9 +60,17 @@ Every route needs a session unless `VITE_AUTH_DISABLED=true`. Checked end to end
 against a local `legacy-auth`; `casino-spa` is enabled in production
 (2026-12-05) and casino access is granted per user.
 
-Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
-`socket.io-client` when `VITE_REALTIME_URL` is set; `.env.example` has
-`VITE_API_URL`.
+With `VITE_API_URL` set and sign-in on (`src/lib/api/`, `src/stores/account.ts`,
+`account.test.ts`), balance, net worth, streak, daily claim, bailout, wallet
+history and the leaderboard are the server's. Games, markets, activity, chat and
+presence stay mock: their chips show on top of the saved balance as practice
+play and are dropped on reload. Seen end to end on 2026-12-05 with a local
+`legacy-auth`, the server and the web app (real OIDC access tokens accepted; two
+members; claim kept across a reload; server stopped shows a notice). Production
+builds set no `VITE_API_URL`.
+
+Realtime: `src/lib/realtime.ts` switches from a `MockSocket` to
+`socket.io-client` when `VITE_REALTIME_URL` is set.
 
 ### S.2 Games (frontend, local mock)
 
@@ -133,7 +141,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-10 | ~~`legacy-auth`: casino scope, `casino.read/write`, resource, `casino-spa` client (§2.1)~~ | — | DONE: `casino-spa` enabled in production 2026-12-05; members are granted one by one. Its back-channel logout URI is unset until T-12 |
 | T-11 | ~~Server scaffold~~: Hono, TypeScript, Prisma + migrations (§9), `/health`, OpenAPI, Docker; `src/shared/` is imported by relative path through `server/src/shared.ts` and bundled | T-02 | DONE: `server/`, own `package.json`; CI job `server` (throwaway Postgres, tests, build, image smoke test) |
 | T-12 | Auth: JWKS verification, sessions, serialized refresh, back-channel logout, socket tickets; SPA sign-in (done, browser-held tokens; moves server-side here) | T-10, T-11 | PARTIAL: verification, `aud` and scope rejection tested (`server/test/auth.test.ts`). Left: sessions, refresh, back-channel logout, socket tickets and their tests |
-| T-13 | Ledger, daily claim, streak, bailout, idempotency, `CHECK (balance >= 0)`, reconciliation, net worth | T-11 | DONE: `server/test/ledger.test.ts`, `api.test.ts` (Phase 0 exit with two members' tokens against a local key set). Not yet seen with real Legacy Auth tokens: needs the web app (T-55) or a deployment |
+| T-13 | Ledger, daily claim, streak, bailout, idempotency, `CHECK (balance >= 0)`, reconciliation, net worth | T-11 | DONE: `server/test/ledger.test.ts`, `api.test.ts`; Phase 0 exit also walked through the web app against a local `legacy-auth` (2026-12-05) |
 | T-14 | `Rng` + commit/reveal + ledger payout caps (§6) | T-13 | a round verifies from its revealed seed; over-cap settlement is voided |
 | T-15 | Socket.IO rooms, snapshot endpoint, intent `seq`/`roundId` rejection (§8) | T-12 | late join gets a snapshot; stale/duplicate intents rejected |
 | T-16 | Phase 1 — Slots server rounds | T-14, T-15 | round settles atomically and is verifiable; calibration test green |
@@ -161,7 +169,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-52 | ~~Whole game titles at 360 px~~ | medium | DONE: all five measured clear of the controls at 360 and 390 px |
 | T-53 | ~~Entry bundle headroom~~ | high, before T-12 | DONE: the lobby is a lazy route, entry 100.2 of 130 kB; `vite.config.ts` keeps three and post-processing in separate chunks |
 | T-54 | ~~`/lab` out of production, tab titles~~ | low | DONE: lab is a development route; the title follows `meta.title` |
-| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | each store takes server data without deciding anything |
+| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | PARTIAL: API client, wallet, claims and leaderboard take server data (`src/stores/account.test.ts`). Left: member ids, connection state, snapshots, and every game and market (practice until T-15 to T-21) |
 
 ### Z. Last
 

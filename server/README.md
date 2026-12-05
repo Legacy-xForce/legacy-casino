@@ -17,6 +17,13 @@ npm run dev                     # http://localhost:3000, API reference at /api
 
 Never point `.env` at the production database.
 
+## With the web app
+
+Start the server, then run the web app with `VITE_API_URL=http://localhost:3000`
+(in `.env.local`). Sign-in must be on. Tokens come from `AUTH_ISSUER`, by default
+production Legacy Auth, which the server only reads keys from; members and chips
+live in your local database.
+
 ## Check
 
 ```bash

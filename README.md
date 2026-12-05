@@ -6,7 +6,8 @@
 
 A Vite + Vue 3 + TypeScript build of the Legacy Casino UI. Everything on screen still
 runs on local mock data; sign-in is real, through Legacy Auth. The backend is being
-built in [`server/`](server/README.md) and the web app does not call it yet.
+built in [`server/`](server/README.md): set `VITE_API_URL` to take chips, daily claim
+and leaderboard from it (games stay practice).
 
 ## Run
 

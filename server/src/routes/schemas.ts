@@ -1,4 +1,5 @@
 import { z } from '@hono/zod-openapi'
+import type { ApiClaim, ApiLeaderboard, ApiLedgerPage, ApiMe, ApiMember } from '../shared.ts'
 
 export const ErrorBody = z.object({ error: z.string(), message: z.string() }).openapi('Error')
 
@@ -53,6 +54,16 @@ export const Leaderboard = z
 export const Health = z
   .object({ status: z.enum(['ok', 'unavailable']), version: z.string(), uptime: z.number(), activeRounds: z.number().int() })
   .openapi('Health')
+
+/** The web app types its reads with `src/shared/api.ts`: a schema that drifts from it fails the typecheck. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
+export const contract: [
+  Same<z.infer<typeof Member>, ApiMember>,
+  Same<z.infer<typeof Me>, ApiMe>,
+  Same<z.infer<typeof Claim>, ApiClaim>,
+  Same<z.infer<typeof LedgerPage>, ApiLedgerPage>,
+  Same<z.infer<typeof Leaderboard>, ApiLeaderboard>,
+] = [true, true, true, true, true]
 
 const json = <T extends z.ZodType>(schema: T, description: string) => ({ description, content: { 'application/json': { schema } } })
 
