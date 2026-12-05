@@ -16,6 +16,7 @@ on local mock data; no backend. Plan: `PLAN.md` is the single plan
 - Poker: rules `src/shared/poker/`, store `src/stores/poker.ts`, scene `src/three/games/poker/` (`layout.ts` is pure maths, seats rotate so yours is bottom; a phone turns the table), view `src/views/PokerView.vue`, 2D fallback `Poker2D.vue`.
 - Session: `balance` is truth; HUD shows `visibleBalance`. `applyDelta(x, label, { defer: key })` + `revealPending(key)` hold a win until its presentation ends.
 - `src/stores/` — truth.
+- Sign-in: `src/lib/auth/` (OIDC against Legacy Auth), `src/stores/auth.ts`, guard in `src/router/index.ts`. `VITE_AUTH_DISABLED=true` skips it (`a11y` and `validate` set it; set it for `shot.mjs`).
 - `src/three/core|look|fx` — engine. `src/three/kit` — cards, chips, felt. `src/three/games/*` — scenes. Contract: `src/three/core/types.ts`.
 - `src/components/stage/` — canvas host and HUD over it. `src/audio/` — sound.
 

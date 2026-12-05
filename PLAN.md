@@ -24,7 +24,7 @@ uncommitted change to the roulette ball.
 
 ## S. Status snapshot
 
-One line: **the frontend mockup is largely built; nothing server-side exists.**
+One line: **the frontend mockup is largely built and signs in through Legacy Auth; no casino server exists.**
 
 Checks run on 2026-12-04 (including the uncommitted change):
 
@@ -39,10 +39,16 @@ Checks run on 2026-12-04 (including the uncommitted change):
 ### S.1 Backend and ecosystem — all MISSING
 
 Server package, Hono API, Socket.IO server, PostgreSQL/Prisma, ledger, claims
-with idempotency, OIDC sign-in, back-channel logout, socket tickets, server RNG
+with idempotency, token verification, back-channel logout, socket tickets, server RNG
 with commit/reveal, ledger payout caps, OpenAPI, `/health`, FCM, admin tools,
-Dockerfile/deploy. The `legacy-auth` changes in §2.1 live in another repo and
-were **not checked**.
+Dockerfile/deploy.
+
+Sign-in (2026-12-05) is browser-only: code + PKCE as public client `casino-spa`
+(`src/lib/auth/`, `src/stores/auth.ts`, `src/stores/auth.test.ts`), access token
+in memory, refresh token in `localStorage`, refreshes serialized across tabs.
+Every route needs a session unless `VITE_AUTH_DISABLED=true`. Checked end to end
+against a local `legacy-auth`; production needs `casino-spa` enabled and casino
+access granted per user.
 
 Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 `socket.io-client` when `VITE_REALTIME_URL` is set; `.env.example` has
@@ -113,9 +119,9 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 
 | ID | Task | Depends | Done when |
 | :--- | :--- | :--- | :--- |
-| T-10 | `legacy-auth`: casino scope, `casino.read/write`, resource, `casino-spa` client (§2.1) | — | a token with `aud ∋ casino` can be issued |
+| T-10 | ~~`legacy-auth`: casino scope, `casino.read/write`, resource, `casino-spa` client (§2.1)~~ | — | DONE in code (`legacy-auth` tests, local sign-in issues a casino token). Left: enable `casino-spa` in production and grant users. Its back-channel logout URI is unset until T-12 |
 | T-11 | Server scaffold: Hono, TypeScript, Prisma + migrations (§9), `/health`, OpenAPI, Docker; decide how `src/shared/` is shared with the server | T-02 | server builds and tests in CI against a throwaway DB |
-| T-12 | Auth: JWKS verification, sessions, serialized refresh, back-channel logout, socket tickets; SPA sign-in | T-10, T-11 | scope/aud rejection, single-use ticket and logout tests pass |
+| T-12 | Auth: JWKS verification, sessions, serialized refresh, back-channel logout, socket tickets; SPA sign-in (done, browser-held tokens; moves server-side here) | T-10, T-11 | scope/aud rejection, single-use ticket and logout tests pass |
 | T-13 | Ledger, daily claim, streak, bailout, idempotency, `CHECK (balance >= 0)`, reconciliation, net worth | T-11 | §5 tests pass; **Phase 0 exit:** two users sign in, a second claim is a no-op, API and ledger agree |
 | T-14 | `Rng` + commit/reveal + ledger payout caps (§6) | T-13 | a round verifies from its revealed seed; over-cap settlement is voided |
 | T-15 | Socket.IO rooms, snapshot endpoint, intent `seq`/`roundId` rejection (§8) | T-12 | late join gets a snapshot; stale/duplicate intents rejected |

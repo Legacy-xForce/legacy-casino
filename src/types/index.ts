@@ -7,6 +7,8 @@ export interface User {
   username: string
   displayName: string
   color: string
+  /** Legacy Auth profile picture; initials show when it is missing. */
+  avatarUrl?: string
   isYou?: boolean
   /** May resolve abandoned markets (PLAN.md §7.5). */
   isAdmin?: boolean

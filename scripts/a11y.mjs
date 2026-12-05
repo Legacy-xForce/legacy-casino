@@ -14,6 +14,7 @@ import { createServer } from 'vite'
 
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 const ROUTES = [
+  '/login',
   '/',
   '/markets',
   '/markets/m2',
@@ -30,6 +31,8 @@ const VIEWPORTS = {
   phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
 }
 
+// No Legacy account here: the checks run with sign-in off.
+process.env.VITE_AUTH_DISABLED = 'true'
 const server = await createServer({ server: { port: 5189, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const base = server.resolvedUrls.local[0].replace(/\/$/, '')

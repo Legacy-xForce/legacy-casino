@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import tokens from '@/shared/tokens.json'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { usePresenceStore } from '@/stores/presence'
 import type { User } from '@/types'
 
@@ -18,6 +18,12 @@ const initials = computed(
       .join('')
       .slice(0, 2)
       .toUpperCase() ?? '?',
+)
+/** Accounts without a picture answer 404: fall back to initials. */
+const broken = ref(false)
+watch(
+  () => props.user?.avatarUrl,
+  () => (broken.value = false),
 )
 const online = computed(() => (props.user ? presence.isOnline(props.user.id) : false))
 const color = computed(() => props.user?.color ?? tokens.data.avatarFallback)
@@ -41,7 +47,14 @@ const sizeClass = computed(
       :style="{ '--tone': color }"
       aria-hidden="true"
     >
-      {{ initials }}
+      <img
+        v-if="user?.avatarUrl && !broken"
+        :src="user.avatarUrl"
+        alt=""
+        class="size-full rounded-full object-cover"
+        @error="broken = true"
+      />
+      <template v-else>{{ initials }}</template>
     </div>
     <span
       v-if="showOnline"

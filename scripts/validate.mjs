@@ -37,6 +37,8 @@ const fail = (message) => {
   console.log(`FAIL ${message}`)
 }
 
+// No Legacy account here: the checks run with sign-in off.
+process.env.VITE_AUTH_DISABLED = 'true'
 const server = await createServer({ server: { port: 5188, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const base = server.resolvedUrls.local[0].replace(/\/$/, '')
