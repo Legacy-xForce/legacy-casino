@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi'
-import type { ApiClaim, ApiLeaderboard, ApiLedgerPage, ApiMe, ApiMember } from '../shared.ts'
+import type { ApiClaim, ApiLeaderboard, ApiLedgerPage, ApiMe, ApiMember, ApiStreamTicket } from '../shared.ts'
 
 export const ErrorBody = z.object({ error: z.string(), message: z.string() }).openapi('Error')
 
@@ -51,6 +51,10 @@ export const Leaderboard = z
   .object({ standings: z.array(Member.extend({ rank: z.number().int(), netWorth: z.number() })) })
   .openapi('Leaderboard')
 
+export const StreamTicket = z
+  .object({ ticket: z.string(), expiresIn: z.number().int().openapi({ description: 'Seconds' }) })
+  .openapi('StreamTicket')
+
 export const Health = z
   .object({ status: z.enum(['ok', 'unavailable']), version: z.string(), uptime: z.number(), activeRounds: z.number().int() })
   .openapi('Health')
@@ -63,7 +67,8 @@ export const contract: [
   Same<z.infer<typeof Claim>, ApiClaim>,
   Same<z.infer<typeof LedgerPage>, ApiLedgerPage>,
   Same<z.infer<typeof Leaderboard>, ApiLeaderboard>,
-] = [true, true, true, true, true]
+  Same<z.infer<typeof StreamTicket>, ApiStreamTicket>,
+] = [true, true, true, true, true, true]
 
 const json = <T extends z.ZodType>(schema: T, description: string) => ({ description, content: { 'application/json': { schema } } })
 

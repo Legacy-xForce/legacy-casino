@@ -44,9 +44,16 @@ sh scripts/smoke.sh     # builds the image and boots it against an empty databas
 | `GET /api/v1/leaderboard` | `casino.read` | members by net worth |
 | `POST /api/v1/claims/daily` | `casino.write` | once per Europe/Rome day |
 | `POST /api/v1/claims/bailout` | `casino.write` | once a day, only at zero chips |
+| `POST /api/v1/streams/ticket` | `casino.read` | single-use ticket for a live connection, 30 s |
+| `POST /auth/backchannel-logout` | logout token | Legacy Auth ends a session |
 
 Requests carry the Legacy Auth access token (`Authorization: Bearer`), verified
 against the issuer's JWKS. Errors are `{ error, message }`.
+
+The browser keeps the sign-in session. When it ends at Legacy Auth, the OP posts
+a logout token and the server refuses that session's access tokens from then on.
+For this, `casino-spa` needs `backchannel_logout_uri` set to this server's
+`/auth/backchannel-logout`.
 
 ## Chips
 
@@ -64,4 +71,4 @@ migration by hand.
 
 `docker build -f server/Dockerfile .` from the repository root. It applies pending
 migrations, then serves on `PORT` (3000). Needs `DATABASE_URL`; optional
-`AUTH_ISSUER`, `CORS_ORIGINS`, `APP_VERSION`.
+`AUTH_ISSUER`, `OIDC_CLIENT_ID`, `CORS_ORIGINS`, `APP_VERSION`.

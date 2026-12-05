@@ -1,5 +1,8 @@
 import { serve } from '@hono/node-server'
 import { createApp } from './app.ts'
+import { createLogoutVerifier } from './auth/logout.ts'
+import { createSessions } from './auth/sessions.ts'
+import { createTickets } from './auth/tickets.ts'
 import { createVerifier, remoteKeys } from './auth/verify.ts'
 import { loadConfig } from './config.ts'
 import { createDb } from './db.ts'
@@ -10,7 +13,16 @@ const RECONCILE_EVERY_MS = 6 * 3_600_000
 
 const config = loadConfig()
 const db = createDb(config.databaseUrl)
-const app = createApp({ db, config, log: logger, verify: createVerifier(config.authIssuer, remoteKeys(config.authIssuer)) })
+const keys = remoteKeys(config.authIssuer)
+const app = createApp({
+  db,
+  config,
+  log: logger,
+  verify: createVerifier(config.authIssuer, keys),
+  verifyLogout: createLogoutVerifier(config.authIssuer, keys, config.clientId),
+  sessions: createSessions(db),
+  tickets: createTickets(),
+})
 
 async function reconcile() {
   try {

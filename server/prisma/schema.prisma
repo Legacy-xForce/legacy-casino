@@ -81,7 +81,6 @@ model User {
   loginStreak Int      @default(0)
   createdAt   DateTime @default(now())
 
-  sessions        UserSession[]
   claims          DailyClaim[]
   transactions    LedgerTransaction[]
   bets            GameBet[]
@@ -99,17 +98,12 @@ model User {
   pushTokens      PushToken[]
 }
 
-model UserSession {
-  id               String    @id @default(uuid())
-  userId           String
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sid              String    @unique
-  refreshTokenHash String
-  createdAt        DateTime  @default(now())
-  expiresAt        DateTime
-  revokedAt        DateTime?
-
-  @@index([userId])
+/// Legacy Auth sessions that have signed out (back-channel logout). The browser holds
+/// the tokens; their `sid` listed here is refused although they have not expired.
+model RevokedSession {
+  sid       String   @id
+  userSub   String
+  revokedAt DateTime @default(now())
 }
 
 model DailyClaim {

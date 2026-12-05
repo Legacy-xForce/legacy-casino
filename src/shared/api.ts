@@ -50,3 +50,9 @@ export interface ApiStanding extends ApiMember {
 export interface ApiLeaderboard {
   standings: ApiStanding[]
 }
+
+/** Opens one live connection, once, within `expiresIn` seconds. */
+export interface ApiStreamTicket {
+  ticket: string
+  expiresIn: number
+}

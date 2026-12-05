@@ -1,5 +1,8 @@
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose'
 import { createApp } from '../src/app.ts'
+import { createLogoutVerifier } from '../src/auth/logout.ts'
+import { createSessions } from '../src/auth/sessions.ts'
+import { createTickets } from '../src/auth/tickets.ts'
 import { createVerifier } from '../src/auth/verify.ts'
 import { createDb, UserRole, type Db } from '../src/db.ts'
 import { silentLogger } from '../src/log.ts'
@@ -11,7 +14,7 @@ export const testDb = () => createDb(testDatabaseUrl())
 
 /** TRUNCATE passes the append-only trigger, which guards rows, and cascades to everything owned. */
 export async function wipe(db: Db) {
-  await db.$executeRawUnsafe('TRUNCATE "User", "GameTable", "GameRound", "PredictionMarket", "LedgerTransaction" CASCADE')
+  await db.$executeRawUnsafe('TRUNCATE "User", "GameTable", "GameRound", "PredictionMarket", "LedgerTransaction", "RevokedSession" CASCADE')
 }
 
 export const addUser = (db: Db, name: string) =>
@@ -20,6 +23,22 @@ export const addUser = (db: Db, name: string) =>
 const signing = await generateKeyPair('ES256')
 const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(signing.publicKey)), kid: 'test', alg: 'ES256' }] })
 export const verify = createVerifier(ISSUER, keys)
+export const verifyLogout = createLogoutVerifier(ISSUER, keys, 'casino-spa')
+
+export const LOGOUT_EVENTS = { 'http://schemas.openid.net/event/backchannel-logout': {} }
+
+/** A logout token shaped like the ones Legacy Auth posts. */
+export function logoutToken(name: string, sid: string, options: TokenOptions = {}) {
+  return new SignJWT({ sid, events: LOGOUT_EVENTS, ...options.claims })
+    .setProtectedHeader({ alg: 'ES256', kid: 'test', typ: options.typ ?? 'logout+jwt' })
+    .setSubject(`sub-${name}`)
+    .setIssuer(options.issuer ?? ISSUER)
+    .setAudience(options.audience ?? 'casino-spa')
+    .setJti(crypto.randomUUID())
+    .setIssuedAt(options.issuedAt)
+    .setExpirationTime(options.expires ?? '2m')
+    .sign(options.key ?? signing.privateKey)
+}
 
 export interface TokenOptions {
   claims?: JWTPayload
@@ -28,6 +47,7 @@ export interface TokenOptions {
   typ?: string
   expires?: string | number
   key?: CryptoKey
+  issuedAt?: number
 }
 
 /** An access token shaped like the ones Legacy Auth's OIDC provider issues. */
@@ -53,9 +73,14 @@ export function token(name: string, options: TokenOptions = {}) {
 /** The app on the test database, with a clock the test can move. */
 export function testApp(db: Db, start = Date.parse('2026-03-10T12:00:00Z')) {
   const clock = { now: start }
+  const tickets = createTickets(() => clock.now)
+  const sessions = createSessions(db)
   const app = createApp({
     db,
     verify,
+    verifyLogout,
+    sessions,
+    tickets,
     log: silentLogger,
     now: () => clock.now,
     config: { authIssuer: ISSUER, corsOrigins: ['https://casino.test'], version: 'test' },
@@ -70,6 +95,8 @@ export function testApp(db: Db, start = Date.parse('2026-03-10T12:00:00Z')) {
   return {
     app,
     clock,
+    sessions,
+    tickets,
     call,
     claim: (kind: 'daily' | 'bailout', bearer: string) => call(`/api/v1/claims/${kind}`, bearer, { method: 'POST' }),
   }

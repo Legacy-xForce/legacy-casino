@@ -32,7 +32,7 @@ commit before it):
 | Check | Result |
 | :--- | :--- |
 | `format:check`, `typecheck`, `build` | pass |
-| `npm test` | 43 files, 468 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 36 pass |
+| `npm test` | 43 files, 468 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 53 pass |
 | `npm run budget` | entry 101.3 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
 | `npm run a11y`, `npm run validate` | pass |
 | Browser walk, every route at 1440 and 360 px | no page errors or sideways scroll; its gaps (T-50 to T-54) are fixed |
@@ -48,8 +48,9 @@ commit before it):
 | PostgreSQL/Prisma, whole §9 schema as the first migration | DONE | CI compares migrations with the schema |
 | Access token verification (JWKS, `at+jwt`, `aud`, scopes) | DONE | `server/test/auth.test.ts` |
 | Ledger, idempotency, daily claim, streak, bailout, reconciliation, net worth, leaderboard | DONE | `server/test/ledger.test.ts`, `api.test.ts` |
+| Back-channel logout, single-use socket tickets | DONE | `server/test/session.test.ts` |
 
-MISSING: server-held sessions, back-channel logout, socket tickets, Socket.IO,
+MISSING: Socket.IO,
 server RNG with commit/reveal, payout caps, game and market routes, rate limits,
 metrics, FCM, admin tools, deployment.
 
@@ -138,9 +139,9 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 
 | ID | Task | Depends | Done when |
 | :--- | :--- | :--- | :--- |
-| T-10 | ~~`legacy-auth`: casino scope, `casino.read/write`, resource, `casino-spa` client (§2.1)~~ | — | DONE: `casino-spa` enabled in production 2026-12-05; members are granted one by one. Its back-channel logout URI is unset until T-12 |
+| T-10 | ~~`legacy-auth`: casino scope, `casino.read/write`, resource, `casino-spa` client (§2.1)~~ | — | DONE: `casino-spa` enabled in production 2026-12-05; members are granted one by one. Its back-channel logout URI is unset until the server is deployed |
 | T-11 | ~~Server scaffold~~: Hono, TypeScript, Prisma + migrations (§9), `/health`, OpenAPI, Docker; `src/shared/` is imported by relative path through `server/src/shared.ts` and bundled | T-02 | DONE: `server/`, own `package.json`; CI job `server` (throwaway Postgres, tests, build, image smoke test) |
-| T-12 | Auth: JWKS verification, sessions, serialized refresh, back-channel logout, socket tickets; SPA sign-in (done, browser-held tokens; moves server-side here) | T-10, T-11 | PARTIAL: verification, `aud` and scope rejection tested (`server/test/auth.test.ts`). Left: sessions, refresh, back-channel logout, socket tickets and their tests |
+| T-12 | ~~Auth~~: JWKS verification, back-channel logout, socket tickets; SPA sign-in with browser-held tokens and serialized refresh (D6) | T-10, T-11 | DONE: `server/test/auth.test.ts`, `session.test.ts`, `src/stores/auth.test.ts`. At deployment: set `backchannel_logout_uri` on `casino-spa` |
 | T-13 | Ledger, daily claim, streak, bailout, idempotency, `CHECK (balance >= 0)`, reconciliation, net worth | T-11 | DONE: `server/test/ledger.test.ts`, `api.test.ts`; Phase 0 exit also walked through the web app against a local `legacy-auth` (2026-12-05) |
 | T-14 | `Rng` + commit/reveal + ledger payout caps (§6) | T-13 | a round verifies from its revealed seed; over-cap settlement is voided |
 | T-15 | Socket.IO rooms, snapshot endpoint, intent `seq`/`roundId` rejection (§8) | T-12 | late join gets a snapshot; stale/duplicate intents rejected |
@@ -189,6 +190,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | D3 | RESOLVED (T-35): `src/tokens.test.ts` refuses hex literals outside artwork. |
 | D4 | Crazy Time rounds: spec every 2 min; mock feed 32 s (mock pacing — the server must use the spec). |
 | D5 | RESOLVED 2026-12-05 (owner): the bailout looks at liquid chips only, so a member with none and held market shares can collect it (`canBailout`). |
+| D6 | RESOLVED 2026-12-05 (owner): the sign-in session stays in the browser; the server does not store refresh tokens, it refuses signed-out sessions. |
 
 ---
 
@@ -221,7 +223,7 @@ API tokens, multi-server scaling.
 
 - ES256 access tokens against JWKS: signature, `iss`, `aud ∋ casino`, scope `casino.read` for reads, `casino.write` for mutations (incl. claim and every bet). No legacy password tokens.
 - Back-channel logout token: `typ: logout+jwt`, `iss`, `aud = casino-spa`, back-channel-logout `events` claim, no `nonce`; delete the session with that `sid`.
-- Refresh tokens stored server-side (`UserSession`), refreshes serialized through one queue.
+- The browser holds the tokens (owner decision, 2026-12-05; D6). It serializes refreshes across tabs (`src/lib/auth/lock.ts`). The server records signed-out sessions (`RevokedSession`) and refuses their access tokens.
 - WebSocket auth by single-use ticket from `POST /api/v1/streams/ticket`; never a JWT in the handshake.
 
 Inherited conventions: Prisma migrations only; `/health` healthcheck; generated
@@ -395,7 +397,6 @@ model User {
   loginStreak     Int      @default(0)
   createdAt       DateTime @default(now())
 
-  sessions        UserSession[]
   claims          DailyClaim[]
   transactions    LedgerTransaction[]
   bets            GameBet[]
@@ -413,17 +414,10 @@ model User {
   pushTokens      PushToken[]
 }
 
-model UserSession {
-  id              String    @id @default(uuid())
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sid             String    @unique
-  refreshTokenHash String
-  createdAt       DateTime  @default(now())
-  expiresAt       DateTime
-  revokedAt       DateTime?
-
-  @@index([userId])
+model RevokedSession {
+  sid       String   @id
+  userSub   String
+  revokedAt DateTime @default(now())
 }
 
 model DailyClaim {

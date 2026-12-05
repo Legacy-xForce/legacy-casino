@@ -3,7 +3,10 @@ import { Scalar } from '@scalar/hono-api-reference'
 import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { secureHeaders } from 'hono/secure-headers'
+import type { VerifyLogoutToken } from './auth/logout.ts'
 import type { AppEnv } from './auth/middleware.ts'
+import type { Sessions } from './auth/sessions.ts'
+import type { Tickets } from './auth/tickets.ts'
 import type { VerifyToken } from './auth/verify.ts'
 import type { Config } from './config.ts'
 import type { Db } from './db.ts'
@@ -11,16 +14,22 @@ import { ApiError } from './errors.ts'
 import { describeError, type Logger } from './log.ts'
 import { accountRoutes } from './routes/account.ts'
 import { healthRoutes } from './routes/health.ts'
+import { sessionRoutes } from './routes/session.ts'
 
 export interface Deps {
   db: Db
   verify: VerifyToken
+  verifyLogout: VerifyLogoutToken
+  sessions: Sessions
+  tickets: Tickets
   config: Pick<Config, 'authIssuer' | 'corsOrigins' | 'version'>
   log: Logger
   now?: () => number
 }
 
-export function createApp({ db, verify, config, log, now = Date.now }: Deps) {
+export function createApp({ db, verify, verifyLogout, sessions, tickets, config, log, now = Date.now }: Deps) {
+  sessions.onRevoked((sid) => tickets.dropSession(sid))
+
   const app = new OpenAPIHono<AppEnv>({
     defaultHook: (result, c) => {
       if (!result.success) return c.json({ error: 'bad_request', message: 'The request is not valid' }, 400)
@@ -57,7 +66,9 @@ export function createApp({ db, verify, config, log, now = Date.now }: Deps) {
   app.notFound((c) => c.json({ error: 'not_found', message: 'No such route' }, 404))
 
   healthRoutes(app, { db, version: config.version, log })
-  accountRoutes(app, { db, verify, issuer: config.authIssuer, now })
+  const auth = { db, verify, sessions, issuer: config.authIssuer }
+  accountRoutes(app, { ...auth, now })
+  sessionRoutes(app, { ...auth, verifyLogout, tickets, log })
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearer', { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })
   app.doc31('/api/openapi.json', { openapi: '3.1.0', info: { title: 'Legacy Casino API', version: config.version } })
