@@ -9,7 +9,8 @@ import { loadConfig } from './config.ts'
 import { createDb } from './db.ts'
 import { createCrazyTable, registerCrazyTime } from './games/crazytime.ts'
 import { registerSlots } from './games/slots.ts'
-import type { Broadcast } from './games/table.ts'
+import { createRouletteTable, registerRoulette } from './games/roulette.ts'
+import type { Broadcast } from './games/wheel.ts'
 import { createHub, type Hub } from './live/hub.ts'
 import { createIntents } from './live/intents.ts'
 import { findMismatches } from './ledger/reconcile.ts'
@@ -37,6 +38,8 @@ const live: Broadcast = {
 }
 const crazy = createCrazyTable({ db, log: logger, live, everyMs: config.crazyEveryMs })
 registerCrazyTime(intents, crazy)
+const roulette = createRouletteTable({ db, log: logger, live, everyMs: config.rouletteEveryMs })
+registerRoulette(intents, roulette)
 const app = createApp({
   db,
   config,
@@ -46,7 +49,7 @@ const app = createApp({
   sessions,
   tickets,
   intents,
-  games: { crazy },
+  games: { crazy, roulette },
 })
 
 async function reconcile() {
@@ -67,11 +70,13 @@ const server = serve({ fetch: app.fetch, port: config.port }, ({ port }) => logg
 hub = createHub(server as Server, { db, tickets, sessions, intents, corsOrigins: config.corsOrigins, log: logger })
 
 crazy.start()
+roulette.start()
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     clearInterval(timer)
     crazy.stop()
+    roulette.stop()
     void hub!.close().then(async () => {
       await db.$disconnect()
       process.exit(0)

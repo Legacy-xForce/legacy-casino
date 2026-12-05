@@ -86,7 +86,11 @@ export function useStations() {
       ),
       roulette: entry(
         'roulette',
-        roulette.spinning ? 'The ball is rolling' : `Next spin in ${Math.max(0, roulette.countdown)} s`,
+        roulette.spinning
+          ? 'The ball is rolling'
+          : roulette.bettingOpen
+            ? `Next spin in ${Math.max(0, roulette.countdown)} s`
+            : `Bets open in ${clockText(Math.max(0, roulette.countdown))}`,
         `Pocket ${String(roulette.history[0] ?? '—')} last · 38 pockets`,
         who(occ.roulette, 'Nobody at the table yet'),
         true,

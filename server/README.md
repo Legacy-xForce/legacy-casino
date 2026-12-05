@@ -47,6 +47,7 @@ sh scripts/smoke.sh     # builds the image and boots it against an empty databas
 | `POST /api/v1/streams/ticket` | `casino.read` | single-use ticket for a live connection, 30 s |
 | `GET /api/v1/rounds/:id` | `casino.read` | a round; seed and outcome once it has ended |
 | `GET /api/v1/games/crazy-time` | `casino.read` | the open round or the latest spin, and recent results |
+| `GET /api/v1/games/roulette` | `casino.read` | the same for the roulette wheel |
 | `GET /api/v1/state/snapshot?client=` | `casino.read` | member, open rounds, own stakes, intent position |
 | `POST /auth/backchannel-logout` | logout token | Legacy Auth ends a session |
 
@@ -92,18 +93,23 @@ hand, then loads a snapshot.
 | `SPIN` | `{ bet, mode: base \| ante \| buy }` | a whole slot round, settled, with its revealed seed |
 | `CRAZY_BET` (in a round) | `{ spot, amount }` | the chips left |
 | `CRAZY_PICK` (in a round) | `{ pick }` | a Cash Hunt tile or Crazy Time flapper, until the window closes |
+| `ROULETTE_BET` (in a round) | `{ key, amount }` | the chips left |
 
 A slot round commits and reveals in the same transaction, so the revealed seed
 shows that the round replays, not that the seed was fixed before the bet.
 
-## Crazy Time
+## Wheels
 
-`src/games/crazytime.ts` runs one wheel for everyone: a round opens every
-`CRAZY_ROUND_SECONDS` (120), takes bets for 15 s, and is decided from its
-committed seed when they close. Cash Hunt and Crazy Time rounds that someone
-backs are settled when the pick window ends. Messages (`crazy:open`, `bets`,
-`spin`, `outcome`, `paid`, `void`) are in `../src/shared/crazytime/live.ts`;
-`paid` goes only to the winner. A round a restart interrupts is voided.
+`src/games/wheel.ts` runs a wheel everyone shares: a round commits to a seed as
+bets open, is decided from it when they close, and the next one follows. Messages
+(`<game>:open`, `bets`, `spin`, `outcome`, `paid`, `void`) are in
+`../src/shared/wheel.ts`; `paid` goes only to the winner. A round a restart
+interrupts is voided.
+
+| Wheel | Round every | Bets for | |
+| :--- | :--- | :--- | :--- |
+| Crazy Time (`crazy`) | `CRAZY_ROUND_SECONDS` (120) | 15 s | Cash Hunt and Crazy Time rounds that someone backs are settled when the pick window ends |
+| Roulette (`roulette`) | `ROULETTE_ROUND_SECONDS` (45) | 20 s | settled as the wheel starts to turn; at most 5,000 on one bet |
 
 ## Schema
 
@@ -116,4 +122,4 @@ migration by hand.
 `docker build -f server/Dockerfile .` from the repository root. It applies pending
 migrations, then serves on `PORT` (3000). Needs `DATABASE_URL`; optional
 `AUTH_ISSUER`, `OIDC_CLIENT_ID`, `CORS_ORIGINS`, `APP_VERSION`,
-`CRAZY_ROUND_SECONDS` (at least 45).
+`CRAZY_ROUND_SECONDS` (at least 45), `ROULETTE_ROUND_SECONDS` (at least 35).

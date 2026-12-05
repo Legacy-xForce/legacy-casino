@@ -119,6 +119,7 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
       winners: outcome.winners.map((winner) => ({ ...winner, userId: local(winner.userId) })),
     }),
     localSpin: (spin) => spin,
+    winnings: (outcome) => outcome.winners.find((winner) => winner.userId === YOU.id)?.amount ?? 0,
     restore(state, shown) {
       // The spin on screen joins the history when the wheel lands.
       const seen = state.spin && state.spin.roundId === shown ? [WHEEL_ORDER[state.spin.payload.winningSegment]!] : []

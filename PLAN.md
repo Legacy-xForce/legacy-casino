@@ -24,15 +24,15 @@ uncommitted change to the roulette ball.
 
 ## S. Status snapshot
 
-One line: **the frontend is largely built and signs in through Legacy Auth; the server has sign-in checks, the ledger, fair rounds, a live connection, the slots and Crazy Time, and is not deployed; the web app uses it only when `VITE_API_URL` is set.**
+One line: **the frontend is largely built and signs in through Legacy Auth; the server has sign-in checks, the ledger, fair rounds, a live connection, the slots, Crazy Time and roulette, and is not deployed; the web app uses it only when `VITE_API_URL` is set.**
 
 Checks run on 2026-12-05 on branch `feat/server`:
 
 | Check | Result |
 | :--- | :--- |
 | `format:check`, `typecheck`, `build` | pass |
-| `npm test` | 46 files, 486 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 113 pass |
-| `npm run budget` | entry 104.3 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
+| `npm test` | 48 files, 490 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 117 pass |
+| `npm run budget` | entry 106.3 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
 | `npm run a11y`, `npm run validate` | pass |
 | Browser walk, every route at 1440 and 360 px | no page errors or sideways scroll; its gaps (T-50 to T-54) are fixed |
 | CI | `.github/workflows/ci.yml`, green on PR #2 and #3; `main` has no branch protection |
@@ -52,6 +52,7 @@ Checks run on 2026-12-05 on branch `feat/server`:
 | Socket.IO connection by ticket, rooms, intent checks, snapshot | DONE | `server/test/live.test.ts` |
 | Slot rounds: `SPIN` intent, round record with revealed seed | DONE | `server/test/slots.test.ts` |
 | Crazy Time server wheel: scheduler, bets, picks, payouts, late join | DONE | `server/test/crazytime.test.ts` |
+| Roulette server wheel: bets, limits, payouts, late join | DONE | `server/test/roulette.test.ts` |
 
 MISSING: game and market routes and intents, chat, activity and presence,
 metrics, FCM, admin tools, deployment.
@@ -65,7 +66,7 @@ against a local `legacy-auth`; `casino-spa` is enabled in production
 
 With `VITE_API_URL` set and sign-in on (`src/lib/api/`, `src/stores/account.ts`,
 `account.test.ts`), balance, net worth, streak, daily claim, bailout, wallet
-history, the leaderboard, slot rounds and Crazy Time are the server's. The other games, markets, activity, chat and
+history, the leaderboard, slot rounds, Crazy Time and roulette are the server's. The other games, markets, activity, chat and
 presence stay mock: their chips show on top of the saved balance as practice
 play and are dropped on reload. Seen end to end on 2026-12-05 with a local
 `legacy-auth`, the server and the web app (real OIDC access tokens accepted; two
@@ -151,7 +152,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-17 | Phase 2 — Blackjack server tables, timers, disconnects | T-15 | two clients play one hand; timeout/disconnect settle correctly |
 | T-18 | Phase 3 — Markets server, persisted price points, 48 h/admin fallback | T-15 | disputed market resolves by vote; net worth matches leaderboard; two-week chips in/out review scheduled |
 | T-19 | ~~Phase 4 — Crazy Time 24/7 scheduler~~ | T-15 | DONE: one server wheel, a round every 120 s; a restart voids the open round and the wheel goes on (`server/test/crazytime.test.ts`, `src/stores/crazyTime.server.test.ts`); played in a browser with two members, including a reload mid-spin and a server restart (2026-12-05) |
-| T-20 | Roulette server rounds (not in the original phases; shares T-19's scheduler) | T-19 | `settleRound()` runs server-side with commit/reveal |
+| T-20 | ~~Roulette server rounds (not in the original phases; shares T-19's scheduler)~~ | T-19 | DONE: one server wheel, a round every 45 s, settled with a seed committed before the bets (`server/test/roulette.test.ts`, `src/stores/roulette.server.test.ts`); played in a browser with two members, including a winner reloading mid-spin (2026-12-05) |
 | T-21 | Phase 5 — Poker server | T-15 | 10-player all-in splits exactly; no hole-card leak; second table opens without config change; hand history |
 | T-22 | Deploy to `casino.legacy-group.tech`, DB container, backups (§10.3) | T-16 | healthcheck gates the deploy |
 
@@ -172,7 +173,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-52 | ~~Whole game titles at 360 px~~ | medium | DONE: all five measured clear of the controls at 360 and 390 px |
 | T-53 | ~~Entry bundle headroom~~ | high, before T-12 | DONE: the lobby is a lazy route, entry 100.2 of 130 kB; `vite.config.ts` keeps three and post-processing in separate chunks |
 | T-54 | ~~`/lab` out of production, tab titles~~ | low | DONE: lab is a development route; the title follows `meta.title` |
-| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | PARTIAL: API client, wallet, claims, leaderboard, slot rounds and Crazy Time take server data; Crazy Time shows members by their account (`src/stores/account.test.ts`, `explosivo.server.test.ts`, `src/lib/live/client.test.ts`). Left: member ids, connection state, snapshot apply, and the other games and markets (practice until T-17 to T-21) |
+| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | PARTIAL: API client, wallet, claims, leaderboard, slot rounds, Crazy Time and roulette take server data; the wheels show members by their account (`src/stores/account.test.ts`, `explosivo.server.test.ts`, `src/lib/live/client.test.ts`). Left: member ids, connection state, snapshot apply, and the other games and markets (practice until T-17 to T-21) |
 
 ### Z. Last
 
@@ -359,7 +360,7 @@ before showdown; folded cards mucked. Post-v1: sit-and-go, ante, rake.
 - Files: `config.ts`, `wheel.ts`, `resolve.ts`, `events.ts`, `feed.ts`, `ball.ts`; `src/stores/roulette.ts`; `RouletteView.vue`; `Roulette2D.vue`; `src/three/games/roulette/`.
 - Presentation: winning pocket is named only at `payout`; no looping `wheel-spin` sound (quiet ticks + landing coin); felt folds away during the spin and the camera (~60°) moves in; felt horizontal on wide, vertical on phones.
 - Ball (`ball.ts`): deterministic fixed-step simulation in the rotor frame, launched against rotation; rim run, then frets take speed and bounce it with seeded restitution (can go backwards); once slow, a damped spring settles it in the pocket centre; the finished run is rotated by whole pockets onto the decided number (nothing solved or nudged at the end); a run still moving at wheel stop is re-thrown from the same seeded sequence. Seeded rim landing position (`pointerFor`) within ~75° of top. 2D and 3D read the same samples.
-- Server: `crypto.randomInt(38)` + commit/reveal, publish `roulette:round:start`; client already validates payloads, rejects duplicate ids, accepts `startAngle`.
+- Server (`server/src/games/roulette.ts`): a round every 45 s (`ROULETTE_ROUND_SECONDS`), 20 s of bets, the pocket from the committed seed's stream (§ commit/reveal), published as `roulette:spin` (`src/shared/wheel.ts`); the client validates payloads, rejects duplicate ids and accepts `startAngle`.
 
 ## 8. API, realtime, observability
 

@@ -113,9 +113,11 @@ watch(
 watch(
   () => auth.signedIn,
   (signedIn) => {
-    if (!crazy.server) return
-    if (signedIn) crazy.connect()
-    else crazy.disconnect()
+    for (const wheel of [crazy, roulette]) {
+      if (!wheel.server) continue
+      if (signedIn) wheel.connect()
+      else wheel.disconnect()
+    }
   },
   { immediate: true },
 )

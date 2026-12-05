@@ -61,7 +61,7 @@ export function registerRealtime() {
     track('crazy:round:start')
   })
   socket.on('roulette:round:start', (payload: Parameters<typeof roulette.startRound>[0]) => {
-    void roulette.startRound(payload)
+    if (!roulette.server) void roulette.startRound(payload)
     track('roulette:round:start')
   })
 }

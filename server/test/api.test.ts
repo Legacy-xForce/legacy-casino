@@ -152,6 +152,7 @@ describe('service', () => {
       '/api/v1/claims/bailout',
       '/api/v1/claims/daily',
       '/api/v1/games/crazy-time',
+      '/api/v1/games/roulette',
       '/api/v1/leaderboard',
       '/api/v1/me',
       '/api/v1/me/ledger',

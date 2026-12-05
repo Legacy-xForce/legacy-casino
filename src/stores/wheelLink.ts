@@ -2,38 +2,18 @@
  * A wheel the casino server runs for everyone (Crazy Time, roulette): bets while a
  * round is open, a spin decided by the server, winners told of their chips. This
  * follows it on the server's clock and hands each spin to the game's store to show.
- * Wire shape: `src/shared/crazytime/live.ts`.
+ * Wire shape: `src/shared/wheel.ts`.
  */
 import { ref } from 'vue'
-import type { ApiMember } from '@/shared/api'
 import { registerMembers, YOU } from '@/mock/data'
+import type { WheelFelt, WheelOpenMessage, WheelPaidMessage, WheelSpinMessage, WheelStateMessage } from '@/shared/wheel'
 import { useAccountStore } from './account'
 import { useSessionStore } from './session'
 
-export interface Felt<B> {
-  bets: B[]
-  members: ApiMember[]
-}
+type Spin<B, O> = WheelSpinMessage<B, unknown, O>
+type State<B, S> = WheelStateMessage<B, S, unknown>
 
-export interface Opened<B> extends Felt<B> {
-  roundId: string
-  closesAt: number
-  serverNow: number
-}
-
-export interface Spun<B> extends Felt<B> {
-  roundId: string
-  serverNow: number
-}
-
-export interface WheelState<B, S, O> {
-  serverNow: number
-  nextOpensAt: number | null
-  open: Opened<B> | null
-  spin: (S & { outcome: O | null }) | null
-}
-
-export interface WheelGame<B extends { userId: string }, S extends Spun<B>, O extends { roundId: string }, T extends WheelState<B, S, O>> {
+export interface WheelGame<B extends { userId: string }, S extends Spin<B, O>, O extends { roundId: string }, T extends State<B, S>> {
   /** Names its events (`<name>:open`) and keys the held win. */
   name: string
   path: string
@@ -45,6 +25,8 @@ export interface WheelGame<B extends { userId: string }, S extends Spun<B>, O ex
   /** Ids of members, in an outcome, rewritten for this browser. */
   localOutcome(outcome: O, local: (userId: string) => string): O
   localSpin(spin: S, local: (userId: string) => string): S
+  /** This browser's chips in a local outcome. */
+  winnings(outcome: O): number
   /** What the server holds, read on connecting. `shown` is the spin this browser has presented. */
   restore(state: T, shown: string | null): void
   /** Whether a spin found on connecting is still worth showing. `now` is the server's. */
@@ -56,12 +38,9 @@ export interface WheelGame<B extends { userId: string }, S extends Spun<B>, O ex
   skip(): void
 }
 
-export function createWheelLink<
-  B extends { userId: string },
-  S extends Spun<B> & { outcome: O | null },
-  O extends { roundId: string },
-  T extends WheelState<B, S, O>,
->(game: WheelGame<B, S, O, T>) {
+export function createWheelLink<B extends { userId: string }, S extends Spin<B, O>, O extends { roundId: string }, T extends State<B, S>>(
+  game: WheelGame<B, S, O, T>,
+) {
   /** The server is taking bets on `roundId`. */
   const taking = ref(false)
   const roundId = ref<string | null>(null)
@@ -71,12 +50,12 @@ export function createWheelLink<
   let shown: string | null = null
   let presenting: Promise<unknown> = Promise.resolve()
   let waiting: { roundId: string; done(outcome: O | null): void } | null = null
-  let queued: Opened<B> | null = null
+  let queued: WheelOpenMessage<B> | null = null
   let stop: (() => void) | null = null
 
   const session = () => useSessionStore()
   const local = (userId: string) => (userId === useAccountStore().me?.id ? YOU.id : userId)
-  const bets = (felt: Felt<B>) => {
+  const bets = (felt: WheelFelt<B>) => {
     registerMembers(felt.members.filter((member) => local(member.id) === member.id))
     return felt.bets.map((bet) => ({ ...bet, userId: local(bet.userId) }))
   }
@@ -86,10 +65,14 @@ export function createWheelLink<
   function answer(outcome: O | null) {
     const asked = waiting
     waiting = null
-    asked?.done(outcome)
+    if (!asked) return
+    // `paid` is not repeated to a browser that reconnects: the outcome says what to hold.
+    const won = outcome ? game.winnings(outcome) : 0
+    if (won > 0) session().holdWin(game.name, asked.roundId, won)
+    asked.done(outcome)
   }
 
-  function opened(message: Opened<B>) {
+  function opened(message: WheelOpenMessage<B>) {
     clock(message.serverNow)
     // The last spin is still on screen: the felt is cleared when it is done.
     if (busy()) return void (queued = message)
@@ -101,7 +84,7 @@ export function createWheelLink<
     game.felt(bets(message))
   }
 
-  function onFelt(message: Felt<B> & { roundId: string }) {
+  function onFelt(message: WheelFelt<B> & { roundId: string }) {
     if (queued?.roundId === message.roundId) queued = { ...queued, bets: message.bets, members: message.members }
     else if (roundId.value === message.roundId && taking.value) game.felt(bets(message))
   }
@@ -138,7 +121,7 @@ export function createWheelLink<
   }
 
   /** Our own win, sent just before the message that shows it. */
-  function paid(message: { roundId: string; amount: number; balance: number }) {
+  function paid(message: WheelPaidMessage) {
     // Held first, so the chips never show ahead of the wheel.
     if (roundId.value === message.roundId) session().holdWin(game.name, message.roundId, message.amount)
     useAccountStore().settle(message.balance)
@@ -205,7 +188,8 @@ export function createWheelLink<
           [`${game.name}:paid`]: on(paid),
           [`${game.name}:void`]: on(voided),
         },
-        connected: () => void account.refresh().then(sync),
+        // The wheel is read first, so a win on screen is held before the new balance arrives.
+        connected: () => void sync().then(() => account.refresh()),
       })
     },
     disconnect() {

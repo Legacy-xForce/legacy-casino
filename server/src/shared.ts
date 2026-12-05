@@ -24,15 +24,26 @@ export {
   settleRound as settleCrazy,
   type CrazyRound,
   type CrazyRoundPayload,
+  type Settlement as CrazySettlement,
 } from '../../src/shared/crazytime/resolve.ts'
 export { isValidPick, type BonusPick } from '../../src/shared/crazytime/bonus.ts'
-export { CRAZY_SPOTS, TIMING, type CrazyBet } from '../../src/shared/crazytime/config.ts'
-export type {
-  CrazyBetData,
-  CrazyBetResult,
-  CrazyOpenMessage,
-  CrazyOutcomeMessage,
-  CrazyPickData,
-  CrazySpinMessage,
-  CrazyStateMessage,
-} from '../../src/shared/crazytime/live.ts'
+export { CRAZY_SPOTS, TIMING as CRAZY_TIMING, type CrazyBet } from '../../src/shared/crazytime/config.ts'
+export type { CrazyBetData, CrazyOutcomeMessage, CrazyPickData, CrazyStateMessage } from '../../src/shared/crazytime/live.ts'
+export {
+  createRoundPayload as createRoulettePayload,
+  resolveRound as resolveRoulette,
+  settleRound as settleRoulette,
+  type RouletteRound,
+  type RouletteRoundPayload,
+  type RouletteSettlement,
+} from '../../src/shared/roulette/resolve.ts'
+export {
+  betExists,
+  MAX_BET as ROULETTE_MAX_BET,
+  MIN_BET as ROULETTE_MIN_BET,
+  TIMING as ROULETTE_TIMING,
+  type Pocket,
+  type RouletteBet,
+} from '../../src/shared/roulette/config.ts'
+export type { RouletteBetData, RouletteStateMessage } from '../../src/shared/roulette/live.ts'
+export type { WheelBetResult, WheelOpenMessage, WheelSpinMessage, WheelStateMessage } from '../../src/shared/wheel.ts'
