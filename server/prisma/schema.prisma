@@ -1,0 +1,363 @@
+// PLAN.md §9. Constraints Prisma cannot express are in the migrations.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum LedgerType {
+  DAILY_CLAIM
+  BAILOUT_CLAIM
+  BET_PLACED
+  GAME_PAYOUT
+  BET_REFUND
+  MARKET_BUY
+  MARKET_SELL
+  MARKET_SETTLEMENT
+  MARKET_CANCEL_REFUND
+  MARKET_FEE
+  HOUSE_SUBSIDY
+}
+
+enum GameKind {
+  BLACKJACK
+  CRAZY_TIME
+  SLOTS
+  POKER
+  ROULETTE
+}
+
+enum RoundStatus {
+  PENDING
+  ACTIVE
+  SETTLED
+  VOID
+}
+
+enum SeatStatus {
+  ACTIVE
+  SIT_OUT
+  AWAY
+}
+
+enum MarketStatus {
+  OPEN
+  LOCKED
+  PENDING_SETTLEMENT
+  DISPUTED
+  RESOLVED
+  CANCELLED
+}
+
+enum TradeSide {
+  BUY
+  SELL
+}
+
+enum DisputeStatus {
+  OPEN
+  VOTING
+  RESOLVED
+}
+
+model User {
+  id          String   @id @default(uuid())
+  oidcSub     String   @unique
+  username    String
+  displayName String
+  avatarUrl   String?
+  role        UserRole @default(USER)
+  active      Boolean  @default(true)
+  balance     Decimal  @default(0) @db.Decimal(14, 2) // CHECK (balance >= 0)
+  loginStreak Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  claims          DailyClaim[]
+  transactions    LedgerTransaction[]
+  bets            GameBet[]
+  actions         GameAction[]
+  seats           GameSeat[]
+  positions       MarketPosition[]
+  marketsCreated  PredictionMarket[]  @relation("MarketCreator")
+  marketsResolved PredictionMarket[]  @relation("MarketResolver")
+  marketTrades    MarketTrade[]
+  disputes        MarketDispute[]
+  votes           MarketVote[]
+  comments        MarketComment[]
+  activity        ActivityEvent[]
+  messages        ChatMessage[]
+  pushTokens      PushToken[]
+}
+
+/// Legacy Auth sessions that have signed out (back-channel logout). The browser holds
+/// the tokens; their `sid` listed here is refused although they have not expired.
+model RevokedSession {
+  sid       String   @id
+  userSub   String
+  revokedAt DateTime @default(now())
+}
+
+model DailyClaim {
+  id        String     @id @default(uuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  claimDate String // Europe/Rome calendar date, YYYY-MM-DD
+  type      LedgerType
+  createdAt DateTime   @default(now())
+
+  @@unique([userId, claimDate, type])
+}
+
+model LedgerTransaction {
+  id             String     @id @default(uuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id])
+  amount         Decimal    @db.Decimal(14, 2)
+  type           LedgerType
+  referenceType  String? // GAME_ROUND, MARKET, SYSTEM
+  referenceId    String?
+  idempotencyKey String     @unique
+  balanceAfter   Decimal    @db.Decimal(14, 2)
+  createdAt      DateTime   @default(now())
+  /// Assigned while the user row is locked, so it orders one member's entries.
+  seq            BigInt     @default(autoincrement())
+
+  @@index([userId, seq])
+  @@index([referenceType, referenceId])
+}
+
+model GameTable {
+  id        String      @id @default(uuid())
+  kind      GameKind
+  name      String
+  config    Json // blinds, seatCount (default 10), bet limits
+  status    String      @default("OPEN")
+  createdAt DateTime    @default(now())
+  seats     GameSeat[]
+  rounds    GameRound[]
+}
+
+model GameSeat {
+  id           String     @id @default(uuid())
+  tableId      String
+  table        GameTable  @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation(fields: [userId], references: [id])
+  seatIndex    Int
+  stack        Decimal    @default(0) @db.Decimal(14, 2) // poker table stakes
+  status       SeatStatus @default(ACTIVE)
+  connected    Boolean    @default(false)
+  lastActionAt DateTime?
+
+  @@unique([tableId, seatIndex])
+  @@unique([tableId, userId])
+}
+
+model GameRound {
+  id        String       @id @default(uuid())
+  game      GameKind
+  tableId   String?
+  table     GameTable?   @relation(fields: [tableId], references: [id])
+  status    RoundStatus
+  seedHash  String
+  seed      String? // revealed at settlement
+  result    Json? // authoritative outcome, written once at reveal
+  startedAt DateTime     @default(now())
+  settledAt DateTime?
+  bets      GameBet[]
+  actions   GameAction[]
+
+  @@index([game, status, startedAt])
+}
+
+model GameBet {
+  id        String    @id @default(uuid())
+  roundId   String
+  round     GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  betKey    String // NUMBER_10, YES, FLOP_BET_1, ...
+  amount    Decimal   @db.Decimal(14, 2)
+  payout    Decimal   @default(0) @db.Decimal(14, 2)
+  data      Json?
+  createdAt DateTime  @default(now())
+
+  @@unique([roundId, userId, betKey])
+  @@index([userId, createdAt])
+}
+
+model GameAction {
+  id        String    @id @default(uuid())
+  roundId   String
+  round     GameRound @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  seq       Int
+  type      String // HIT, FOLD, PICK_TILE, ...
+  data      Json
+  createdAt DateTime  @default(now())
+
+  @@unique([roundId, seq])
+}
+
+model PredictionMarket {
+  id                 String             @id @default(uuid())
+  creatorId          String
+  creator            User               @relation("MarketCreator", fields: [creatorId], references: [id])
+  resolverId         String
+  resolver           User               @relation("MarketResolver", fields: [resolverId], references: [id])
+  question           String
+  status             MarketStatus       @default(OPEN)
+  liquidityParam     Decimal            @default(700) @db.Decimal(10, 2)
+  excludedUserIds    String[] // may control the outcome, so may not trade
+  resolutionNote     String?
+  locksAt            DateTime
+  resolvesAt         DateTime?
+  settledAt          DateTime?
+  winningOptionId    String?
+  cancellationReason String?
+  createdAt          DateTime           @default(now())
+  options            MarketOption[]
+  positions          MarketPosition[]
+  trades             MarketTrade[]
+  disputes           MarketDispute[]
+  comments           MarketComment[]
+  pricePoints        MarketPricePoint[]
+  marketVotes        MarketVote[]
+
+  @@index([status, locksAt])
+}
+
+model MarketOption {
+  id          String             @id @default(uuid())
+  marketId    String
+  market      PredictionMarket   @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  label       String
+  totalShares Decimal            @default(0) @db.Decimal(14, 6)
+  positions   MarketPosition[]
+  pricePoints MarketPricePoint[]
+}
+
+model MarketPosition {
+  id       String           @id @default(uuid())
+  userId   String
+  user     User             @relation(fields: [userId], references: [id])
+  marketId String
+  market   PredictionMarket @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  optionId String
+  option   MarketOption     @relation(fields: [optionId], references: [id])
+  shares   Decimal          @db.Decimal(14, 6)
+  avgPrice Decimal          @db.Decimal(8, 6)
+
+  @@unique([userId, optionId])
+  @@index([marketId])
+}
+
+// Append-only. Position limits, the bettor quorum, dispute and jury eligibility
+// and cancellation reversals are all derived from these rows.
+model MarketTrade {
+  id        String           @id @default(uuid())
+  marketId  String
+  market    PredictionMarket @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+  optionId  String
+  side      TradeSide
+  chips     Int // paid on BUY, received on SELL
+  shares    Decimal          @db.Decimal(14, 6)
+  createdAt DateTime         @default(now())
+
+  @@index([marketId, userId])
+}
+
+model MarketDispute {
+  id        String           @id @default(uuid())
+  marketId  String
+  market    PredictionMarket @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  flaggerId String
+  flagger   User             @relation(fields: [flaggerId], references: [id])
+  status    DisputeStatus    @default(OPEN)
+  createdAt DateTime         @default(now())
+
+  @@unique([marketId, flaggerId])
+}
+
+model MarketVote {
+  id        String           @id @default(uuid())
+  marketId  String
+  market    PredictionMarket @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+  optionId  String
+  createdAt DateTime         @default(now())
+
+  @@unique([marketId, userId])
+}
+
+model MarketComment {
+  id        String           @id @default(uuid())
+  marketId  String
+  market    PredictionMarket @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+  body      String
+  createdAt DateTime         @default(now())
+  editedAt  DateTime?
+  deletedAt DateTime?
+
+  @@index([marketId, createdAt])
+}
+
+model MarketPricePoint {
+  id        String           @id @default(uuid())
+  marketId  String
+  market    PredictionMarket @relation(fields: [marketId], references: [id], onDelete: Cascade)
+  optionId  String
+  option    MarketOption     @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  price     Decimal          @db.Decimal(8, 6)
+  createdAt DateTime         @default(now())
+
+  @@index([marketId, createdAt])
+}
+
+model ActivityEvent {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  kind      String // BIG_WIN, MARKET_CREATED, CLAIM, ...
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ChatMessage {
+  id        String    @id @default(uuid())
+  roomType  String // TABLE, MARKET
+  roomId    String
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  body      String
+  createdAt DateTime  @default(now())
+  editedAt  DateTime?
+  deletedAt DateTime?
+
+  @@index([roomType, roomId, createdAt])
+}
+
+model PushToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  createdAt DateTime @default(now())
+}

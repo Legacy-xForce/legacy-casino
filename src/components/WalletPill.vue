@@ -47,6 +47,10 @@ useDismiss(open, root)
         <p class="label">Balance</p>
         <p class="mt-1 font-display text-[2.6rem] leading-none font-semibold">{{ format(session.visibleBalance) }}</p>
 
+        <p v-if="session.practice" class="mt-2 text-xs text-muted">
+          Includes {{ session.practice > 0 ? '+' : '−' }}{{ format(Math.abs(session.practice)) }} from practice play, which isn’t saved yet.
+        </p>
+
         <div class="mt-4 grid grid-cols-2 border-y border-line py-3">
           <div>
             <p class="label">In markets</p>

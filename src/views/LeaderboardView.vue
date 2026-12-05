@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { TrendingUp } from '@lucide/vue'
 import Avatar from '@/components/Avatar.vue'
 import SunMark from '@/components/SunMark.vue'
+import { useAccountStore } from '@/stores/account'
 import { useSessionStore } from '@/stores/session'
 import { useStandings } from '@/stores/useStandings'
 
 const session = useSessionStore()
+const account = useAccountStore()
+/** Best hit, win rate and the totals are mock figures: a server has none yet. */
+const records = !account.enabled
+onMounted(() => void account.load())
 const ranked = useStandings()
 /** Podium order on screen: second, first, third. */
 const podium = computed(() => {
@@ -30,14 +35,19 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
         <div>
           <p class="label">Your place</p>
           <p class="font-display text-[2rem] leading-none font-semibold">
-            {{ you?.rank }}<span class="ml-1.5 font-sans text-base font-normal text-muted">of {{ ranked.length }}</span>
+            {{ you?.rank ?? '—'
+            }}<span v-if="ranked.length" class="ml-1.5 font-sans text-base font-normal text-muted">of {{ ranked.length }}</span>
           </p>
         </div>
       </div>
     </header>
 
+    <p v-if="!ranked.length" class="mt-12 text-muted" role="status">
+      {{ account.error ? 'The standings aren’t available right now.' : 'Loading the standings…' }}
+    </p>
+
     <!-- Podium -->
-    <section class="podium mt-12" aria-label="Top three">
+    <section v-else class="podium mt-12" aria-label="Top three">
       <div v-for="entry in podium" :key="entry!.user.id" class="podium__place" :class="`podium__place--${entry!.rank}`">
         <div class="podium__who">
           <SunMark v-if="entry!.rank === 1" class="mb-2 w-16" />
@@ -55,11 +65,14 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
     </section>
 
     <!-- The rest -->
-    <section class="mt-14" aria-labelledby="table-h">
+    <section v-if="rest.length" class="mt-14" :class="{ 'table--plain': !records }" aria-labelledby="table-h">
       <h2 id="table-h" class="sr-only">Everyone else</h2>
       <div class="row row--head label" aria-hidden="true">
-        <span>#</span><span>Player</span><span class="text-right">Net worth</span><span class="col-wide text-right">Best hit</span
-        ><span class="col-wide text-right">Win rate</span><span class="text-right">Week</span>
+        <span>#</span><span>Player</span><span class="text-right">Net worth</span>
+        <template v-if="records">
+          <span class="col-wide text-right">Best hit</span><span class="col-wide text-right">Win rate</span
+          ><span class="text-right">Week</span>
+        </template>
       </div>
       <ol class="ledger border-t border-line-strong">
         <li v-for="entry in rest" :key="entry.user.id" class="row" :class="{ 'row--you': entry.user.isYou }">
@@ -70,18 +83,20 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
             <span v-if="entry.user.isYou && entry.user.displayName !== 'You'" class="text-sm text-accent">you</span>
           </span>
           <span class="text-right font-semibold tabular">{{ format(entry.worth) }}</span>
-          <span class="col-wide text-right font-display text-lg font-semibold text-gold"
-            >{{ entry.multiplier }}<span class="ml-px font-sans text-[0.6em] font-medium">×</span></span
-          >
-          <span class="col-wide text-right tabular text-muted">{{ entry.winRate }}%</span>
-          <span class="flex items-center justify-end gap-1 text-sm tabular text-win">
-            <TrendingUp :size="14" aria-hidden="true" /> {{ (entry.rank % 4) * 3 + 1 }}%
-          </span>
+          <template v-if="records">
+            <span class="col-wide text-right font-display text-lg font-semibold text-gold"
+              >{{ entry.multiplier }}<span class="ml-px font-sans text-[0.6em] font-medium">×</span></span
+            >
+            <span class="col-wide text-right tabular text-muted">{{ entry.winRate }}%</span>
+            <span class="flex items-center justify-end gap-1 text-sm tabular text-win">
+              <TrendingUp :size="14" aria-hidden="true" /> {{ (entry.rank % 4) * 3 + 1 }}%
+            </span>
+          </template>
         </li>
       </ol>
     </section>
 
-    <dl class="totals mt-14">
+    <dl v-if="records" class="totals mt-14">
       <div>
         <dt class="label">Biggest hit this month</dt>
         <dd class="totals__v text-gold">50<span class="ml-px font-sans text-[0.6em] font-medium">×</span></dd>
@@ -100,9 +115,9 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
 
 <style scoped>
 .podium {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
   gap: 0.5rem;
 }
 @media (min-width: 640px) {
@@ -116,6 +131,8 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* A third each, centred while the club has fewer than three members. */
+  flex: 0 1 33.333%;
   min-width: 0;
 }
 .podium__who {
@@ -203,6 +220,14 @@ const you = computed(() => ranked.value.find((entry) => entry.user.isYou))
   }
   .col-wide {
     display: block;
+  }
+}
+.table--plain .row {
+  grid-template-columns: 2rem minmax(0, 1fr) 6rem;
+}
+@media (min-width: 640px) {
+  .table--plain .row {
+    grid-template-columns: 3rem minmax(0, 1fr) 8rem;
   }
 }
 .row--you {

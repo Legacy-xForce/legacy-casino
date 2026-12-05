@@ -1,0 +1,106 @@
+# Legacy Casino server
+
+Hono on Node, PostgreSQL through Prisma. The rules it runs are the web app's
+`../src/shared/`, re-exported by `src/shared.ts` and bundled into the build.
+
+## Run
+
+```bash
+npm install
+docker compose up -d --wait     # throwaway database on 127.0.0.1:5433
+cp .env.example .env
+npm run prisma:generate
+set -a; . ./.env; set +a        # the Prisma CLI reads the environment
+npm run migrate
+npm run dev                     # http://localhost:3000, API reference at /api
+```
+
+Never point `.env` at the production database.
+
+## With the web app
+
+Start the server, then run the web app with `VITE_API_URL=http://localhost:3000`
+(in `.env.local`). Sign-in must be on. Tokens come from `AUTH_ISSUER`, by default
+production Legacy Auth, which the server only reads keys from; members and chips
+live in your local database.
+
+## Check
+
+```bash
+npm run typecheck
+npm test                # needs the compose database; wipes `casino_test`
+npm run build
+sh scripts/smoke.sh     # builds the image and boots it against an empty database
+```
+
+## API
+
+| Route | Scope | |
+| :--- | :--- | :--- |
+| `GET /health` | none | status, version, uptime, active rounds; 503 without the database |
+| `GET /api`, `/api/openapi.json` | none | reference and OpenAPI document |
+| `GET /api/v1/me` | `casino.read` | chips, net worth, streak, what can be claimed |
+| `GET /api/v1/me/ledger` | `casino.read` | own entries, newest first |
+| `GET /api/v1/leaderboard` | `casino.read` | members by net worth |
+| `POST /api/v1/claims/daily` | `casino.write` | once per Europe/Rome day |
+| `POST /api/v1/claims/bailout` | `casino.write` | once a day, only at zero chips |
+| `POST /api/v1/streams/ticket` | `casino.read` | single-use ticket for a live connection, 30 s |
+| `GET /api/v1/rounds/:id` | `casino.read` | a round; seed and outcome once it has ended |
+| `GET /api/v1/state/snapshot?client=` | `casino.read` | member, open rounds, own stakes, intent position |
+| `POST /auth/backchannel-logout` | logout token | Legacy Auth ends a session |
+
+Requests carry the Legacy Auth access token (`Authorization: Bearer`), verified
+against the issuer's JWKS. Errors are `{ error, message }`.
+
+The browser keeps the sign-in session. When it ends at Legacy Auth, the OP posts
+a logout token and the server refuses that session's access tokens from then on.
+For this, `casino-spa` needs `backchannel_logout_uri` set to this server's
+`/auth/backchannel-logout`.
+
+## Chips
+
+`src/ledger/ledger.ts` is the only writer of balances. `npm run build && node
+dist/reconcile.js` lists balances that disagree with the ledger; `--fix` rebuilds
+them from it. The server also runs the check at start and every six hours.
+
+## Rounds and fairness
+
+A round opens with a secret seed and publishes `SHA-256(seed + roundId)`; the
+seed is revealed when it ends. `src/rng.ts` documents the stream that decides the
+outcome, so a revealed seed replays its round. `src/ledger/rounds.ts` ends each
+round once: settled, or void with every stake returned. A payout winning more
+than 2,000× its stake (20,000× on Crazy Time bonus spots) voids the round. Rounds
+left open by a stopped server are voided at the next start.
+
+Routes that change something allow a burst of 20 per member, then 5 a second.
+
+## Live connection
+
+Socket.IO on the same port, WebSocket only; the wire types are
+`../src/shared/live.ts`. Connect with `auth: { ticket, clientId }`. Every
+connection joins `lobby` and a private channel; `subscribe` adds `market:<id>`,
+`table:<id>` or `round:<id>`. Changes are sent as `intent` with `epoch`, a rising
+`seq` and, inside a round, `roundId`; repeats, overtaken ones, ones written for a
+previous server process and ones for an ended round are refused. The server
+closes a connection on logout, or when the token behind its ticket lapses unless
+a fresh ticket arrives as `renew` first; a client closed that way reconnects by
+hand, then loads a snapshot.
+
+| Intent | Data | Result |
+| :--- | :--- | :--- |
+| `SPIN` | `{ bet, mode: base \| ante \| buy }` | a whole slot round, settled, with its revealed seed |
+
+A slot round commits and reveals in the same transaction, so the revealed seed
+shows that the round replays, not that the seed was fixed before the bet.
+
+## Schema
+
+Change `prisma/schema.prisma`, then `npx prisma migrate dev --name <what>` against
+the local database. Constraints Prisma cannot express are written into the
+migration by hand.
+
+## Container
+
+`docker build -f server/Dockerfile .` from the repository root. It applies pending
+migrations, then serves on `PORT` (3000). Needs `DATABASE_URL`; optional
+`AUTH_ISSUER`, `OIDC_CLIENT_ID`, `CORS_ORIGINS`, `APP_VERSION`.

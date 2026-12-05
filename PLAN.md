@@ -24,26 +24,36 @@ uncommitted change to the roulette ball.
 
 ## S. Status snapshot
 
-One line: **the frontend mockup is largely built and signs in through Legacy Auth; no casino server exists.**
+One line: **the frontend is largely built and signs in through Legacy Auth; the server has sign-in checks, the ledger, fair rounds, a live connection and the slots, and is not deployed; the web app uses it only when `VITE_API_URL` is set.**
 
-Checks run on 2026-12-05 (including the uncommitted profile, monitor-picture and
-debug-panel work):
+Checks run on 2026-12-05 on branch `feat/server`:
 
 | Check | Result |
 | :--- | :--- |
 | `format:check`, `typecheck`, `build` | pass |
-| `npm test` | 42 files, 462 tests pass, 1 skipped (`calibrate`, on demand) |
-| `npm run budget` | entry 100.2 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
+| `npm test` | 45 files, 478 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 103 pass |
+| `npm run budget` | entry 102.3 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
 | `npm run a11y`, `npm run validate` | pass |
 | Browser walk, every route at 1440 and 360 px | no page errors or sideways scroll; its gaps (T-50 to T-54) are fixed |
 | CI | `.github/workflows/ci.yml`, green on PR #2 and #3; `main` has no branch protection |
 
-### S.1 Backend and ecosystem — all MISSING
+### S.1 Backend and ecosystem
 
-Server package, Hono API, Socket.IO server, PostgreSQL/Prisma, ledger, claims
-with idempotency, token verification, back-channel logout, socket tickets, server RNG
-with commit/reveal, ledger payout caps, OpenAPI, `/health`, FCM, admin tools,
-Dockerfile/deploy.
+`server/` (2026-12-05; `server/README.md`), checked by the CI job `server`:
+
+| Item | Status | Evidence |
+| :--- | :--- | :--- |
+| Hono API, `/health`, OpenAPI + Scalar at `/api`, Docker image | DONE | `server/test/api.test.ts`, `server/scripts/smoke.sh` |
+| PostgreSQL/Prisma, whole §9 schema as the first migration | DONE | CI compares migrations with the schema |
+| Access token verification (JWKS, `at+jwt`, `aud`, scopes) | DONE | `server/test/auth.test.ts` |
+| Ledger, idempotency, daily claim, streak, bailout, reconciliation, net worth, leaderboard | DONE | `server/test/ledger.test.ts`, `api.test.ts` |
+| Back-channel logout, single-use socket tickets | DONE | `server/test/session.test.ts` |
+| Commit–reveal RNG, round ledger, payout ceilings, write rate limit | DONE | `server/test/rounds.test.ts`, `rng.test.ts` |
+| Socket.IO connection by ticket, rooms, intent checks, snapshot | DONE | `server/test/live.test.ts` |
+| Slot rounds: `SPIN` intent, round record with revealed seed | DONE | `server/test/slots.test.ts` |
+
+MISSING: game and market routes and intents, chat, activity and presence,
+metrics, FCM, admin tools, deployment.
 
 Sign-in (2026-12-05) is browser-only: code + PKCE as public client `casino-spa`
 (`src/lib/auth/`, `src/stores/auth.ts`, `src/stores/auth.test.ts`), access token
@@ -52,9 +62,17 @@ Every route needs a session unless `VITE_AUTH_DISABLED=true`. Checked end to end
 against a local `legacy-auth`; `casino-spa` is enabled in production
 (2026-12-05) and casino access is granted per user.
 
-Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
-`socket.io-client` when `VITE_REALTIME_URL` is set; `.env.example` has
-`VITE_API_URL`.
+With `VITE_API_URL` set and sign-in on (`src/lib/api/`, `src/stores/account.ts`,
+`account.test.ts`), balance, net worth, streak, daily claim, bailout, wallet
+history, the leaderboard and slot rounds are the server's. The other games, markets, activity, chat and
+presence stay mock: their chips show on top of the saved balance as practice
+play and are dropped on reload. Seen end to end on 2026-12-05 with a local
+`legacy-auth`, the server and the web app (real OIDC access tokens accepted; two
+members; claim kept across a reload; server stopped shows a notice). Production
+builds set no `VITE_API_URL`.
+
+Realtime: `src/lib/realtime.ts` switches from a `MockSocket` to
+`socket.io-client` when `VITE_REALTIME_URL` is set.
 
 ### S.2 Games (frontend, local mock)
 
@@ -122,13 +140,13 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 
 | ID | Task | Depends | Done when |
 | :--- | :--- | :--- | :--- |
-| T-10 | ~~`legacy-auth`: casino scope, `casino.read/write`, resource, `casino-spa` client (§2.1)~~ | — | DONE: `casino-spa` enabled in production 2026-12-05; members are granted one by one. Its back-channel logout URI is unset until T-12 |
-| T-11 | Server scaffold: Hono, TypeScript, Prisma + migrations (§9), `/health`, OpenAPI, Docker; decide how `src/shared/` is shared with the server | T-02 | server builds and tests in CI against a throwaway DB |
-| T-12 | Auth: JWKS verification, sessions, serialized refresh, back-channel logout, socket tickets; SPA sign-in (done, browser-held tokens; moves server-side here) | T-10, T-11 | scope/aud rejection, single-use ticket and logout tests pass |
-| T-13 | Ledger, daily claim, streak, bailout, idempotency, `CHECK (balance >= 0)`, reconciliation, net worth | T-11 | §5 tests pass; **Phase 0 exit:** two users sign in, a second claim is a no-op, API and ledger agree |
-| T-14 | `Rng` + commit/reveal + ledger payout caps (§6) | T-13 | a round verifies from its revealed seed; over-cap settlement is voided |
-| T-15 | Socket.IO rooms, snapshot endpoint, intent `seq`/`roundId` rejection (§8) | T-12 | late join gets a snapshot; stale/duplicate intents rejected |
-| T-16 | Phase 1 — Slots server rounds | T-14, T-15 | round settles atomically and is verifiable; calibration test green |
+| T-10 | ~~`legacy-auth`: casino scope, `casino.read/write`, resource, `casino-spa` client (§2.1)~~ | — | DONE: `casino-spa` enabled in production 2026-12-05; members are granted one by one. Its back-channel logout URI is unset until the server is deployed |
+| T-11 | ~~Server scaffold~~: Hono, TypeScript, Prisma + migrations (§9), `/health`, OpenAPI, Docker; `src/shared/` is imported by relative path through `server/src/shared.ts` and bundled | T-02 | DONE: `server/`, own `package.json`; CI job `server` (throwaway Postgres, tests, build, image smoke test) |
+| T-12 | ~~Auth~~: JWKS verification, back-channel logout, socket tickets; SPA sign-in with browser-held tokens and serialized refresh (D6) | T-10, T-11 | DONE: `server/test/auth.test.ts`, `session.test.ts`, `src/stores/auth.test.ts`. At deployment: set `backchannel_logout_uri` on `casino-spa` |
+| T-13 | Ledger, daily claim, streak, bailout, idempotency, `CHECK (balance >= 0)`, reconciliation, net worth | T-11 | DONE: `server/test/ledger.test.ts`, `api.test.ts`; Phase 0 exit also walked through the web app against a local `legacy-auth` (2026-12-05) |
+| T-14 | ~~`Rng` + commit/reveal + ledger payout caps (§6)~~ | T-13 | DONE: a round verifies from its revealed seed and an over-cap settlement is voided (`server/test/rounds.test.ts`, `rng.test.ts`); writes are rate limited per member. Left to later tasks: socket intent limits (T-15), market trade limits (T-18) |
+| T-15 | ~~Socket.IO rooms, snapshot endpoint, intent `seq`/`roundId` rejection (§8)~~ | T-12 | DONE: late join gets a snapshot, stale and duplicate intents rejected (`server/test/live.test.ts`). The web app connects from T-16 |
+| T-16 | ~~Phase 1 — Slots server rounds~~ | T-14, T-15 | DONE: `SPIN` intent settles in one transaction and replays from its seed (`server/test/slots.test.ts`); calibration test green; played in a browser against a local `legacy-auth` and server (2026-12-05) |
 | T-17 | Phase 2 — Blackjack server tables, timers, disconnects | T-15 | two clients play one hand; timeout/disconnect settle correctly |
 | T-18 | Phase 3 — Markets server, persisted price points, 48 h/admin fallback | T-15 | disputed market resolves by vote; net worth matches leaderboard; two-week chips in/out review scheduled |
 | T-19 | Phase 4 — Crazy Time 24/7 scheduler (T-03 done) | T-15 | all clients render one spin; restart resumes safely |
@@ -153,7 +171,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-52 | ~~Whole game titles at 360 px~~ | medium | DONE: all five measured clear of the controls at 360 and 390 px |
 | T-53 | ~~Entry bundle headroom~~ | high, before T-12 | DONE: the lobby is a lazy route, entry 100.2 of 130 kB; `vite.config.ts` keeps three and post-processing in separate chunks |
 | T-54 | ~~`/lab` out of production, tab titles~~ | low | DONE: lab is a development route; the title follows `meta.title` |
-| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | each store takes server data without deciding anything |
+| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | PARTIAL: API client, wallet, claims, leaderboard and slot rounds take server data (`src/stores/account.test.ts`, `explosivo.server.test.ts`, `src/lib/live/client.test.ts`). Left: member ids, connection state, snapshot apply, and the other games and markets (practice until T-17 to T-21) |
 
 ### Z. Last
 
@@ -172,6 +190,8 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | D2 | RESOLVED 2026-12-04 (owner): rules kept, target fixed to the measured edge. See §7.1. |
 | D3 | RESOLVED (T-35): `src/tokens.test.ts` refuses hex literals outside artwork. |
 | D4 | Crazy Time rounds: spec every 2 min; mock feed 32 s (mock pacing — the server must use the spec). |
+| D5 | RESOLVED 2026-12-05 (owner): the bailout looks at liquid chips only, so a member with none and held market shares can collect it (`canBailout`). |
+| D6 | RESOLVED 2026-12-05 (owner): the sign-in session stays in the browser; the server does not store refresh tokens, it refuses signed-out sessions. |
 
 ---
 
@@ -204,7 +224,7 @@ API tokens, multi-server scaling.
 
 - ES256 access tokens against JWKS: signature, `iss`, `aud ∋ casino`, scope `casino.read` for reads, `casino.write` for mutations (incl. claim and every bet). No legacy password tokens.
 - Back-channel logout token: `typ: logout+jwt`, `iss`, `aud = casino-spa`, back-channel-logout `events` claim, no `nonce`; delete the session with that `sid`.
-- Refresh tokens stored server-side (`UserSession`), refreshes serialized through one queue.
+- The browser holds the tokens (owner decision, 2026-12-05; D6). It serializes refreshes across tabs (`src/lib/auth/lock.ts`). The server records signed-out sessions (`RevokedSession`) and refuses their access tokens.
 - WebSocket auth by single-use ticket from `POST /api/v1/streams/ticket`; never a JWT in the handshake.
 
 Inherited conventions: Prisma migrations only; `/health` healthcheck; generated
@@ -253,7 +273,7 @@ loads a snapshot.
 
 - Daily claim 1,000 chips once per Europe/Rome day, uniqueness by `DailyClaim`. Streak +100/day up to +500; a missed day resets.
 - Bailout 100 chips once per Rome day when liquid balance is exactly 0.
-- Leaderboard by net worth = balance + proceeds of selling every held market share now (never mark at last price). One definition, also used for bailout checks. Also biggest multiplier and win rate.
+- Leaderboard by net worth = balance + proceeds of selling every held market share now (never mark at last price). Also biggest multiplier and win rate.
 - New chips: stipend + market subsidy; sink: house edge. Track chips in vs out, subsidy separately.
 
 ## 6. Randomness and security
@@ -261,7 +281,7 @@ loads a snapshot.
 - One server `Rng` over `crypto.randomInt()` / `randomBytes()`; tests inject a seeded one. Client-side interface already in `src/shared/rng.ts`.
 - Commit–reveal: persist `sha256(seed + roundId)` at start, reveal seed at settlement.
 - The **ledger layer** enforces per-round payout ceilings (default 2,000× stake; Crazy Time bonuses 20,000×) and voids violations.
-- Rate-limit intents per socket and user; cap rapid market trades.
+- Rate-limit intents per socket and user; cap rapid market trades. A ceiling bounds what a bet wins (payout − stake), so a returned stake never trips it. The stream a seed decides is documented in `server/src/rng.ts`.
 
 ## 7. Games
 
@@ -378,7 +398,6 @@ model User {
   loginStreak     Int      @default(0)
   createdAt       DateTime @default(now())
 
-  sessions        UserSession[]
   claims          DailyClaim[]
   transactions    LedgerTransaction[]
   bets            GameBet[]
@@ -396,17 +415,10 @@ model User {
   pushTokens      PushToken[]
 }
 
-model UserSession {
-  id              String    @id @default(uuid())
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sid             String    @unique
-  refreshTokenHash String
-  createdAt       DateTime  @default(now())
-  expiresAt       DateTime
-  revokedAt       DateTime?
-
-  @@index([userId])
+model RevokedSession {
+  sid       String   @id
+  userSub   String
+  revokedAt DateTime @default(now())
 }
 
 model DailyClaim {
@@ -431,8 +443,9 @@ model LedgerTransaction {
   idempotencyKey String     @unique
   balanceAfter   Decimal    @db.Decimal(14, 2)
   createdAt      DateTime   @default(now())
+  seq            BigInt     @default(autoincrement()) // per-member order
 
-  @@index([userId, createdAt])
+  @@index([userId, seq])
   @@index([referenceType, referenceId])
 }
 
