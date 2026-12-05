@@ -33,7 +33,7 @@ Checks run on 2026-12-05 on branch `feat/server-games`:
 | `format:check`, `typecheck`, `build` | pass |
 | `npm test` | 51 files, 501 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 147 pass |
 | `npm run budget` | entry 118.3 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
-| `npm run a11y`, `npm run validate` | passed earlier; not rerun after the poker server |
+| `npm run a11y`, `npm run validate`, `server/scripts/smoke.sh` | pass |
 | Browser walk, every route at 1440 and 360 px | no page errors or sideways scroll; its gaps (T-50 to T-54) are fixed |
 | CI | `.github/workflows/ci.yml`, green on PR #2 and #3; `main` has no branch protection |
 
@@ -55,7 +55,7 @@ Checks run on 2026-12-05 on branch `feat/server-games`:
 | Roulette server wheel: bets, limits, payouts, late join | DONE | `server/test/roulette.test.ts` |
 | Blackjack server table: seats, betting window, turns, insurance, splits, disconnects | DONE | `server/test/blackjack.test.ts` |
 | Markets server: trading, price history, resolution, disputes, jury, admin fallback, chip flow report | DONE | `server/test/markets.test.ts` |
-| Poker server tables: private hole cards, side pots, several tables, timers, sit-out, hand history | DONE in tests; a full hand not yet played through in a browser | `server/test/poker.test.ts`, `src/stores/poker.server.test.ts` |
+| Poker server tables: private hole cards, side pots, several tables, timers, sit-out, hand history | DONE | `server/test/poker.test.ts`, `src/stores/poker.server.test.ts` |
 
 MISSING: game and market routes and intents, chat, activity and presence,
 metrics, FCM, admin tools, deployment.
@@ -156,7 +156,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-18 | ~~Phase 3 — Markets server, persisted price points, 48 h/admin fallback~~ | T-15 | DONE: markets, trades, price points, disputes, jury vote, 48 h creator/admin fallback and trade rate limits on the server; net worth matches the leaderboard (`server/test/markets.test.ts`, `src/stores/markets.server.test.ts`; two members in a browser 2026-12-05). The review is `node dist/flows.js`, due two weeks after members start trading in production (needs T-22) |
 | T-19 | ~~Phase 4 — Crazy Time 24/7 scheduler~~ | T-15 | DONE: one server wheel, a round every 120 s; a restart voids the open round and the wheel goes on (`server/test/crazytime.test.ts`, `src/stores/crazyTime.server.test.ts`); played in a browser with two members, including a reload mid-spin and a server restart (2026-12-05) |
 | T-20 | ~~Roulette server rounds (not in the original phases; shares T-19's scheduler)~~ | T-19 | DONE: one server wheel, a round every 45 s, settled with a seed committed before the bets (`server/test/roulette.test.ts`, `src/stores/roulette.server.test.ts`); played in a browser with two members, including a winner reloading mid-spin (2026-12-05) |
-| T-21 | Phase 5 — Poker server | T-15 | 10-player all-in splits exactly; no hole-card leak; second table opens without config change; hand history . DONE 2026-12-05 in tests (`server/test/poker.test.ts`). Left: browser play-through from showdown on (the local run confirmed seating, dealing and no card leak, then stalled in the test script's first hand; cause not established) and `npm run validate` |
+| T-21 | Phase 5 — Poker server | T-15 | 10-player all-in splits exactly; no hole-card leak; second table opens without config change; hand history. DONE 2026-12-05: `server/test/poker.test.ts`, `src/stores/poker.server.test.ts`, and a local two-member browser run (hand to showdown, no card leak, reload, sit-out and return, cash-out matching the ledger, history, second table) |
 | T-22 | Deploy to `casino.legacy-group.tech`, DB container, backups (§10.3) | T-16 | healthcheck gates the deploy |
 
 ### F. Frontend track (parallel)
