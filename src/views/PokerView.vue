@@ -15,6 +15,7 @@ import { ChevronDown, Plus } from '@lucide/vue'
 import Avatar from '@/components/Avatar.vue'
 import PlayingCard from '@/components/PlayingCard.vue'
 import Poker2D from '@/components/fallback/Poker2D.vue'
+import HandHistory from '@/components/poker/HandHistory.vue'
 import GameStage from '@/components/stage/GameStage.vue'
 import ActionButton from '@/components/stage/hud/ActionButton.vue'
 import GameShell from '@/components/stage/hud/GameShell.vue'
@@ -202,6 +203,7 @@ const status = computed(() => {
     return `Your turn: ${l.check ? 'check or bet' : `${format(l.call)} to call into ${format(s.potTotal)}`}.${board}`
   }
   if (s.result && !game.animating) return s.result
+  if (game.server && !s.tableId) return 'Fetching the tables…'
   if (!seated.value) return 'You are watching. Take any empty seat to play.'
   if (toAct.value) return `Waiting for ${s.seats.find((x) => x.seat === toAct.value!.seat)?.name ?? 'the table'}.${board}`
   if (pinned.value.phase === 'WAITING') return 'Waiting for players.'
@@ -380,6 +382,7 @@ onMounted(() => game.resume())
     <template #actions>
       <div class="pk-hud">
         <p class="pk-line" :class="{ 'is-turn': game.yourTurn }" aria-live="polite">{{ status }}</p>
+        <p v-if="game.problem" class="pk-line pk-line--problem" role="alert">{{ game.problem }}</p>
 
         <div v-if="!seated" class="pk-join">
           <ActionButton
@@ -523,6 +526,7 @@ onMounted(() => game.resume())
         Side pots are exact, and an odd chip goes to the first winner left of the button. Other hole cards stay hidden until shown; folded
         hands are never revealed.
       </p>
+      <HandHistory v-if="game.server" :open="drawer" />
     </template>
   </GameShell>
 
@@ -550,9 +554,12 @@ onMounted(() => game.resume())
           </button>
         </li>
       </ul>
-      <button type="button" class="btn btn-ghost w-full" @click="newTable()"><Plus :size="16" aria-hidden="true" /> New table</button>
+      <button type="button" class="btn btn-ghost w-full" :disabled="game.server && !canBuyIn" @click="newTable()">
+        <Plus :size="16" aria-hidden="true" /> {{ game.server ? 'Buy in at a new table' : 'New table' }}
+      </button>
       <p class="pk-tables__note">
-        Joining buys in for {{ format(game.buyInAmount) }} chips. You can sit at several tables; only the one on screen is in play.
+        Joining buys in for {{ format(game.buyInAmount) }} chips. You can sit at several tables;
+        {{ game.server ? 'each plays on, and your clock runs at all of them.' : 'only the one on screen is in play.' }}
       </p>
     </div>
   </SlideOver>
@@ -911,6 +918,9 @@ onMounted(() => game.resume())
   text-align: center;
   font-size: 0.875rem;
   color: var(--c-neon-ink);
+}
+.pk-line.pk-line--problem {
+  color: var(--c-lose);
 }
 .pk-line.is-turn {
   color: var(--c-neon-amber);

@@ -33,6 +33,7 @@ import { useAccountStore } from '@/stores/account'
 import { useAuthStore } from '@/stores/auth'
 import { useBlackjackStore } from '@/stores/blackjack'
 import { useCrazyTimeStore } from '@/stores/crazyTime'
+import { usePokerStore } from '@/stores/poker'
 import { clockText } from '@/lib/clock'
 import { usePresenceStore } from '@/stores/presence'
 import { useRealtimeStore, registerRealtime } from '@/stores/realtime'
@@ -48,6 +49,7 @@ const session = useSessionStore()
 const realtime = useRealtimeStore()
 const presence = usePresenceStore()
 const blackjack = useBlackjackStore()
+const poker = usePokerStore()
 const crazy = useCrazyTimeStore()
 const roulette = useRouletteStore()
 const markets = useMarketsStore()
@@ -115,7 +117,7 @@ watch(
 watch(
   () => auth.signedIn,
   (signedIn) => {
-    for (const game of [crazy, roulette, blackjack, markets]) {
+    for (const game of [crazy, roulette, blackjack, poker, markets]) {
       if (!game.server) continue
       if (signedIn) game.connect()
       else game.disconnect()

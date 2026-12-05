@@ -26,6 +26,8 @@ enum LedgerType {
   MARKET_CANCEL_REFUND
   MARKET_FEE
   HOUSE_SUBSIDY
+  POKER_BUY_IN
+  POKER_CASH_OUT
 }
 
 enum GameKind {
@@ -123,7 +125,7 @@ model LedgerTransaction {
   user           User       @relation(fields: [userId], references: [id])
   amount         Decimal    @db.Decimal(14, 2)
   type           LedgerType
-  referenceType  String? // GAME_ROUND, MARKET, SYSTEM
+  referenceType  String? // GAME_ROUND, GAME_TABLE, MARKET, SYSTEM
   referenceId    String?
   idempotencyKey String     @unique
   balanceAfter   Decimal    @db.Decimal(14, 2)

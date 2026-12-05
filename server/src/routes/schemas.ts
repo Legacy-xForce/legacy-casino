@@ -16,6 +16,7 @@ export const Me = Member.extend({
   isAdmin: z.boolean(),
   balance: z.number(),
   netWorth: z.number(),
+  tableChips: z.number(),
   streak: z.number().int(),
   dailyAvailable: z.number().int().nullable().openapi({ description: "What today's drop pays, or null once collected" }),
   bailoutAvailable: z.boolean(),
@@ -140,3 +141,7 @@ export const BlackjackState = z
 
 /** The markets inside follow `src/shared/markets/live.ts`. */
 export const MarketList = z.object({ serverNow: z.number(), markets: z.array(z.any()), members: z.array(z.any()) }).openapi('MarketList')
+
+/** The messages inside follow `src/shared/poker/live.ts`. */
+export const PokerState = z.object({ serverNow: z.number(), tables: z.array(z.any()), holes: z.array(z.any()) }).openapi('PokerState')
+export const PokerHistory = z.object({ hands: z.array(z.any()), members: z.array(Member) }).openapi('PokerHistory')

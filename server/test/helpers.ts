@@ -6,6 +6,7 @@ import { createTickets } from '../src/auth/tickets.ts'
 import { createVerifier } from '../src/auth/verify.ts'
 import { createBlackjackTable, registerBlackjack, type DealShoe } from '../src/games/blackjack.ts'
 import { createMarkets, registerMarkets } from '../src/markets.ts'
+import { createPokerRoom, registerPoker, type DeckShoe } from '../src/games/poker.ts'
 import { createRouletteTable, registerRoulette, type DecideRoulette } from '../src/games/roulette.ts'
 import { createCrazyTable, registerCrazyTime, type DecideCrazy } from '../src/games/crazytime.ts'
 import { createIntents } from '../src/live/intents.ts'
@@ -82,6 +83,7 @@ export function testApp(
   decide?: DecideCrazy,
   spinRoulette?: DecideRoulette,
   shoe?: DealShoe,
+  deck?: DeckShoe,
 ) {
   const clock = { now: start }
   const tickets = createTickets(() => clock.now)
@@ -105,10 +107,12 @@ export function testApp(
   const offline = new Set<string>()
   const blackjack = createBlackjackTable({ ...deps, shoe, live: { ...deps.live, online: (userId) => !offline.has(userId) } })
   registerBlackjack(intents, blackjack)
+  const poker = createPokerRoom({ ...deps, shoe: deck, live: { ...deps.live, online: (userId) => !offline.has(userId) } })
+  registerPoker(intents, poker)
   const markets = createMarkets(deps)
   registerMarkets(intents, markets)
   const app = createApp({
-    games: { crazy, roulette, blackjack },
+    games: { crazy, roulette, blackjack, poker },
     markets,
     db,
     verify,
@@ -136,6 +140,7 @@ export function testApp(
     crazy,
     roulette,
     blackjack,
+    poker,
     markets,
     offline,
     sent,

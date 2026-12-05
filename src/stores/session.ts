@@ -27,6 +27,8 @@ const LEDGER_LABELS: Record<string, string> = {
   MARKET_SELL: 'Market sale',
   MARKET_SETTLEMENT: 'Market payout',
   MARKET_CANCEL_REFUND: 'Market cancelled',
+  POKER_BUY_IN: 'Poker buy-in',
+  POKER_CASH_OUT: 'Poker cash-out',
 }
 
 export const useSessionStore = defineStore('session', () => {
@@ -49,7 +51,7 @@ export const useSessionStore = defineStore('session', () => {
   /** Sell-now value of open positions: the server's, or else what the markets store writes. */
   const mockMarketValue = ref(0)
   const marketValue = computed({
-    get: () => (server ? (account.me ? account.me.netWorth - account.me.balance : 0) : mockMarketValue.value),
+    get: () => (server ? (account.me ? account.me.netWorth - account.me.balance - account.me.tableChips : 0) : mockMarketValue.value),
     set: (value: number) => (mockMarketValue.value = value),
   })
   /** Rome day, advanced by `tick`; the mock member has collected today's drop. */
@@ -88,7 +90,10 @@ export const useSessionStore = defineStore('session', () => {
     return [...moves.value, ...saved].sort((a, b) => b.at - a.at).slice(0, 40)
   })
 
-  const netWorth = computed(() => balance.value + marketValue.value)
+  /** Chips on a server's poker tables; the mockup's are not counted. */
+  const tableChips = computed(() => (server ? (account.me?.tableChips ?? 0) : 0))
+
+  const netWorth = computed(() => balance.value + marketValue.value + tableChips.value)
 
   /**
    * Outcome first (PLAN.md §11.2 rule 2): `balance` is the ledger truth and moves at
@@ -194,6 +199,7 @@ export const useSessionStore = defineStore('session', () => {
     visibleBalance,
     practice,
     marketValue,
+    tableChips,
     netWorth,
     dailyClaimed,
     loginStreak,

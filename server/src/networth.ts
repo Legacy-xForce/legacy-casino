@@ -1,5 +1,8 @@
-/** Net worth: balance plus what selling every held market share now would pay (PLAN.md §5.2). */
-import type { Db, Prisma } from './db.ts'
+/**
+ * Net worth: balance, chips sitting on poker tables, and what selling every held
+ * market share now would pay (PLAN.md §5.2).
+ */
+import type { Db, Tx } from './db.ts'
 import { saleProceeds } from './shared.ts'
 
 const SETTLED = ['RESOLVED', 'CANCELLED'] as const
@@ -23,6 +26,8 @@ export async function marketValues(db: Db, userId?: string): Promise<Map<string,
   return values
 }
 
-export async function netWorth(db: Db, user: { id: string; balance: Prisma.Decimal }): Promise<number> {
-  return user.balance.toNumber() + ((await marketValues(db, user.id)).get(user.id) ?? 0)
+/** Chips in poker seats, by member. Members without any are absent. */
+export async function tableChips(db: Db | Tx, userId?: string): Promise<Map<string, number>> {
+  const rows = await db.gameSeat.groupBy({ by: ['userId'], where: { userId, stack: { gt: 0 } }, _sum: { stack: true } })
+  return new Map(rows.map((row) => [row.userId, row._sum.stack?.toNumber() ?? 0]))
 }

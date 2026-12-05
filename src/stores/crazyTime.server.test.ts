@@ -35,6 +35,7 @@ const me: ApiMe = {
   isAdmin: false,
   balance: 1000,
   netWorth: 1000,
+  tableChips: 0,
   streak: 1,
   dailyAvailable: null,
   bailoutAvailable: false,

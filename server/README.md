@@ -146,6 +146,15 @@ betting, pays undisputed results after 12 h and ends votes after 24 h.
 market maker on each settled market (default 14 days), for reviewing `b`, the
 limits and the subsidy. Run it two weeks after members start trading.
 
+## Poker
+
+`src/games/poker.ts` runs the tables; wire types are in
+`../src/shared/poker/live.ts`. Intents: `POKER_JOIN`, `POKER_LEAVE`, `POKER_BACK`,
+`POKER_ACT` (in the hand's round). Routes: `GET /api/v1/games/poker` and
+`/api/v1/games/poker/hands`. Buy-in and cash-out are ledger entries; stacks are
+saved when a hand ends. Own hole cards are sent to their owner only, and a poker
+round's seed is never published.
+
 ## Schema
 
 Change `prisma/schema.prisma`, then `npx prisma migrate dev --name <what>` against

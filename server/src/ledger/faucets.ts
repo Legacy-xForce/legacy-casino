@@ -1,5 +1,6 @@
 /** Daily claim and bailout (PLAN.md §5.2). The rules are `src/shared/economy.ts`. */
 import { LedgerType, type Db, type Prisma, type Tx } from '../db.ts'
+import { tableChips } from '../networth.ts'
 import { canBailout, currentStreak, dailyClaim, FAUCETS, romeDay } from '../shared.ts'
 import { applyEntry, lockUser } from './ledger.ts'
 
@@ -25,15 +26,17 @@ export interface FaucetState {
 
 export async function faucetState(db: Db, user: { id: string; balance: Prisma.Decimal; loginStreak: number }, now: number) {
   const today = romeDay(now)
-  const [lastDaily, lastBailout] = await Promise.all([
+  const [lastDaily, lastBailout, seated] = await Promise.all([
     lastClaimDay(db, user.id, LedgerType.DAILY_CLAIM),
     lastClaimDay(db, user.id, LedgerType.BAILOUT_CLAIM),
+    tableChips(db, user.id),
   ])
   const daily = { lastClaim: lastDaily, streak: user.loginStreak }
   return {
     streak: currentStreak(daily, today),
     dailyAvailable: dailyClaim(daily, today)?.amount ?? null,
-    bailoutAvailable: canBailout(user.balance.toNumber(), lastBailout, today),
+    // Chips on a poker table can be taken home at once: they count as held.
+    bailoutAvailable: canBailout(user.balance.toNumber() + (seated.get(user.id) ?? 0), lastBailout, today),
   } satisfies FaucetState
 }
 
@@ -61,7 +64,8 @@ export async function claimBailout(db: Db, userId: string, now: number): Promise
     const user = await lockUser(tx, userId)
     const today = romeDay(now)
     const streak = currentStreak({ lastClaim: await lastClaimDay(tx, userId, LedgerType.DAILY_CLAIM), streak: user.loginStreak }, today)
-    if (!canBailout(user.balance.toNumber(), await lastClaimDay(tx, userId, LedgerType.BAILOUT_CLAIM), today)) {
+    const liquid = user.balance.toNumber() + ((await tableChips(tx, userId)).get(userId) ?? 0)
+    if (!canBailout(liquid, await lastClaimDay(tx, userId, LedgerType.BAILOUT_CLAIM), today)) {
       return { claimed: false, amount: 0, balance: user.balance, streak }
     }
     const { balance } = await collect(tx, userId, LedgerType.BAILOUT_CLAIM, today, FAUCETS.bailout)

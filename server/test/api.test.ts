@@ -153,6 +153,8 @@ describe('service', () => {
       '/api/v1/claims/daily',
       '/api/v1/games/blackjack',
       '/api/v1/games/crazy-time',
+      '/api/v1/games/poker',
+      '/api/v1/games/poker/hands',
       '/api/v1/games/roulette',
       '/api/v1/leaderboard',
       '/api/v1/markets',

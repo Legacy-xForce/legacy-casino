@@ -18,6 +18,7 @@ function fakeServer() {
     isAdmin: false,
     balance: 500,
     netWorth: 560,
+    tableChips: 0,
     streak: 2,
     dailyAvailable: 1200,
     bailoutAvailable: false,

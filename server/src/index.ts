@@ -10,6 +10,7 @@ import { createDb } from './db.ts'
 import { createBlackjackTable, registerBlackjack } from './games/blackjack.ts'
 import { createCrazyTable, registerCrazyTime } from './games/crazytime.ts'
 import { registerSlots } from './games/slots.ts'
+import { createPokerRoom, registerPoker } from './games/poker.ts'
 import { createRouletteTable, registerRoulette } from './games/roulette.ts'
 import type { Broadcast } from './games/wheel.ts'
 import { createHub, type Hub } from './live/hub.ts'
@@ -42,8 +43,11 @@ const crazy = createCrazyTable({ db, log: logger, live, everyMs: config.crazyEve
 registerCrazyTime(intents, crazy)
 const roulette = createRouletteTable({ db, log: logger, live, everyMs: config.rouletteEveryMs })
 registerRoulette(intents, roulette)
-const blackjack = createBlackjackTable({ db, log: logger, live: { ...live, online: (userId) => hub?.online(userId) ?? false } })
+const seats = { ...live, online: (userId: string) => hub?.online(userId) ?? false }
+const blackjack = createBlackjackTable({ db, log: logger, live: seats })
 registerBlackjack(intents, blackjack)
+const poker = createPokerRoom({ db, log: logger, live: seats })
+registerPoker(intents, poker)
 const markets = createMarkets({ db, log: logger, live })
 registerMarkets(intents, markets)
 const app = createApp({
@@ -55,7 +59,7 @@ const app = createApp({
   sessions,
   tickets,
   intents,
-  games: { crazy, roulette, blackjack },
+  games: { crazy, roulette, blackjack, poker },
   markets,
 })
 
@@ -80,6 +84,7 @@ crazy.start()
 roulette.start()
 blackjack.start()
 markets.start()
+poker.start()
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
@@ -88,6 +93,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     roulette.stop()
     blackjack.stop()
     markets.stop()
+    poker.stop()
     void hub!.close().then(async () => {
       await db.$disconnect()
       process.exit(0)

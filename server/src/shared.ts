@@ -86,3 +86,20 @@ export type {
   BlackjackUpdate,
 } from '../../src/shared/blackjack/live.ts'
 export { Shoe } from '../../src/shared/cards.ts'
+export { POKER_RULES } from '../../src/shared/poker/rules.ts'
+export { PokerHand, redactEvent, visibleHole } from '../../src/shared/poker/engine.ts'
+export { show, type CardData } from '../../src/shared/cards.ts'
+export type { PokerActionType, PokerEvent, Street } from '../../src/shared/poker/events.ts'
+export type {
+  PokerActData,
+  PokerBoard,
+  PokerChipsMessage,
+  PokerHandRecord,
+  PokerHistoryMessage,
+  PokerJoinData,
+  PokerJoinResult,
+  PokerStateMessage,
+  PokerTableData,
+  PokerTurn,
+  PokerUpdate,
+} from '../../src/shared/poker/live.ts'
