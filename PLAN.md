@@ -24,14 +24,14 @@ uncommitted change to the roulette ball.
 
 ## S. Status snapshot
 
-One line: **the frontend is largely built and signs in through Legacy Auth; the server has sign-in checks, the ledger, fair rounds, a live connection, the slots, Crazy Time, roulette and blackjack, and is not deployed; the web app uses it only when `VITE_API_URL` is set.**
+One line: **the frontend is largely built and signs in through Legacy Auth; the server has sign-in checks, the ledger, fair rounds, a live connection, the slots, Crazy Time, roulette, blackjack and markets, and is not deployed; the web app uses it only when `VITE_API_URL` is set.**
 
 Checks run on 2026-12-05 on branch `feat/server`:
 
 | Check | Result |
 | :--- | :--- |
 | `format:check`, `typecheck`, `build` | pass |
-| `npm test` | 49 files, 494 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 127 pass |
+| `npm test` | 50 files, 497 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 139 pass |
 | `npm run budget` | entry 106.3 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
 | `npm run a11y`, `npm run validate` | pass |
 | Browser walk, every route at 1440 and 360 px | no page errors or sideways scroll; its gaps (T-50 to T-54) are fixed |
@@ -54,6 +54,7 @@ Checks run on 2026-12-05 on branch `feat/server`:
 | Crazy Time server wheel: scheduler, bets, picks, payouts, late join | DONE | `server/test/crazytime.test.ts` |
 | Roulette server wheel: bets, limits, payouts, late join | DONE | `server/test/roulette.test.ts` |
 | Blackjack server table: seats, betting window, turns, insurance, splits, disconnects | DONE | `server/test/blackjack.test.ts` |
+| Markets server: trading, price history, resolution, disputes, jury, admin fallback, chip flow report | DONE | `server/test/markets.test.ts` |
 
 MISSING: game and market routes and intents, chat, activity and presence,
 metrics, FCM, admin tools, deployment.
@@ -67,7 +68,7 @@ against a local `legacy-auth`; `casino-spa` is enabled in production
 
 With `VITE_API_URL` set and sign-in on (`src/lib/api/`, `src/stores/account.ts`,
 `account.test.ts`), balance, net worth, streak, daily claim, bailout, wallet
-history, the leaderboard, slot rounds, Crazy Time, roulette and blackjack are the server's. Poker, markets, activity, chat and
+history, the leaderboard, slot rounds, Crazy Time, roulette, blackjack and markets are the server's. Poker, activity, chat and
 presence stay mock: their chips show on top of the saved balance as practice
 play and are dropped on reload. Seen end to end on 2026-12-05 with a local
 `legacy-auth`, the server and the web app (real OIDC access tokens accepted; two
@@ -151,7 +152,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-15 | ~~Socket.IO rooms, snapshot endpoint, intent `seq`/`roundId` rejection (§8)~~ | T-12 | DONE: late join gets a snapshot, stale and duplicate intents rejected (`server/test/live.test.ts`). The web app connects from T-16 |
 | T-16 | ~~Phase 1 — Slots server rounds~~ | T-14, T-15 | DONE: `SPIN` intent settles in one transaction and replays from its seed (`server/test/slots.test.ts`); calibration test green; played in a browser against a local `legacy-auth` and server (2026-12-05) |
 | T-17 | ~~Phase 2 — Blackjack server tables, timers, disconnects~~ | T-15 | DONE: one server table, five seats, 15 s betting and turns, protected seats, auto sit-out (`server/test/blackjack.test.ts`, `src/stores/blackjack.server.test.ts`); two members played hands in a browser, one reloading and then leaving mid-hand (2026-12-05) |
-| T-18 | Phase 3 — Markets server, persisted price points, 48 h/admin fallback | T-15 | disputed market resolves by vote; net worth matches leaderboard; two-week chips in/out review scheduled |
+| T-18 | ~~Phase 3 — Markets server, persisted price points, 48 h/admin fallback~~ | T-15 | DONE: markets, trades, price points, disputes, jury vote, 48 h creator/admin fallback and trade rate limits on the server; net worth matches the leaderboard (`server/test/markets.test.ts`, `src/stores/markets.server.test.ts`; two members in a browser 2026-12-05). The review is `node dist/flows.js`, due two weeks after members start trading in production (needs T-22) |
 | T-19 | ~~Phase 4 — Crazy Time 24/7 scheduler~~ | T-15 | DONE: one server wheel, a round every 120 s; a restart voids the open round and the wheel goes on (`server/test/crazytime.test.ts`, `src/stores/crazyTime.server.test.ts`); played in a browser with two members, including a reload mid-spin and a server restart (2026-12-05) |
 | T-20 | ~~Roulette server rounds (not in the original phases; shares T-19's scheduler)~~ | T-19 | DONE: one server wheel, a round every 45 s, settled with a seed committed before the bets (`server/test/roulette.test.ts`, `src/stores/roulette.server.test.ts`); played in a browser with two members, including a winner reloading mid-spin (2026-12-05) |
 | T-21 | Phase 5 — Poker server | T-15 | 10-player all-in splits exactly; no hole-card leak; second table opens without config change; hand history |
@@ -174,7 +175,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-52 | ~~Whole game titles at 360 px~~ | medium | DONE: all five measured clear of the controls at 360 and 390 px |
 | T-53 | ~~Entry bundle headroom~~ | high, before T-12 | DONE: the lobby is a lazy route, entry 100.2 of 130 kB; `vite.config.ts` keeps three and post-processing in separate chunks |
 | T-54 | ~~`/lab` out of production, tab titles~~ | low | DONE: lab is a development route; the title follows `meta.title` |
-| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | PARTIAL: API client, wallet, claims, leaderboard, slot rounds, Crazy Time, roulette and blackjack take server data; the tables show members by their account (`src/stores/account.test.ts`, `explosivo.server.test.ts`, `src/lib/live/client.test.ts`). Left: member ids, connection state, snapshot apply, and poker and markets (practice until T-18 and T-21) |
+| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | PARTIAL: API client, wallet, claims, leaderboard, slot rounds, Crazy Time, roulette, blackjack and markets take server data; the tables show members by their account (`src/stores/account.test.ts`, `explosivo.server.test.ts`, `src/lib/live/client.test.ts`). Left: member ids, connection state, snapshot apply, and poker (practice until T-21) |
 
 ### Z. Last
 
@@ -359,6 +360,7 @@ before showdown; folded cards mucked. Post-v1: sit-and-go, ante, rake.
 - Cancel refunds **net spend**, clawing back profit up to current balance.
 - UI: sparkline from persisted `MarketPricePoint`, quote before every trade, sell half/all, position value, comments.
 - Tests: round trips, bounds, monotonicity, no single-trader profit, maker loss bound, large-q stability, settlement sums. Review `b`, limits, subsidy after two weeks live.
+- Server (`server/src/markets.ts`): members see only their own trades and vote; a trade is refused if it would give less than quoted; settlement floors each holding as stored. The maker's subsidy is not a ledger entry of its own: it is each settled market's net ledger flow (`node dist/flows.js`). Result photos are not stored.
 
 ### 7.6 American roulette — `src/shared/roulette/`
 

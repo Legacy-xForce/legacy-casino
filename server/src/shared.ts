@@ -1,6 +1,31 @@
 /** The rules both sides run, from the web app's `src/shared/` (no Vue, no three). */
 export { canBailout, currentStreak, dailyClaim, FAUCETS, romeDay } from '../../src/shared/economy.ts'
-export { saleProceeds } from '../../src/shared/markets/lmsr.ts'
+export { LIQUIDITY, only, prices, saleProceeds, sharesForChips } from '../../src/shared/markets/lmsr.ts'
+export {
+  MARKET_RULES,
+  bettors,
+  buyBlocker,
+  canDispute,
+  cancellationDeltas,
+  juryFor,
+  resolverAt,
+  tallyVotes,
+  tradingBlocker,
+  type MarketTrade,
+  type TradingMarket,
+} from '../../src/shared/markets/rules.ts'
+export type {
+  ApiMarket,
+  MarketBuyData,
+  MarketCommentData,
+  MarketCreateData,
+  MarketDeclareData,
+  MarketRefData,
+  MarketSellData,
+  MarketTradeResult,
+  MarketVoteData,
+  MarketsMessage,
+} from '../../src/shared/markets/live.ts'
 export type {
   ApiClaim,
   ApiLeaderboard,

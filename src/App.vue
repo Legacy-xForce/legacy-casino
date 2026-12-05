@@ -36,6 +36,7 @@ import { useCrazyTimeStore } from '@/stores/crazyTime'
 import { clockText } from '@/lib/clock'
 import { usePresenceStore } from '@/stores/presence'
 import { useRealtimeStore, registerRealtime } from '@/stores/realtime'
+import { useMarketsStore } from '@/stores/markets'
 import { useRouletteStore } from '@/stores/roulette'
 import { useSessionStore, type Theme } from '@/stores/session'
 
@@ -49,6 +50,7 @@ const presence = usePresenceStore()
 const blackjack = useBlackjackStore()
 const crazy = useCrazyTimeStore()
 const roulette = useRouletteStore()
+const markets = useMarketsStore()
 
 const immersive = computed(() => !!route.meta.immersive)
 /** Full-bleed 3D landing (the lobby hall): icon rail, no top bar, controls float over the stage. */
@@ -113,7 +115,7 @@ watch(
 watch(
   () => auth.signedIn,
   (signedIn) => {
-    for (const game of [crazy, roulette, blackjack]) {
+    for (const game of [crazy, roulette, blackjack, markets]) {
       if (!game.server) continue
       if (signedIn) game.connect()
       else game.disconnect()

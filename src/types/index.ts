@@ -58,7 +58,18 @@ export interface MarketComment {
   createdAt: number
 }
 
+/** What a casino server decides about a market for this member, from trades the browser is not told of. */
+export interface MarketRulings {
+  declarerId: UserId
+  canDeclare: boolean
+  canDispute: boolean
+  jury: UserId[]
+  voteCount: number
+}
+
 export interface Market extends Book {
+  /** Set on markets a casino server runs: `trades` and `votes` are then yours alone. */
+  rulings?: MarketRulings
   id: string
   question: string
   category: string

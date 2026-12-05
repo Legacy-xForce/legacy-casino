@@ -155,6 +155,8 @@ describe('service', () => {
       '/api/v1/games/crazy-time',
       '/api/v1/games/roulette',
       '/api/v1/leaderboard',
+      '/api/v1/markets',
+      '/api/v1/markets/{id}',
       '/api/v1/me',
       '/api/v1/me/ledger',
       '/api/v1/rounds/{id}',

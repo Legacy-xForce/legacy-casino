@@ -137,3 +137,6 @@ export const BlackjackState = z
     members: z.array(z.any()),
   })
   .openapi('BlackjackState')
+
+/** The markets inside follow `src/shared/markets/live.ts`. */
+export const MarketList = z.object({ serverNow: z.number(), markets: z.array(z.any()), members: z.array(z.any()) }).openapi('MarketList')

@@ -5,6 +5,7 @@ import { createSessions } from '../src/auth/sessions.ts'
 import { createTickets } from '../src/auth/tickets.ts'
 import { createVerifier } from '../src/auth/verify.ts'
 import { createBlackjackTable, registerBlackjack, type DealShoe } from '../src/games/blackjack.ts'
+import { createMarkets, registerMarkets } from '../src/markets.ts'
 import { createRouletteTable, registerRoulette, type DecideRoulette } from '../src/games/roulette.ts'
 import { createCrazyTable, registerCrazyTime, type DecideCrazy } from '../src/games/crazytime.ts'
 import { createIntents } from '../src/live/intents.ts'
@@ -104,8 +105,11 @@ export function testApp(
   const offline = new Set<string>()
   const blackjack = createBlackjackTable({ ...deps, shoe, live: { ...deps.live, online: (userId) => !offline.has(userId) } })
   registerBlackjack(intents, blackjack)
+  const markets = createMarkets(deps)
+  registerMarkets(intents, markets)
   const app = createApp({
     games: { crazy, roulette, blackjack },
+    markets,
     db,
     verify,
     verifyLogout,
@@ -132,6 +136,7 @@ export function testApp(
     crazy,
     roulette,
     blackjack,
+    markets,
     offline,
     sent,
     call,

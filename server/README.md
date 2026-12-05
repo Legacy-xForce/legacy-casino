@@ -49,6 +49,7 @@ sh scripts/smoke.sh     # builds the image and boots it against an empty databas
 | `GET /api/v1/games/crazy-time` | `casino.read` | the open round or the latest spin, and recent results |
 | `GET /api/v1/games/roulette` | `casino.read` | the same for the roulette wheel |
 | `GET /api/v1/games/blackjack` | `casino.read` | the table: seats, cards (hole card hidden), whose turn |
+| `GET /api/v1/markets`, `GET /api/v1/markets/{id}` | `casino.read` | markets, with your own trades and vote only |
 | `GET /api/v1/state/snapshot?client=` | `casino.read` | member, open rounds, own stakes, intent position |
 | `POST /auth/backchannel-logout` | logout token | Legacy Auth ends a session |
 
@@ -98,6 +99,9 @@ hand, then loads a snapshot.
 | `BJ_SIT`, `BJ_LEAVE` | `{ seat }`, `{}` | |
 | `BJ_BET` | `{ amount }` | the chips left |
 | `BJ_ACT`, `BJ_INSURE` (in a round) | `{ move }`, `{ take }` | the chips left |
+| `MARKET_CREATE` | `{ question, options, lockDays, resolverId, excludedIds }` | `{ marketId }` |
+| `MARKET_BUY`, `MARKET_SELL` | `{ marketId, optionId, chips, minShares }`, `{ …, fraction, minChips }` | the chips left |
+| `MARKET_LOCK`, `MARKET_FLAG`, `MARKET_DECLARE`, `MARKET_VOTE`, `MARKET_COMMENT` | `{ marketId }`, plus `optionId`, `note` or `body` | |
 
 A slot round commits and reveals in the same transaction, so the revealed seed
 shows that the round replays, not that the seed was fixed before the bet.
@@ -127,6 +131,20 @@ after two minutes without a connection while it has nothing at stake. Each hand 
 dealt from six decks shuffled from the round's seed, so the revealed seed and the
 recorded moves replay it. Seats live in memory: a restart empties them and voids
 the hand in play.
+
+## Markets
+
+`src/markets.ts` keeps the books; the maths and rules are `../src/shared/markets/`.
+Every change locks the market's row, so each trade is priced after the one before,
+and carries the least the member will accept (`minShares`, `minChips`). Trades, new
+markets and comments are limited per member (`TRADE_LIMIT`). A timer closes
+betting, pays undisputed results after 12 h and ends votes after 24 h.
+`markets:changed` tells clients to read again; wire types are in
+`../src/shared/markets/live.ts`. Photos on results are not stored.
+
+`node dist/flows.js [days]` prints chips minted, kept by the games and paid by the
+market maker on each settled market (default 14 days), for reviewing `b`, the
+limits and the subsidy. Run it two weeks after members start trading.
 
 ## Schema
 

@@ -17,6 +17,7 @@ import { createIntents } from './live/intents.ts'
 import { findMismatches } from './ledger/reconcile.ts'
 import { voidAbandonedRounds } from './ledger/rounds.ts'
 import { describeError, logger } from './log.ts'
+import { createMarkets, registerMarkets } from './markets.ts'
 
 const RECONCILE_EVERY_MS = 6 * 3_600_000
 
@@ -43,6 +44,8 @@ const roulette = createRouletteTable({ db, log: logger, live, everyMs: config.ro
 registerRoulette(intents, roulette)
 const blackjack = createBlackjackTable({ db, log: logger, live: { ...live, online: (userId) => hub?.online(userId) ?? false } })
 registerBlackjack(intents, blackjack)
+const markets = createMarkets({ db, log: logger, live })
+registerMarkets(intents, markets)
 const app = createApp({
   db,
   config,
@@ -53,6 +56,7 @@ const app = createApp({
   tickets,
   intents,
   games: { crazy, roulette, blackjack },
+  markets,
 })
 
 async function reconcile() {
@@ -75,6 +79,7 @@ hub = createHub(server as Server, { db, tickets, sessions, intents, corsOrigins:
 crazy.start()
 roulette.start()
 blackjack.start()
+markets.start()
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
@@ -82,6 +87,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     crazy.stop()
     roulette.stop()
     blackjack.stop()
+    markets.stop()
     void hub!.close().then(async () => {
       await db.$disconnect()
       process.exit(0)

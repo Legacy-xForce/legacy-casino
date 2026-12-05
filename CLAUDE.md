@@ -2,7 +2,7 @@
 
 Vue 3 + TypeScript + Vite + Pinia + Tailwind 4 + three.js 0.187. The web app runs
 on local mock data unless `VITE_API_URL` points it at `server/` (chips, claims,
-standings, slots, Crazy Time, roulette and blackjack; poker and markets stay mock). Plan: `PLAN.md` is the single plan
+standings, slots, Crazy Time, roulette, blackjack and markets; poker stays mock). Plan: `PLAN.md` is the single plan
 (status, ordered roadmap, spec). Read its §0 first; keep §S and §R current.
 
 ## Commands
