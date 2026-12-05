@@ -4,10 +4,9 @@
   <img alt="Legacy Casino" src="docs/brand/legacy-casino.svg" width="96">
 </p>
 
-A Vite + Vue 3 + TypeScript prototype of the Legacy Casino UI. Everything runs on
-local mock data: no backend and no real database yet. Sign-in is real, through
-Legacy Auth. The point is to
-see the layout, flows and realtime wiring before any backend implementation.
+A Vite + Vue 3 + TypeScript build of the Legacy Casino UI. Everything on screen still
+runs on local mock data; sign-in is real, through Legacy Auth. The backend is being
+built in [`server/`](server/README.md) and the web app does not call it yet.
 
 ## Run
 

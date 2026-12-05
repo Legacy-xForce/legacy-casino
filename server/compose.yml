@@ -1,0 +1,19 @@
+# Local development and tests only. Data lives in memory and goes with the container.
+name: legacy-casino-dev
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: casino
+      POSTGRES_PASSWORD: casino
+      POSTGRES_DB: casino
+    ports:
+      - '127.0.0.1:5433:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'casino']
+      interval: 2s
+      retries: 20

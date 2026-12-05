@@ -1,14 +1,17 @@
 # Legacy Casino — working notes
 
-Vue 3 + TypeScript + Vite + Pinia + Tailwind 4 + three.js 0.187. Frontend mockup
-on local mock data; no backend. Plan: `PLAN.md` is the single plan
+Vue 3 + TypeScript + Vite + Pinia + Tailwind 4 + three.js 0.187. The web app still
+runs on local mock data; the backend is being built in `server/`. Plan: `PLAN.md` is the single plan
 (status, ordered roadmap, spec). Read its §0 first; keep §S and §R current.
 
 ## Commands
 - `npm run format:check` (fix with `npm run format`), `npm run typecheck`, `npm run test`, `npm run build`, `npm run budget`: all run in CI, plus `npm run validate` (3D budgets, console errors and a route-switch leak test in a real browser; run it after scene changes)
 - Screenshots: `node scripts/shot.mjs --url http://localhost:5173/<route> --out <file.png>` (`--mobile`, `--click`, `--eval`, `--frames`)
 
+- Server (in `server/`, own `package.json`; see `server/README.md`): `docker compose up -d --wait`, `npm run prisma:generate`, `npm run typecheck`, `npm test`, `npm run build`, `sh scripts/smoke.sh`
+
 ## Layout
+- `server/` — Hono API, Prisma, ledger. Imports the rules from `src/shared/` through `server/src/shared.ts`; those files must stay free of browser APIs.
 - `src/shared/` — pure game rules and config. No Vue, no three.
 - `src/shared/stage.ts` — store → presenter channel. Outcome first, then animation.
 - `src/shared/explosivo/` — Esqueleto Explosivo rules, config, calibration (the slot game; `PLAN.md` §7.3). Scene: `src/three/games/explosivo/`, grid kit `src/three/kit/tileGrid.ts`. Store `src/stores/explosivo.ts` (id `slots`).
@@ -21,6 +24,7 @@ on local mock data; no backend. Plan: `PLAN.md` is the single plan
 - `src/components/stage/` — canvas host and HUD over it. `src/audio/` — sound.
 
 ## Rules
+- Chips move only through `server/src/ledger/`. Never run the server or its tests against the production database.
 - Scenes never decide outcomes. Cosmetic randomness is seeded from the round id.
 - Controls and result text stay in the DOM (keyboard + aria-live); canvas is aria-hidden.
 - UI colours come from tokens in `src/style.css`; scene colours from `src/three/look/palette.ts`.

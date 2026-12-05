@@ -1,0 +1,60 @@
+# Legacy Casino server
+
+Hono on Node, PostgreSQL through Prisma. The rules it runs are the web app's
+`../src/shared/`, re-exported by `src/shared.ts` and bundled into the build.
+
+## Run
+
+```bash
+npm install
+docker compose up -d --wait     # throwaway database on 127.0.0.1:5433
+cp .env.example .env
+npm run prisma:generate
+set -a; . ./.env; set +a        # the Prisma CLI reads the environment
+npm run migrate
+npm run dev                     # http://localhost:3000, API reference at /api
+```
+
+Never point `.env` at the production database.
+
+## Check
+
+```bash
+npm run typecheck
+npm test                # needs the compose database; wipes `casino_test`
+npm run build
+sh scripts/smoke.sh     # builds the image and boots it against an empty database
+```
+
+## API
+
+| Route | Scope | |
+| :--- | :--- | :--- |
+| `GET /health` | none | status, version, uptime, active rounds; 503 without the database |
+| `GET /api`, `/api/openapi.json` | none | reference and OpenAPI document |
+| `GET /api/v1/me` | `casino.read` | chips, net worth, streak, what can be claimed |
+| `GET /api/v1/me/ledger` | `casino.read` | own entries, newest first |
+| `GET /api/v1/leaderboard` | `casino.read` | members by net worth |
+| `POST /api/v1/claims/daily` | `casino.write` | once per Europe/Rome day |
+| `POST /api/v1/claims/bailout` | `casino.write` | once a day, only at zero chips |
+
+Requests carry the Legacy Auth access token (`Authorization: Bearer`), verified
+against the issuer's JWKS. Errors are `{ error, message }`.
+
+## Chips
+
+`src/ledger/ledger.ts` is the only writer of balances. `npm run build && node
+dist/reconcile.js` lists balances that disagree with the ledger; `--fix` rebuilds
+them from it. The server also runs the check at start and every six hours.
+
+## Schema
+
+Change `prisma/schema.prisma`, then `npx prisma migrate dev --name <what>` against
+the local database. Constraints Prisma cannot express are written into the
+migration by hand.
+
+## Container
+
+`docker build -f server/Dockerfile .` from the repository root. It applies pending
+migrations, then serves on `PORT` (3000). Needs `DATABASE_URL`; optional
+`AUTH_ISSUER`, `CORS_ORIGINS`, `APP_VERSION`.

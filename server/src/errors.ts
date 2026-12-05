@@ -1,0 +1,34 @@
+export type ErrorCode =
+  | 'unauthorized'
+  | 'forbidden'
+  | 'insufficient_funds'
+  | 'idempotency_conflict'
+  | 'not_found'
+  | 'auth_unavailable'
+  | 'bad_request'
+  | 'internal'
+
+const STATUS = {
+  unauthorized: 401,
+  forbidden: 403,
+  insufficient_funds: 409,
+  idempotency_conflict: 409,
+  not_found: 404,
+  auth_unavailable: 503,
+  bad_request: 400,
+  internal: 500,
+} as const satisfies Record<ErrorCode, number>
+
+/** A refusal the client is told about, as `{ error: code, message }`. */
+export class ApiError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+  ) {
+    super(message)
+  }
+
+  get status() {
+    return STATUS[this.code]
+  }
+}

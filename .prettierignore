@@ -6,3 +6,4 @@ public
 package-lock.json
 *.md
 src/tokens.css
+server/src/generated

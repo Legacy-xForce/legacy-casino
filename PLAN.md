@@ -24,7 +24,7 @@ uncommitted change to the roulette ball.
 
 ## S. Status snapshot
 
-One line: **the frontend mockup is largely built and signs in through Legacy Auth; no casino server exists.**
+One line: **the frontend mockup is largely built and signs in through Legacy Auth; the server has its scaffold, token checks and ledger, is not deployed, and the web app does not call it.**
 
 Checks run on 2026-12-05 (including the uncommitted profile, monitor-picture and
 debug-panel work):
@@ -38,12 +38,20 @@ debug-panel work):
 | Browser walk, every route at 1440 and 360 px | no page errors or sideways scroll; its gaps (T-50 to T-54) are fixed |
 | CI | `.github/workflows/ci.yml`, green on PR #2 and #3; `main` has no branch protection |
 
-### S.1 Backend and ecosystem — all MISSING
+### S.1 Backend and ecosystem
 
-Server package, Hono API, Socket.IO server, PostgreSQL/Prisma, ledger, claims
-with idempotency, token verification, back-channel logout, socket tickets, server RNG
-with commit/reveal, ledger payout caps, OpenAPI, `/health`, FCM, admin tools,
-Dockerfile/deploy.
+`server/` (2026-12-05; `server/README.md`), checked by the CI job `server`:
+
+| Item | Status | Evidence |
+| :--- | :--- | :--- |
+| Hono API, `/health`, OpenAPI + Scalar at `/api`, Docker image | DONE | `server/test/api.test.ts`, `server/scripts/smoke.sh` |
+| PostgreSQL/Prisma, whole §9 schema as the first migration | DONE | CI compares migrations with the schema |
+| Access token verification (JWKS, `at+jwt`, `aud`, scopes) | DONE | `server/test/auth.test.ts` |
+| Ledger, idempotency, daily claim, streak, bailout, reconciliation, net worth, leaderboard | DONE | `server/test/ledger.test.ts`, `api.test.ts` |
+
+MISSING: server-held sessions, back-channel logout, socket tickets, Socket.IO,
+server RNG with commit/reveal, payout caps, game and market routes, rate limits,
+metrics, FCM, admin tools, deployment.
 
 Sign-in (2026-12-05) is browser-only: code + PKCE as public client `casino-spa`
 (`src/lib/auth/`, `src/stores/auth.ts`, `src/stores/auth.test.ts`), access token
@@ -123,9 +131,9 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | ID | Task | Depends | Done when |
 | :--- | :--- | :--- | :--- |
 | T-10 | ~~`legacy-auth`: casino scope, `casino.read/write`, resource, `casino-spa` client (§2.1)~~ | — | DONE: `casino-spa` enabled in production 2026-12-05; members are granted one by one. Its back-channel logout URI is unset until T-12 |
-| T-11 | Server scaffold: Hono, TypeScript, Prisma + migrations (§9), `/health`, OpenAPI, Docker; decide how `src/shared/` is shared with the server | T-02 | server builds and tests in CI against a throwaway DB |
-| T-12 | Auth: JWKS verification, sessions, serialized refresh, back-channel logout, socket tickets; SPA sign-in (done, browser-held tokens; moves server-side here) | T-10, T-11 | scope/aud rejection, single-use ticket and logout tests pass |
-| T-13 | Ledger, daily claim, streak, bailout, idempotency, `CHECK (balance >= 0)`, reconciliation, net worth | T-11 | §5 tests pass; **Phase 0 exit:** two users sign in, a second claim is a no-op, API and ledger agree |
+| T-11 | ~~Server scaffold~~: Hono, TypeScript, Prisma + migrations (§9), `/health`, OpenAPI, Docker; `src/shared/` is imported by relative path through `server/src/shared.ts` and bundled | T-02 | DONE: `server/`, own `package.json`; CI job `server` (throwaway Postgres, tests, build, image smoke test) |
+| T-12 | Auth: JWKS verification, sessions, serialized refresh, back-channel logout, socket tickets; SPA sign-in (done, browser-held tokens; moves server-side here) | T-10, T-11 | PARTIAL: verification, `aud` and scope rejection tested (`server/test/auth.test.ts`). Left: sessions, refresh, back-channel logout, socket tickets and their tests |
+| T-13 | Ledger, daily claim, streak, bailout, idempotency, `CHECK (balance >= 0)`, reconciliation, net worth | T-11 | DONE: `server/test/ledger.test.ts`, `api.test.ts` (Phase 0 exit with two members' tokens against a local key set). Not yet seen with real Legacy Auth tokens: needs the web app (T-55) or a deployment |
 | T-14 | `Rng` + commit/reveal + ledger payout caps (§6) | T-13 | a round verifies from its revealed seed; over-cap settlement is voided |
 | T-15 | Socket.IO rooms, snapshot endpoint, intent `seq`/`roundId` rejection (§8) | T-12 | late join gets a snapshot; stale/duplicate intents rejected |
 | T-16 | Phase 1 — Slots server rounds | T-14, T-15 | round settles atomically and is verifiable; calibration test green |
@@ -172,6 +180,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | D2 | RESOLVED 2026-12-04 (owner): rules kept, target fixed to the measured edge. See §7.1. |
 | D3 | RESOLVED (T-35): `src/tokens.test.ts` refuses hex literals outside artwork. |
 | D4 | Crazy Time rounds: spec every 2 min; mock feed 32 s (mock pacing — the server must use the spec). |
+| D5 | RESOLVED 2026-12-05 (owner): the bailout looks at liquid chips only, so a member with none and held market shares can collect it (`canBailout`). |
 
 ---
 
@@ -253,7 +262,7 @@ loads a snapshot.
 
 - Daily claim 1,000 chips once per Europe/Rome day, uniqueness by `DailyClaim`. Streak +100/day up to +500; a missed day resets.
 - Bailout 100 chips once per Rome day when liquid balance is exactly 0.
-- Leaderboard by net worth = balance + proceeds of selling every held market share now (never mark at last price). One definition, also used for bailout checks. Also biggest multiplier and win rate.
+- Leaderboard by net worth = balance + proceeds of selling every held market share now (never mark at last price). Also biggest multiplier and win rate.
 - New chips: stipend + market subsidy; sink: house edge. Track chips in vs out, subsidy separately.
 
 ## 6. Randomness and security
@@ -431,8 +440,9 @@ model LedgerTransaction {
   idempotencyKey String     @unique
   balanceAfter   Decimal    @db.Decimal(14, 2)
   createdAt      DateTime   @default(now())
+  seq            BigInt     @default(autoincrement()) // per-member order
 
-  @@index([userId, createdAt])
+  @@index([userId, seq])
   @@index([referenceType, referenceId])
 }
 

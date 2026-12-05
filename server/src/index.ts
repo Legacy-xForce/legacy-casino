@@ -1,0 +1,35 @@
+import { serve } from '@hono/node-server'
+import { createApp } from './app.ts'
+import { createVerifier, remoteKeys } from './auth/verify.ts'
+import { loadConfig } from './config.ts'
+import { createDb } from './db.ts'
+import { findMismatches } from './ledger/reconcile.ts'
+import { describeError, logger } from './log.ts'
+
+const RECONCILE_EVERY_MS = 6 * 3_600_000
+
+const config = loadConfig()
+const db = createDb(config.databaseUrl)
+const app = createApp({ db, config, log: logger, verify: createVerifier(config.authIssuer, remoteKeys(config.authIssuer)) })
+
+async function reconcile() {
+  try {
+    for (const { userId, brokenEntries } of await findMismatches(db)) {
+      logger.error('balance disagrees with the ledger', { userId, brokenEntries })
+    }
+  } catch (error) {
+    logger.error('reconciliation failed', { error: describeError(error) })
+  }
+}
+void reconcile()
+const timer = setInterval(reconcile, RECONCILE_EVERY_MS)
+
+const server = serve({ fetch: app.fetch, port: config.port }, ({ port }) => logger.info('listening', { port, version: config.version }))
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    clearInterval(timer)
+    server.close(() => void db.$disconnect().then(() => process.exit(0)))
+    setTimeout(() => process.exit(1), 10_000).unref()
+  })
+}

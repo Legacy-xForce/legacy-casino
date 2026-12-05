@@ -1,0 +1,3 @@
+/** The rules both sides run, from the web app's `src/shared/` (no Vue, no three). */
+export { canBailout, currentStreak, dailyClaim, FAUCETS, romeDay } from '../../src/shared/economy.ts'
+export { saleProceeds } from '../../src/shared/markets/lmsr.ts'
