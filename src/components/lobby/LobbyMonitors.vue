@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import AvatarImage from '@/components/AvatarImage.vue'
 import { quadTransform, type Quad } from '@/lib/quad'
 import type { Anchor } from '@/three/core/types'
-import { MONITOR_IDS, type MonitorId, type ScreenData } from '@/three/games/lobby/monitorIds'
+import { avatarBox, BOARD, MONITOR_IDS, type MonitorId, type ScreenData } from '@/three/games/lobby/monitorIds'
 
 /**
  * The links over the two monitors at the back of the hall. The pictures are painted
@@ -13,7 +14,7 @@ import { MONITOR_IDS, type MonitorId, type ScreenData } from '@/three/games/lobb
 const props = defineProps<{
   anchors: readonly Anchor[]
   data: ScreenData
-  /** Out of use while the camera visits a station. */
+  /** Links out of use: the camera is visiting a station, or the screen is narrow. Pictures stay. */
   away: boolean
 }>()
 const emit = defineEmits<{
@@ -29,13 +30,27 @@ const LINKS: Record<MonitorId, { to: string; label: string }> = {
 
 const router = useRouter()
 
+/** Accounts without a picture answer 404: their painted initials stay. */
+const broken = ref(new Set<string>())
+const pictures = computed(() => {
+  const scale = SIZE.width / BOARD.grid.width
+  return props.data.board.flatMap((row, index) => {
+    if (!row.avatarUrl || broken.value.has(row.avatarUrl)) return []
+    const box = avatarBox(index)
+    const size = `${box.size * scale}px`
+    return [{ src: row.avatarUrl, style: { left: `${box.x * scale}px`, top: `${box.y * scale}px`, width: size, height: size } }]
+  })
+})
+
 const screens = computed(() => {
   const byId = new Map(props.anchors.map((anchor) => [anchor.id, anchor]))
   return MONITOR_IDS.flatMap((id) => {
     const corners = [0, 1, 2, 3].map((k) => byId.get(`monitor:${id}:${k}`))
     if (corners.some((corner) => !corner)) return []
     const transform = quadTransform(SIZE.width, SIZE.height, corners as unknown as Quad)
-    return transform ? [{ id, transform, href: router.resolve(LINKS[id].to).href }] : []
+    // False once the screen is out of shot, including behind the camera, where its corners mirror.
+    const inShot = corners.some((corner) => corner!.visible)
+    return transform ? [{ id, transform, inShot, href: router.resolve(LINKS[id].to).href }] : []
   })
 })
 
@@ -68,6 +83,11 @@ function onClick(event: MouseEvent, id: MonitorId) {
       @blur="emit('hover', null)"
     >
       <span :id="`monitor-${screen.id}`" class="sr-only">{{ summary[screen.id] }}</span>
+      <template v-if="screen.id === 'club' && screen.inShot">
+        <span v-for="picture in pictures" :key="picture.src" class="monitor__picture" :style="picture.style" aria-hidden="true">
+          <AvatarImage :src="picture.src" @error="broken = new Set(broken).add(picture.src)" />
+        </span>
+      </template>
     </a>
   </div>
 </template>
@@ -79,7 +99,7 @@ function onClick(event: MouseEvent, id: MonitorId) {
   overflow: hidden;
   pointer-events: none;
 }
-.monitors.is-away {
+.monitors.is-away .monitor {
   visibility: hidden;
 }
 .monitor {
@@ -91,6 +111,13 @@ function onClick(event: MouseEvent, id: MonitorId) {
   transform-origin: 0 0;
   pointer-events: auto;
   cursor: pointer;
+}
+/* Matched to the screen's brightness, so a picture does not float off the glass. */
+.monitor__picture {
+  position: absolute;
+  visibility: visible;
+  filter: brightness(0.9) saturate(0.95);
+  pointer-events: none;
 }
 .monitor:focus-visible {
   outline: 5px solid var(--c-neon-ink);

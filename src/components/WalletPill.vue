@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, useId, watch } from 'vue'
+import { ref, useId } from 'vue'
 import { ChevronDown, Gift } from '@lucide/vue'
-import AccountRow from '@/components/AccountRow.vue'
 import CasinoChip from '@/components/stage/hud/CasinoChip.vue'
+import { useDismiss } from '@/lib/useDismiss'
 import { FAUCETS } from '@/shared/economy'
 import { useSessionStore } from '@/stores/session'
 
@@ -16,25 +16,7 @@ const panelId = useId()
 const format = (value: number) => Math.round(value).toLocaleString('en-US')
 const time = (at: number) => new Date(at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
-function onKey(event: KeyboardEvent) {
-  if (event.key === 'Escape') open.value = false
-}
-function onPointer(event: PointerEvent) {
-  if (root.value && !root.value.contains(event.target as Node)) open.value = false
-}
-watch(open, (value) => {
-  if (value) {
-    document.addEventListener('keydown', onKey)
-    document.addEventListener('pointerdown', onPointer, true)
-  } else {
-    document.removeEventListener('keydown', onKey)
-    document.removeEventListener('pointerdown', onPointer, true)
-  }
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onKey)
-  document.removeEventListener('pointerdown', onPointer, true)
-})
+useDismiss(open, root)
 </script>
 
 <template>
@@ -48,10 +30,10 @@ onBeforeUnmount(() => {
       :aria-label="`Balance ${format(session.visibleBalance)} chips. Open wallet`"
       @click="open = !open"
     >
-      <CasinoChip :value="1000" :size="22" blank class="-my-1 shrink-0" />
+      <CasinoChip :value="1000" :size="22" blank class="-my-1 shrink-0 max-[399px]:hidden" />
       <span class="tabular text-[0.9375rem] font-semibold">{{ format(session.visibleBalance) }}</span>
       <span v-if="!session.dailyClaimed || session.bailoutAvailable" class="size-2 rounded-full bg-gold" aria-hidden="true" />
-      <ChevronDown :size="15" class="text-muted transition-transform" :class="{ 'rotate-180': open }" />
+      <ChevronDown :size="15" class="text-muted transition-transform max-[399px]:hidden" :class="{ 'rotate-180': open }" />
     </button>
 
     <Transition name="pop">
@@ -102,7 +84,6 @@ onBeforeUnmount(() => {
           <li v-if="!session.history.length" class="py-2 text-muted">No moves yet.</li>
         </ul>
         <p class="mt-2 text-xs text-muted">Last move {{ session.history[0] ? time(session.history[0].at) : '—' }}</p>
-        <AccountRow />
       </div>
     </Transition>
   </div>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { MessagesSquare } from '@lucide/vue'
 import AppSwitcher from '@/components/AppSwitcher.vue'
+import ProfileButton from '@/components/ProfileButton.vue'
 import WalletPill from '@/components/WalletPill.vue'
 import { usePresenceStore } from '@/stores/presence'
 import SoundToggle from './SoundToggle.vue'
@@ -36,6 +37,7 @@ function toggleSocial() {
         {{ presence.onlineUsers.length }}
       </span>
     </button>
+    <ProfileButton plate />
     <AppSwitcher current="casino" />
   </div>
 </template>

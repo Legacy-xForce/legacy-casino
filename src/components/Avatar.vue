@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import tokens from '@/shared/tokens.json'
 import { computed, ref, watch } from 'vue'
+import AvatarImage from '@/components/AvatarImage.vue'
 import { usePresenceStore } from '@/stores/presence'
 import type { User } from '@/types'
 
@@ -47,13 +48,7 @@ const sizeClass = computed(
       :style="{ '--tone': color }"
       aria-hidden="true"
     >
-      <img
-        v-if="user?.avatarUrl && !broken"
-        :src="user.avatarUrl"
-        alt=""
-        class="size-full rounded-full object-cover"
-        @error="broken = true"
-      />
+      <AvatarImage v-if="user?.avatarUrl && !broken" :src="user.avatarUrl" @error="broken = true" />
       <template v-else>{{ initials }}</template>
     </div>
     <span

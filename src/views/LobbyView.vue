@@ -257,10 +257,9 @@ function walkTo(id: StationId) {
         >
           <template #overlay="{ anchors }">
             <LobbyMonitors
-              v-if="!narrow"
               :anchors="anchors"
               :data="screens"
-              :away="!!active || !!entering"
+              :away="narrow || !!active || !!entering"
               @open="openScreen"
               @hover="scene?.setScreenHover($event)"
             />

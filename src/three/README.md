@@ -2,7 +2,7 @@
 
 Everything a game scene needs: one shared renderer, a frame loop, quality tiers,
 post-processing, a look library (materials, lighting, reflective floor, contact
-shadows) and effects. The contract is in `core/types.ts`. Open `/lab` to see the
+shadows) and effects. The contract is in `core/types.ts`. Open `/lab` (development builds) to see the
 pipeline: `?tier=low|medium|high`, `?t=<seconds>` (frozen clock for
 screenshots), `?clean` (hide the dev panel and stats), `?nowebgl` (test the fallback).
 

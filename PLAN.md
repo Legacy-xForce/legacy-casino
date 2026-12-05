@@ -26,15 +26,17 @@ uncommitted change to the roulette ball.
 
 One line: **the frontend mockup is largely built and signs in through Legacy Auth; no casino server exists.**
 
-Checks run on 2026-12-04 (including the uncommitted change):
+Checks run on 2026-12-05 (including the uncommitted profile, monitor-picture and
+debug-panel work):
 
 | Check | Result |
 | :--- | :--- |
-| `npm run typecheck` | passes |
-| `npm test` | 31 files, 417 tests pass |
-| `vite build` | passes; entry chunk 385 kB / 135 kB gzip; largest lazy chunk 741 kB / 267 kB gzip (post-processing); Vite warns above 500 kB |
-| CI | `.github/workflows/ci.yml`; not yet run on GitHub |
-| Latest run | `format:check`, typecheck, build, `budget`, `a11y`, `validate` pass locally; 40 files, 451 tests pass, 1 skipped (`calibrate`, on demand) |
+| `format:check`, `typecheck`, `build` | pass |
+| `npm test` | 42 files, 462 tests pass, 1 skipped (`calibrate`, on demand) |
+| `npm run budget` | entry 100.2 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
+| `npm run a11y`, `npm run validate` | pass |
+| Browser walk, every route at 1440 and 360 px | no page errors or sideways scroll; its gaps (T-50 to T-54) are fixed |
+| CI | `.github/workflows/ci.yml`, green on PR #2 and #3; `main` has no branch protection |
 
 ### S.1 Backend and ecosystem — all MISSING
 
@@ -47,8 +49,8 @@ Sign-in (2026-12-05) is browser-only: code + PKCE as public client `casino-spa`
 (`src/lib/auth/`, `src/stores/auth.ts`, `src/stores/auth.test.ts`), access token
 in memory, refresh token in `localStorage`, refreshes serialized across tabs.
 Every route needs a session unless `VITE_AUTH_DISABLED=true`. Checked end to end
-against a local `legacy-auth`; production needs `casino-spa` enabled and casino
-access granted per user.
+against a local `legacy-auth`; `casino-spa` is enabled in production
+(2026-12-05) and casino access is granted per user.
 
 Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 `socket.io-client` when `VITE_REALTIME_URL` is set; `.env.example` has
@@ -74,11 +76,12 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | Daily claim + streak | DONE (client mock) | Europe/Rome day, streak reset: `src/shared/economy.ts` + tests; claims are not persisted and the server must enforce them (T-13) |
 | Bailout (100 chips at balance 0) | DONE (client mock) | once per Rome day; `economy.test.ts`, `stores/session.test.ts` |
 | Activity feed, table chat | DONE (mock) | big-win limit tested (`stores/activity.test.ts`); server must enforce it |
-| Shell: desktop rail, mobile bottom nav, wallet pill, social drawer | DONE | |
+| Shell: desktop rail, mobile bottom nav, wallet pill, social drawer, profile popover | DONE | `ProfileButton.vue` beside the chat button: identity, place, net worth, streak, account settings, logout |
+| Profile pictures, animated included | PARTIAL | `AvatarImage.vue` (first frame held under reduced motion); only the signed-in member has one until a server provides the others' |
 | Themes Synthwave / Midnight / Vaporwave | DONE | CSS blocks in `src/style.css`; contrast test `src/style.contrast.test.ts` |
 | Single token source `src/shared/tokens.json` | DONE | `npm run tokens` writes `src/tokens.css`; `tokens.test.ts` refuses hex literals outside artwork |
 | Accessibility: keyboard hotkeys, aria-live, reduced motion | PARTIAL | `npm run a11y` (axe, every route, desktop and phone) is clean and runs in CI; no manual screen-reader or open-panel audit |
-| Haptics (`navigator.vibrate`) | MISSING | |
+| Haptics (`navigator.vibrate`) | DONE | `src/lib/haptics.ts` + test |
 | PWA | MISSING | |
 | Audio: synthesised SFX, music, voices, mute | DONE | `src/audio/`; final mix UNVERIFIED |
 
@@ -92,11 +95,11 @@ Only preparation: `src/lib/realtime.ts` switches from a `MockSocket` to
 | C4 validation: lab screenshots, budget assertions, leak test, three-device pass | PARTIAL | `scripts/validate.mjs`; three-device pass UNVERIFIED (T-32) |
 | M3 Blackjack, M4 Poker | DONE | budgets recorded in §11.5, §11.7 |
 | M5a Crazy Time wheel and top slot | DONE | two real clients UNVERIFIED |
-| M5b four 3D bonus rooms | DONE | |
+| M5b four 3D bonus rooms | DONE | development builds have a debug panel that forces any result (`CrazyDebugPanel.vue`, `src/shared/crazytime/debug.ts`) |
 | M6 lobby hall | DONE | five stations incl. roulette |
 | M6 remaining pages restyle | DONE | retrowave |
 | M6 performance + a11y pass on real devices | UNVERIFIED | |
-| Entry bundle budget | DONE | 123 kB gzip, `scripts/budget.mjs` (the old ~71 kB target predates the game stores) |
+| Entry bundle budget | DONE | 100.2 of 130 kB gzip (2026-12-05), `scripts/budget.mjs` (the old ~71 kB target predates the game stores) |
 | Old `PLAN-LOBBY.md` neon arcade (fixed shot, 3 cabinets, 4-channel monitor, `src/shared/lobby/`, lobby synth pad) | SUPERSEDED | by the lobby hall, §11.3 |
 
 ## R. Roadmap — ordered
@@ -119,7 +122,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 
 | ID | Task | Depends | Done when |
 | :--- | :--- | :--- | :--- |
-| T-10 | ~~`legacy-auth`: casino scope, `casino.read/write`, resource, `casino-spa` client (§2.1)~~ | — | DONE in code (`legacy-auth` tests, local sign-in issues a casino token). Left: enable `casino-spa` in production and grant users. Its back-channel logout URI is unset until T-12 |
+| T-10 | ~~`legacy-auth`: casino scope, `casino.read/write`, resource, `casino-spa` client (§2.1)~~ | — | DONE: `casino-spa` enabled in production 2026-12-05; members are granted one by one. Its back-channel logout URI is unset until T-12 |
 | T-11 | Server scaffold: Hono, TypeScript, Prisma + migrations (§9), `/health`, OpenAPI, Docker; decide how `src/shared/` is shared with the server | T-02 | server builds and tests in CI against a throwaway DB |
 | T-12 | Auth: JWKS verification, sessions, serialized refresh, back-channel logout, socket tickets; SPA sign-in (done, browser-held tokens; moves server-side here) | T-10, T-11 | scope/aud rejection, single-use ticket and logout tests pass |
 | T-13 | Ledger, daily claim, streak, bailout, idempotency, `CHECK (balance >= 0)`, reconciliation, net worth | T-11 | §5 tests pass; **Phase 0 exit:** two users sign in, a second claim is a no-op, API and ledger agree |
@@ -145,6 +148,12 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-35 | ~~Token source file, remove non-artwork hex literals~~ | low-medium | contrast test reads generated CSS. DONE |
 | T-36 | ~~axe pass, haptics~~ | low | axe clean. DONE (`scripts/a11y.mjs`, `lib/haptics.ts`) |
 | T-37 | ~~Housekeeping~~ | DONE: `troika-three-text` and `stats-gl` removed; stills are WebP (5.7 MB → 0.4 MB); README updated |
+| T-50 | ~~Not-found route~~ | high | DONE: `NotFoundView.vue` on any unmatched path |
+| T-51 | ~~Say when a page fails to load~~ | high | DONE: router `onError` shows `LoadErrorNotice.vue` with reload; checked in a production preview by blocking a page chunk |
+| T-52 | ~~Whole game titles at 360 px~~ | medium | DONE: all five measured clear of the controls at 360 and 390 px |
+| T-53 | ~~Entry bundle headroom~~ | high, before T-12 | DONE: the lobby is a lazy route, entry 100.2 of 130 kB; `vite.config.ts` keeps three and post-processing in separate chunks |
+| T-54 | ~~`/lab` out of production, tab titles~~ | low | DONE: lab is a development route; the title follows `meta.title` |
+| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | each store takes server data without deciding anything |
 
 ### Z. Last
 
@@ -161,7 +170,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | :--- | :--- |
 | D1 | RESOLVED 2026-12-04 (owner): wins pay like the real table (multiplier:1, stake returned); the top slot spot reel got its own weights, Pachinko buckets and the Crazy Time wheel were retuned. See §7.2. |
 | D2 | RESOLVED 2026-12-04 (owner): rules kept, target fixed to the measured edge. See §7.1. |
-| D3 | Spec: one token source and no hex in components. README claims it holds; hex literals exist in `.vue` files. |
+| D3 | RESOLVED (T-35): `src/tokens.test.ts` refuses hex literals outside artwork. |
 | D4 | Crazy Time rounds: spec every 2 min; mock feed 32 s (mock pacing — the server must use the spec). |
 
 ---
@@ -718,7 +727,9 @@ Landing page, `meta.stage`. 26 m LED wall (sun, mountains, grid), neon columns,
 mirror floor; stations: Explosivo cabinet, blackjack table, money wheel,
 roulette, poker table. Two hanging monitors (two busiest markets; top 3 + your
 rank) painted by `monitorScreen.ts` with DOM links (`LobbyMonitors.vue`,
-`lib/quad.ts`). Name plates are DOM links; click flies in then routes; drag or
+`lib/quad.ts`). Profile pictures are DOM images laid over the leaderboard screen
+(`BOARD` in `monitorIds.ts`), so animated ones play; painted initials sit under
+them. Nothing in the hall occludes them: recheck if a station or camera view moves. Name plates are DOM links; click flies in then routes; drag or
 arrows walk stations, Enter opens, Escape returns; narrow screens show one
 station with a swipe card; 2D lobby without WebGL2. Code:
 `src/three/games/lobby/`, `LobbyView.vue`, `components/lobby/`. Measured 2026-12-04

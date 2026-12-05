@@ -719,4 +719,11 @@ function sit(index: number) {
     transition: none;
   }
 }
+/* Narrow phones: the whole title, between the back button and the balance. */
+@media (max-width: 389px) {
+  .bj-neon :deep(.game-shell__title) {
+    font-size: 0.82rem;
+    letter-spacing: 0.06em;
+  }
+}
 </style>

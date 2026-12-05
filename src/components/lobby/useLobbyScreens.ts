@@ -27,6 +27,8 @@ export function useLobbyScreens() {
         name: entry.user.displayName,
         worth: Math.round(entry.worth),
         you: !!entry.user.isYou,
+        color: entry.user.color,
+        avatarUrl: entry.user.avatarUrl,
       })),
     }
   })
