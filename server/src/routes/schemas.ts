@@ -76,6 +76,7 @@ export const answers = <T extends z.ZodType>(schema: T, description: string) => 
   200: json(schema, description),
   401: json(ErrorBody, 'No acceptable access token'),
   403: json(ErrorBody, 'Missing scope, or the account is deactivated'),
+  429: json(ErrorBody, 'Too many requests'),
 })
 
 export { json }

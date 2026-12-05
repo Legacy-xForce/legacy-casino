@@ -2,7 +2,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from './generated/prisma/client.ts'
 
 export { Prisma, LedgerType, UserRole } from './generated/prisma/client.ts'
-export type { User } from './generated/prisma/client.ts'
+export type { GameKind, RoundStatus, User } from './generated/prisma/client.ts'
 
 export function createDb(databaseUrl: string): PrismaClient {
   // The adapter does not read `?schema=` from the URL itself.

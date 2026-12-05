@@ -61,6 +61,17 @@ For this, `casino-spa` needs `backchannel_logout_uri` set to this server's
 dist/reconcile.js` lists balances that disagree with the ledger; `--fix` rebuilds
 them from it. The server also runs the check at start and every six hours.
 
+## Rounds and fairness
+
+A round opens with a secret seed and publishes `SHA-256(seed + roundId)`; the
+seed is revealed when it ends. `src/rng.ts` documents the stream that decides the
+outcome, so a revealed seed replays its round. `src/ledger/rounds.ts` ends each
+round once: settled, or void with every stake returned. A payout winning more
+than 2,000× its stake (20,000× on Crazy Time bonus spots) voids the round. Rounds
+left open by a stopped server are voided at the next start.
+
+Routes that change something allow a burst of 20 per member, then 5 a second.
+
 ## Schema
 
 Change `prisma/schema.prisma`, then `npx prisma migrate dev --name <what>` against

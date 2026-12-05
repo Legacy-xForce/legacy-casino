@@ -12,6 +12,7 @@ import type { Config } from './config.ts'
 import type { Db } from './db.ts'
 import { ApiError } from './errors.ts'
 import { describeError, type Logger } from './log.ts'
+import { createRateLimiter, WRITE_LIMIT } from './rateLimit.ts'
 import { accountRoutes } from './routes/account.ts'
 import { healthRoutes } from './routes/health.ts'
 import { sessionRoutes } from './routes/session.ts'
@@ -66,7 +67,7 @@ export function createApp({ db, verify, verifyLogout, sessions, tickets, config,
   app.notFound((c) => c.json({ error: 'not_found', message: 'No such route' }, 404))
 
   healthRoutes(app, { db, version: config.version, log })
-  const auth = { db, verify, sessions, issuer: config.authIssuer }
+  const auth = { db, verify, sessions, issuer: config.authIssuer, writes: createRateLimiter(WRITE_LIMIT, now) }
   accountRoutes(app, { ...auth, now })
   sessionRoutes(app, { ...auth, verifyLogout, tickets, log })
 

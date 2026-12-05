@@ -3,6 +3,8 @@ export type ErrorCode =
   | 'forbidden'
   | 'insufficient_funds'
   | 'idempotency_conflict'
+  | 'round_closed'
+  | 'rate_limited'
   | 'not_found'
   | 'auth_unavailable'
   | 'bad_request'
@@ -13,6 +15,8 @@ const STATUS = {
   forbidden: 403,
   insufficient_funds: 409,
   idempotency_conflict: 409,
+  round_closed: 409,
+  rate_limited: 429,
   not_found: 404,
   auth_unavailable: 503,
   bad_request: 400,

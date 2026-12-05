@@ -7,12 +7,17 @@ import { createVerifier, remoteKeys } from './auth/verify.ts'
 import { loadConfig } from './config.ts'
 import { createDb } from './db.ts'
 import { findMismatches } from './ledger/reconcile.ts'
+import { voidAbandonedRounds } from './ledger/rounds.ts'
 import { describeError, logger } from './log.ts'
 
 const RECONCILE_EVERY_MS = 6 * 3_600_000
 
 const config = loadConfig()
 const db = createDb(config.databaseUrl)
+// Before listening: no request may meet a round left over from the last process.
+const voided = await voidAbandonedRounds(db)
+if (voided) logger.info('voided rounds left open by the last run', { voided })
+
 const keys = remoteKeys(config.authIssuer)
 const app = createApp({
   db,

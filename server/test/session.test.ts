@@ -113,3 +113,16 @@ describe('socket tickets', () => {
     expect((await call('/api/v1/streams/ticket', undefined, { method: 'POST' })).status).toBe(401)
   })
 })
+
+describe('rate limit on changes', () => {
+  it('stops a member who hammers, not their reads', async () => {
+    const bearer = await signedIn('hal', 's1')
+    for (let i = 0; i < 20; i++) expect((await claim('daily', bearer)).status).toBe(200)
+    const refused = await claim('daily', bearer)
+    expect(refused.status).toBe(429)
+    expect(refused.body.error).toBe('rate_limited')
+    expect((await call('/api/v1/me', bearer)).status).toBe(200)
+    clock.now += 1000
+    expect((await claim('daily', bearer)).status).toBe(200)
+  })
+})
