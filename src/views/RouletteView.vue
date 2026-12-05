@@ -17,6 +17,7 @@ import CasinoChip from '@/components/stage/hud/CasinoChip.vue'
 import GameShell from '@/components/stage/hud/GameShell.vue'
 import ResultBanner from '@/components/stage/hud/ResultBanner.vue'
 import { tap } from '@/components/stage/hud/shell'
+import { clockText } from '@/lib/clock'
 import {
   betByKey,
   betsOfKind,
@@ -82,7 +83,7 @@ function onReady(next: GameScene) {
 const phaseLabel = computed(() => {
   switch (game.phase) {
     case 'betting':
-      return 'Bets open'
+      return game.bettingOpen ? 'Bets open' : 'Next round'
     case 'spinning':
       return 'Ball in play'
     default:
@@ -98,7 +99,7 @@ const status = computed(() => {
     if (game.phase === 'spinning' || !game.round) return 'The wheel is turning. Bets are closed.'
     return `Ball on ${pocketName(game.round.winningPocket)}.`
   }
-  if (!result) return 'Place your bets.'
+  if (!result) return game.bettingOpen ? 'Place your bets.' : 'Bets open with the next round.'
   const parts = [`Ball on ${pocketName(result.winningPocket)}.`]
   if (result.won > 0) parts.push(`You won ${format(result.won)} chips at ${result.multiplier}×.`)
   else parts.push('No winning chips for you this round.')
@@ -135,7 +136,7 @@ watch(
   () => game.spinning,
   () => (limitSpot.value = null),
 )
-const short = computed(() => game.betAmount > session.balance)
+const short = computed(() => game.betAmount > session.spendable)
 const history = computed(() => game.history.slice(0, 8))
 const historyLabel = computed(() => `Recent results: ${history.value.map(pocketName).join(', ')}`)
 
@@ -195,7 +196,7 @@ const COMBO_LABEL: Record<BetKind, string> = {
     </template>
 
     <template #info>
-      <span class="rv-history" role="img" :aria-label="historyLabel">
+      <span v-if="history.length" class="rv-history" role="img" :aria-label="historyLabel">
         <span
           v-for="(pocket, index) in history"
           :key="index"
@@ -209,8 +210,11 @@ const COMBO_LABEL: Record<BetKind, string> = {
     <template #status>
       <span class="rv-status">
         <span class="rv-status__phase" :class="{ 'is-live': game.phase === 'betting' }">{{ phaseLabel }}</span>
-        <strong v-if="game.phase === 'betting'" class="tabular rv-status__count" :class="{ 'is-low': game.countdown <= 5 }"
-          >{{ game.countdown }}s</strong
+        <strong
+          v-if="game.phase === 'betting' && (game.bettingOpen || game.countdown > 0)"
+          class="tabular rv-status__count"
+          :class="{ 'is-low': game.countdown <= 5 }"
+          >{{ game.countdown < 60 ? `${game.countdown}s` : clockText(game.countdown) }}</strong
         >
         <span class="rv-status__players"><span class="sr-only">Players: </span>{{ players }}<span aria-hidden="true"> in</span></span>
       </span>
@@ -229,6 +233,7 @@ const COMBO_LABEL: Record<BetKind, string> = {
     <template #actions>
       <div class="rv-hud">
         <p class="rv-line" :class="{ 'is-win': game.phase === 'betting' && game.lastResult?.won }" aria-live="polite">{{ status }}</p>
+        <p v-if="game.problem" class="rv-line rv-line--problem" role="alert">{{ game.problem }}</p>
 
         <Transition name="rv-fold">
           <div v-show="!game.spinning" class="rv-bet-ui">
@@ -241,7 +246,7 @@ const COMBO_LABEL: Record<BetKind, string> = {
                     type="button"
                     class="rv-cell rv-cell--green rv-cell--zero"
                     :class="[zero.class, { 'is-selected': game.selectedBet === zero.key }]"
-                    :disabled="game.spinning || short"
+                    :disabled="!game.bettingOpen || short"
                     :aria-label="`Bet ${game.betAmount} on ${zero.name}, pays ${pays(zero.key)}`"
                     @click="bet(zero.key)"
                   >
@@ -258,7 +263,7 @@ const COMBO_LABEL: Record<BetKind, string> = {
                     class="rv-cell"
                     :class="[`rv-cell--${pocketColor(number)}`, { 'is-selected': game.selectedBet === straightKey(number) }]"
                     :style="{ '--row': feltRow(number), '--col': feltColumn(number) }"
-                    :disabled="game.spinning || short"
+                    :disabled="!game.bettingOpen || short"
                     :title="`Straight up ${number} · pays ${pays(straightKey(number))}`"
                     :aria-label="`Bet ${game.betAmount} on ${number}, pays ${pays(straightKey(number))}`"
                     @click="bet(straightKey(number))"
@@ -277,7 +282,7 @@ const COMBO_LABEL: Record<BetKind, string> = {
                     type="button"
                     class="rv-cell rv-cell--group"
                     :class="{ 'is-selected': game.selectedBet === dozenKey(index + 1) }"
-                    :disabled="game.spinning || short"
+                    :disabled="!game.bettingOpen || short"
                     @click="bet(dozenKey(index + 1))"
                   >
                     <span>{{ name }}</span>
@@ -296,7 +301,7 @@ const COMBO_LABEL: Record<BetKind, string> = {
                     class="rv-cell rv-cell--group"
                     :style="{ '--col': column }"
                     :class="{ 'is-selected': game.selectedBet === columnKey(column) }"
-                    :disabled="game.spinning || short"
+                    :disabled="!game.bettingOpen || short"
                     @click="bet(columnKey(column))"
                   >
                     <span>2:1</span>
@@ -320,7 +325,7 @@ const COMBO_LABEL: Record<BetKind, string> = {
                       .replace(/[^a-z]/g, '')}`,
                     { 'is-selected': game.selectedBet === key },
                   ]"
-                  :disabled="game.spinning || short"
+                  :disabled="!game.bettingOpen || short"
                   :aria-label="`Bet ${game.betAmount} on ${label(key)}, pays ${pays(key)}`"
                   @click="bet(key)"
                 >
@@ -358,7 +363,7 @@ const COMBO_LABEL: Record<BetKind, string> = {
                     type="button"
                     class="rv-combo__bet tabular"
                     :class="{ 'is-selected': game.selectedBet === combo.key, 'has-stake': yourStake(combo.key) > 0 }"
-                    :disabled="game.spinning || short"
+                    :disabled="!game.bettingOpen || short"
                     :aria-label="`Bet ${game.betAmount} on ${combo.description}, pays ${pays(combo.key)}`"
                     @click="bet(combo.key)"
                   >
@@ -379,7 +384,7 @@ const COMBO_LABEL: Record<BetKind, string> = {
                   :class="{ 'is-on': game.betAmount === value }"
                   :aria-checked="game.betAmount === value"
                   :aria-label="`${value} chips`"
-                  :disabled="value > session.balance"
+                  :disabled="value > session.spendable"
                   @click="chooseChip(value)"
                 >
                   <CasinoChip :value="value" :size="34" />
@@ -395,7 +400,9 @@ const COMBO_LABEL: Record<BetKind, string> = {
                 <span>{{ format(game.yourTotalBet) }} <span class="rv-total__label">yours</span></span>
                 <span class="rv-total__label">{{ format(game.totalBets) }} on the felt</span>
               </p>
-              <ActionButton variant="primary" round hotkey=" " sound="ui-tap" @click="game.spinNow()">Spin</ActionButton>
+              <ActionButton v-if="!game.server" variant="primary" round hotkey=" " sound="ui-tap" @click="game.spinNow()"
+                >Spin</ActionButton
+              >
             </div>
           </div>
         </Transition>
@@ -985,5 +992,8 @@ const COMBO_LABEL: Record<BetKind, string> = {
   .rv-fold-leave-active {
     transition: none;
   }
+}
+.rv-line.rv-line--problem {
+  color: var(--c-lose);
 }
 </style>

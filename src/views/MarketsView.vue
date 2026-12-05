@@ -7,6 +7,7 @@ import SlideOver from '@/components/stage/hud/SlideOver.vue'
 import { USERS, YOU, getUser } from '@/mock/data'
 import { displayPercent } from '@/shared/markets/lmsr'
 import { MARKET_RULES, holdings } from '@/shared/markets/rules'
+import { useAccountStore } from '@/stores/account'
 import { STATUS_LABELS, useMarketsStore, type MarketFilter } from '@/stores/markets'
 import type { Market, MarketStatus } from '@/types'
 
@@ -15,10 +16,21 @@ const showCreate = ref(false)
 const question = ref('')
 const options = ref(['', ''])
 const lockDays = ref(3)
-const resolver = ref(USERS[1]!.id)
+const account = useAccountStore()
+/** Who else can be named: the server's members, or the mock cast. */
+const others = computed(() =>
+  store.server
+    ? account.standings.filter((row) => row.id !== account.me?.id).map((row) => ({ id: row.id, displayName: row.displayName }))
+    : USERS.filter((user) => !user.isYou),
+)
+const chosen = ref('')
+const resolver = computed({
+  get: () => chosen.value || (others.value[0]?.id ?? ''),
+  set: (id: string) => (chosen.value = id),
+})
+const sending = ref(false)
 const excluded = ref<string[]>([])
 const error = ref('')
-const others = USERS.filter((user) => !user.isYou)
 const atLimit = computed(() => store.myOpenMarkets >= MARKET_RULES.maxOpenPerCreator)
 
 const filters: { id: MarketFilter; label: string }[] = [
@@ -40,15 +52,21 @@ function timeLeft(at: number) {
 function leader(market: Market) {
   return [...market.options].sort((a, b) => b.price - a.price)[0]!
 }
-function create() {
-  error.value =
-    store.createMarket({
-      question: question.value,
-      options: options.value,
-      lockDays: lockDays.value,
-      resolverId: resolver.value,
-      excludedIds: excluded.value,
-    }) ?? ''
+async function create() {
+  if (sending.value) return
+  sending.value = true
+  try {
+    error.value =
+      (await store.createMarket({
+        question: question.value,
+        options: options.value,
+        lockDays: lockDays.value,
+        resolverId: resolver.value,
+        excludedIds: excluded.value,
+      })) ?? ''
+  } finally {
+    sending.value = false
+  }
   if (error.value) return
   question.value = ''
   options.value = ['', '']
@@ -154,7 +172,15 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
           </div>
         </RouterLink>
       </li>
-      <li v-if="!store.filtered.length" class="py-14 text-center text-muted">No markets match that filter.</li>
+      <li v-if="!store.filtered.length" class="py-14 text-center text-muted">
+        {{
+          store.loaded
+            ? store.markets.length
+              ? 'No markets match that filter.'
+              : 'No markets yet. Open the first one.'
+            : 'Fetching the markets…'
+        }}
+      </li>
     </ul>
 
     <SlideOver v-model:open="showCreate" title="Open a market" :width="460">
@@ -223,7 +249,7 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
         </p>
         <p v-if="error" class="text-sm text-lose" role="alert">{{ error }}</p>
         <div class="rule" />
-        <button type="submit" class="btn btn-primary w-full" :disabled="!canCreate">Create market</button>
+        <button type="submit" class="btn btn-primary w-full" :disabled="!canCreate || sending">Create market</button>
       </form>
     </SlideOver>
   </div>

@@ -21,6 +21,7 @@ import CasinoChip from '@/components/stage/hud/CasinoChip.vue'
 import GameShell from '@/components/stage/hud/GameShell.vue'
 import ResultBanner from '@/components/stage/hud/ResultBanner.vue'
 import { tap } from '@/components/stage/hud/shell'
+import { clockText } from '@/lib/clock'
 import { getUser } from '@/mock/data'
 import { MAX_MULTIPLIER, spotConfig, TIMING, WIN_TIERS, type CrazySpot } from '@/shared/crazytime/config'
 import type { CrazyEvent } from '@/shared/crazytime/events'
@@ -93,7 +94,7 @@ onBeforeUnmount(() => window.clearTimeout(popupTimer))
 const phaseLabel = computed(() => {
   switch (game.phase) {
     case 'betting':
-      return 'Bets open'
+      return game.bettingOpen ? 'Bets open' : 'Next round'
     case 'spinning':
       return 'Spinning'
     case 'top-slot':
@@ -114,7 +115,7 @@ const status = computed(() => {
     if (game.phase === 'spinning' || !game.round) return 'The wheel is spinning. Bets are closed.'
     return `Wheel landed on ${spotName(game.round.winningSpot)}.`
   }
-  if (!result) return 'Place your bets.'
+  if (!result) return game.bettingOpen ? 'Place your bets.' : 'Bets open with the next round.'
   const parts = [`${spotName(result.winningSpot)}${result.multiplier === null ? '' : ` at ${result.multiplier}×`}.`]
   if (result.topSlotApplies) parts.push(`Top slot ${result.topSlot.multiplier}× applied.`)
   if (result.pick !== null) {
@@ -149,7 +150,7 @@ function bet(spot: CrazySpot) {
   game.selectedSpot = spot
   if (game.placeBet(spot, game.betAmount)) tap('chip-place')
 }
-const short = computed(() => game.betAmount > session.balance)
+const short = computed(() => game.betAmount > session.spendable)
 const history = computed(() => game.history.slice(0, 8))
 const historyLabel = computed(() => `Recent results: ${history.value.map(spotName).join(', ')}`)
 </script>
@@ -211,22 +212,25 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
     </template>
 
     <template #info>
-      <span class="ct-history" role="img" :aria-label="historyLabel">
+      <span v-if="history.length" class="ct-history" role="img" :aria-label="historyLabel">
         <span v-for="(spot, index) in history" :key="index" class="ct-history__chip" :style="{ '--tint': spotConfig(spot).color }">{{
           spotConfig(spot).short
         }}</span>
       </span>
     </template>
 
-    <template v-if="DebugPanel" #overlay>
+    <template v-if="DebugPanel && !game.server" #overlay>
       <component :is="DebugPanel" />
     </template>
 
     <template #status>
       <span class="ct-status">
         <span class="ct-status__phase" :class="{ 'is-live': game.phase === 'betting' }">{{ phaseLabel }}</span>
-        <strong v-if="game.phase === 'betting'" class="tabular ct-status__count" :class="{ 'is-low': game.countdown <= 5 }"
-          >{{ game.countdown }}s</strong
+        <strong
+          v-if="game.phase === 'betting' && (game.bettingOpen || game.countdown > 0)"
+          class="tabular ct-status__count"
+          :class="{ 'is-low': game.countdown <= 5 }"
+          >{{ game.countdown < 60 ? `${game.countdown}s` : clockText(game.countdown) }}</strong
         >
         <span class="ct-status__players"><span class="sr-only">Players: </span>{{ players }}<span aria-hidden="true"> in</span></span>
       </span>
@@ -245,6 +249,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
     <template #actions>
       <div class="ct-hud">
         <p class="ct-line" :class="{ 'is-win': game.phase === 'betting' && game.lastResult?.won }" aria-live="polite">{{ status }}</p>
+        <p v-if="game.problem" class="ct-line ct-line--problem" role="alert">{{ game.problem }}</p>
 
         <div class="ct-board" role="group" aria-label="Bet spots">
           <button
@@ -254,7 +259,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
             class="ct-spot"
             :class="{ 'is-selected': game.selectedSpot === spot.spot, 'is-bonus': !spot.multiplier }"
             :style="{ '--tint': spot.color }"
-            :disabled="game.spinning || short"
+            :disabled="!game.bettingOpen || short"
             @click="bet(spot.spot)"
           >
             <span class="sr-only">Bet {{ game.betAmount }} on </span>
@@ -293,7 +298,7 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
               :class="{ 'is-on': game.betAmount === value }"
               :aria-checked="game.betAmount === value"
               :aria-label="`${value} chips`"
-              :disabled="value > session.balance"
+              :disabled="value > session.spendable"
               @click="chooseChip(value)"
             >
               <CasinoChip :value="value" :size="40" />
@@ -303,8 +308,10 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
             <span>{{ format(game.totalBets) }} <span class="ct-total__label">on the felt</span></span>
             <span class="ct-total__yours">{{ format(game.yourTotalBet) }} <span class="ct-total__label">yours</span></span>
           </p>
-          <ActionButton v-if="!game.spinning" variant="primary" round hotkey=" " sound="ui-tap" @click="game.spinNow()">Spin</ActionButton>
-          <ActionButton v-else variant="secondary" round hotkey=" " @click="game.skip()">
+          <ActionButton v-if="!game.server && !game.spinning" variant="primary" round hotkey=" " sound="ui-tap" @click="game.spinNow()"
+            >Spin</ActionButton
+          >
+          <ActionButton v-else-if="game.spinning" variant="secondary" round hotkey=" " @click="game.skip()">
             <template #icon><FastForward :size="20" /></template>
             <span class="sr-only">Skip animation</span>
           </ActionButton>
@@ -635,6 +642,9 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
     inset 0 2px 0 var(--tint),
     inset 0 0 0 1px var(--tint),
     0 0 16px -6px var(--tint);
+}
+.ct-line--problem {
+  color: var(--c-lose);
 }
 .ct-spot:disabled {
   opacity: 0.6;

@@ -23,4 +23,5 @@ fi
 echo
 test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/me")" = 401
 docker exec "$name-api" node dist/reconcile.js
+docker exec "$name-api" node dist/flows.js >/dev/null
 echo 'image ok'

@@ -2,7 +2,7 @@ import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi'
 import { requireScope, type AppEnv, type AuthDeps } from '../auth/middleware.ts'
 import type { Db, User } from '../db.ts'
 import { claimBailout, claimDaily, faucetState, type ClaimResult } from '../ledger/faucets.ts'
-import { marketValues, netWorth } from '../networth.ts'
+import { marketValues, tableChips } from '../networth.ts'
 import { answers, Claim, Leaderboard, LedgerPage, Me } from './schemas.ts'
 
 const security = [{ bearer: [] }]
@@ -12,16 +12,19 @@ const member = (user: User) => ({ id: user.oidcSub, username: user.username, dis
 const claimBody = (result: ClaimResult) => ({ ...result, balance: result.balance.toNumber() })
 
 async function standings(db: Db) {
-  const [users, values] = await Promise.all([db.user.findMany({ where: { active: true } }), marketValues(db)])
+  const [users, values, seated] = await Promise.all([db.user.findMany({ where: { active: true } }), marketValues(db), tableChips(db)])
   return users
-    .map((user) => ({ ...member(user), netWorth: user.balance.toNumber() + (values.get(user.id) ?? 0) }))
+    .map((user) => ({ ...member(user), netWorth: user.balance.toNumber() + (values.get(user.id) ?? 0) + (seated.get(user.id) ?? 0) }))
     .sort((a, b) => b.netWorth - a.netWorth || a.username.localeCompare(b.username))
     .map((row, index) => ({ rank: index + 1, ...row }))
 }
 
 export async function memberState(db: Db, user: User, now: number) {
-  const [worth, faucets] = await Promise.all([netWorth(db, user), faucetState(db, user, now)])
-  return { ...member(user), isAdmin: user.role === 'ADMIN', balance: user.balance.toNumber(), netWorth: worth, ...faucets }
+  const [values, seated, faucets] = await Promise.all([marketValues(db, user.id), tableChips(db, user.id), faucetState(db, user, now)])
+  const balance = user.balance.toNumber()
+  const atTables = seated.get(user.id) ?? 0
+  const worth = balance + atTables + (values.get(user.id) ?? 0)
+  return { ...member(user), isAdmin: user.role === 'ADMIN', balance, netWorth: worth, tableChips: atTables, ...faucets }
 }
 
 export function accountRoutes(app: OpenAPIHono<AppEnv>, { now, ...auth }: AuthDeps & { now: () => number }) {

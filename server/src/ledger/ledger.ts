@@ -6,7 +6,7 @@
 import { Prisma, type Db, type LedgerType, type Tx } from '../db.ts'
 import { ApiError } from '../errors.ts'
 
-export type ReferenceType = 'GAME_ROUND' | 'MARKET' | 'SYSTEM'
+export type ReferenceType = 'GAME_ROUND' | 'GAME_TABLE' | 'MARKET' | 'SYSTEM'
 
 export interface Entry {
   userId: string

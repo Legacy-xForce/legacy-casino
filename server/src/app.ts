@@ -12,10 +12,13 @@ import type { Config } from './config.ts'
 import type { Db } from './db.ts'
 import { ApiError } from './errors.ts'
 import type { Intents } from './live/intents.ts'
+import type { Markets } from './markets.ts'
 import { describeError, type Logger } from './log.ts'
 import { createRateLimiter, WRITE_LIMIT } from './rateLimit.ts'
 import { accountRoutes } from './routes/account.ts'
+import { gameRoutes, type Games } from './routes/games.ts'
 import { healthRoutes } from './routes/health.ts'
+import { marketRoutes } from './routes/markets.ts'
 import { roundRoutes } from './routes/rounds.ts'
 import { sessionRoutes } from './routes/session.ts'
 import { stateRoutes } from './routes/state.ts'
@@ -27,12 +30,14 @@ export interface Deps {
   sessions: Sessions
   tickets: Tickets
   intents: Intents
+  games: Games
+  markets: Markets
   config: Pick<Config, 'authIssuer' | 'corsOrigins' | 'version'>
   log: Logger
   now?: () => number
 }
 
-export function createApp({ db, verify, verifyLogout, sessions, tickets, intents, config, log, now = Date.now }: Deps) {
+export function createApp({ db, verify, verifyLogout, sessions, tickets, intents, games, markets, config, log, now = Date.now }: Deps) {
   sessions.onRevoked((sid) => tickets.dropSession(sid))
 
   const app = new OpenAPIHono<AppEnv>({
@@ -75,6 +80,8 @@ export function createApp({ db, verify, verifyLogout, sessions, tickets, intents
   accountRoutes(app, { ...auth, now })
   stateRoutes(app, { ...auth, intents, now })
   roundRoutes(app, auth)
+  gameRoutes(app, auth, games)
+  marketRoutes(app, auth, markets)
   sessionRoutes(app, { ...auth, verifyLogout, tickets, log })
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearer', { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })

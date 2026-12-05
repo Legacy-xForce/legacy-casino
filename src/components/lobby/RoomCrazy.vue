@@ -57,9 +57,10 @@ const ringOffset = computed(() => RING * (1 - Math.min(1, seconds.value / TIMING
 const recent = computed(() => crazy.history.slice(0, 7).map((spot) => spotConfig(spot)))
 const LAST: Record<string, string> = { ONE: '1', TWO: '2', FIVE: '5', TEN: '10' }
 
+const waitingFor = computed(() => (crazy.bettingOpen ? 'the next spin' : 'bets to open'))
 const label = computed(
   () =>
-    `Crazy Time, live. ${live.value ? 'The wheel is spinning' : `Next spin in ${seconds.value} seconds`}. ${props.players.length} players at the wheel.`,
+    `Crazy Time, live. ${live.value ? 'The wheel is spinning' : `${seconds.value} seconds to ${waitingFor.value}`}. ${props.players.length} players at the wheel.`,
 )
 </script>
 
@@ -72,7 +73,7 @@ const label = computed(
     <div class="crazy">
       <p class="crazy__live">
         <span class="live-dot size-2 rounded-full bg-lose" aria-hidden="true" />
-        Live now <span class="crazy__round tabular">· Round {{ crazy.roundId }}</span>
+        Live now <span class="crazy__round tabular">· Round {{ crazy.roundLabel }}</span>
       </p>
       <h2 class="h-display crazy__title">Crazy Time</h2>
 
@@ -97,7 +98,7 @@ const label = computed(
         <p class="crazy__clock-text">
           <template v-if="live">The wheel is turning.<br /><span class="crazy__muted">Results land in a moment</span></template>
           <template v-else
-            >seconds to the next spin<br /><span class="crazy__muted"
+            >seconds to {{ waitingFor }}<br /><span class="crazy__muted"
               >{{ crazy.totalBets.toLocaleString('en-US') }} chips on the felt</span
             ></template
           >

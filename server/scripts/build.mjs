@@ -2,7 +2,7 @@
 import { build } from 'esbuild'
 
 await build({
-  entryPoints: ['src/index.ts', 'src/reconcile.ts'],
+  entryPoints: ['src/index.ts', 'src/reconcile.ts', 'src/flows.ts'],
   outdir: 'dist',
   bundle: true,
   packages: 'external',

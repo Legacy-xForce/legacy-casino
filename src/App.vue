@@ -33,8 +33,11 @@ import { useAccountStore } from '@/stores/account'
 import { useAuthStore } from '@/stores/auth'
 import { useBlackjackStore } from '@/stores/blackjack'
 import { useCrazyTimeStore } from '@/stores/crazyTime'
+import { usePokerStore } from '@/stores/poker'
+import { clockText } from '@/lib/clock'
 import { usePresenceStore } from '@/stores/presence'
 import { useRealtimeStore, registerRealtime } from '@/stores/realtime'
+import { useMarketsStore } from '@/stores/markets'
 import { useRouletteStore } from '@/stores/roulette'
 import { useSessionStore, type Theme } from '@/stores/session'
 
@@ -46,8 +49,10 @@ const session = useSessionStore()
 const realtime = useRealtimeStore()
 const presence = usePresenceStore()
 const blackjack = useBlackjackStore()
+const poker = usePokerStore()
 const crazy = useCrazyTimeStore()
 const roulette = useRouletteStore()
+const markets = useMarketsStore()
 
 const immersive = computed(() => !!route.meta.immersive)
 /** Full-bleed 3D landing (the lobby hall): icon rail, no top bar, controls float over the stage. */
@@ -93,7 +98,7 @@ function cycleTheme() {
   session.setTheme(nextTheme.value.id)
 }
 
-const countdown = computed(() => (crazy.spinning ? 'Spinning' : `0:${String(crazy.countdown).padStart(2, '0')}`))
+const countdown = computed(() => (crazy.spinning ? 'Spinning' : clockText(crazy.countdown)))
 
 watch(
   () => route.fullPath,
@@ -106,6 +111,19 @@ watch(
   (signedIn, was) => {
     if (was && !signedIn) void router.replace({ path: LOGIN_PATH, query: { redirect: route.fullPath } })
   },
+)
+
+// Tables the server runs go on for everyone: follow them while signed in.
+watch(
+  () => auth.signedIn,
+  (signedIn) => {
+    for (const game of [crazy, roulette, blackjack, poker, markets]) {
+      if (!game.server) continue
+      if (signedIn) game.connect()
+      else game.disconnect()
+    }
+  },
+  { immediate: true },
 )
 
 // Coming back to the tab: claims and standings may have moved on elsewhere.

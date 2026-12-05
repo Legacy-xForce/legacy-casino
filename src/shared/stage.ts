@@ -25,6 +25,8 @@ export interface StageChannel<E> {
   play(event: E, options?: { startOffsetMs?: number }): Promise<void>
   /** Returns a detach function. Only one presenter at a time; the latest wins. */
   attach(presenter: Presenter<E>): () => void
+  /** Resolves once a presenter is attached, or after `withinMs`: for a late joiner whose stage is still loading. */
+  ready(withinMs: number): Promise<void>
   /** Abort the running event and resolve everything queued. */
   skip(): void
   readonly busy: boolean
@@ -35,6 +37,7 @@ export function createStageChannel<E>(): StageChannel<E> {
   let controller = new AbortController()
   let tail: Promise<void> = Promise.resolve()
   let pending = 0
+  const arrivals = new Set<() => void>()
 
   function skip() {
     controller.abort()
@@ -62,11 +65,24 @@ export function createStageChannel<E>(): StageChannel<E> {
     attach(next) {
       skip()
       presenter = next
+      for (const arrived of arrivals) arrived()
       return () => {
         if (presenter !== next) return
         presenter = null
         skip()
       }
+    },
+    ready(withinMs) {
+      if (presenter) return Promise.resolve()
+      return new Promise((resolve) => {
+        const arrived = () => {
+          clearTimeout(timer)
+          arrivals.delete(arrived)
+          resolve()
+        }
+        const timer = setTimeout(arrived, withinMs)
+        arrivals.add(arrived)
+      })
     },
     skip,
     get busy() {

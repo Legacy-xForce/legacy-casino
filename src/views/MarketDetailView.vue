@@ -7,9 +7,9 @@ import Sparkline from '@/components/Sparkline.vue'
 import { YOU, getUser } from '@/mock/data'
 import { position, quoteBuy, quoteSell } from '@/shared/markets/book'
 import { LIQUIDITY, displayPercent } from '@/shared/markets/lmsr'
-import { MARKET_RULES, buyBlocker, canDispute, positionLimit, remainingLimit, tradingBlocker } from '@/shared/markets/rules'
+import { MARKET_RULES, buyBlocker, positionLimit, remainingLimit, tradingBlocker } from '@/shared/markets/rules'
 import { createSeededRng } from '@/shared/rng'
-import { STATUS_LABELS, trading, useMarketsStore } from '@/stores/markets'
+import { STATUS_LABELS, trading, useMarketsStore, type Refusal } from '@/stores/markets'
 import { useSessionStore } from '@/stores/session'
 
 const route = useRoute()
@@ -24,6 +24,7 @@ const declared = ref('')
 const note = ref('')
 const demoError = ref('')
 const photo = ref<string>()
+const sending = ref(false)
 function pickPhoto(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   photo.value = file ? URL.createObjectURL(file) : undefined
@@ -45,7 +46,9 @@ const selectedOption = computed(() => optionOf(selected.value))
 
 /** Why you cannot trade at all in this market. */
 const barred = computed(() => (market.value ? tradingBlocker(trading(market.value), YOU.id, Date.now()) : null))
-const refused = computed(() => (market.value ? buyBlocker(trading(market.value), YOU.id, amount.value, session.balance, Date.now()) : null))
+const refused = computed(() =>
+  market.value ? buyBlocker(trading(market.value), YOU.id, amount.value, session.spendable, Date.now()) : null,
+)
 const quote = computed(() => (market.value ? quoteBuy(market.value, selected.value, amount.value) : null))
 const limit = computed(() => {
   if (!market.value) return { room: 0, early: false }
@@ -66,25 +69,40 @@ const holding = (optionId: string) => {
 const held = computed(() => holding(selected.value))
 const sellHalf = computed(() => (market.value ? (quoteSell(market.value, YOU.id, selected.value, 0.5)?.chips ?? 0) : 0))
 
-function placeBet() {
-  if (!market.value) return
+/** One request at a time; resolves with the reason it was refused, or null. */
+async function act(request: () => Refusal): Promise<string | null> {
+  sending.value = true
+  try {
+    return await request()
+  } finally {
+    sending.value = false
+  }
+}
+async function placeBet() {
+  const current = market.value
+  if (!current || sending.value) return
   const chips = amount.value
   const pays = quote.value?.pays ?? 0
   const label = selectedOption.value?.label
-  const error = store.bet(market.value.id, selected.value, chips)
+  const error = await act(() => store.bet(current.id, selected.value, chips))
   feedback.value = error ?? `Bet placed: ${format(chips)} chips on ${label}, paying ${format(pays)} if it wins.`
 }
-function sellHeld(fraction: number) {
-  if (!market.value) return
+async function sellHeld(fraction: number) {
+  const current = market.value
+  if (!current || sending.value) return
   const chips = fraction < 1 ? sellHalf.value : (held.value?.sellsFor ?? 0)
-  feedback.value = store.sellPosition(market.value.id, selected.value, fraction) ?? `Sold for ${format(chips)} chips.`
+  const error = await act(() => store.sellPosition(current.id, selected.value, fraction))
+  feedback.value = error ?? `Sold for ${format(chips)} chips.`
+}
+/** Flags and votes: only a refusal needs saying. */
+async function quietly(request: () => Refusal) {
+  ruling.value = (await act(request)) ?? ''
 }
 
 const jurors = computed(() => (market.value ? store.jury(market.value) : []))
 const flagged = computed(() => market.value?.disputedBy.includes(YOU.id) ?? false)
-const mayFlag = computed(
-  () => !!market.value && canDispute(market.value.trades, market.value.declaredBy ?? market.value.resolverId, YOU.id),
-)
+const mayFlag = computed(() => !!market.value && store.mayDispute(market.value))
+const ruling = ref('')
 
 /** Who may declare now, and whether the named resolver has handed over. */
 const acting = computed(() => (market.value ? store.resolverOf(market.value) : ''))
@@ -92,10 +110,11 @@ const handedOver = computed(
   () => !!market.value && (market.value.status === 'LOCKED' || market.value.status === 'OPEN') && acting.value !== market.value.resolverId,
 )
 
-/* Demo controls stand in for the other members. */
-function declare() {
-  if (!market.value) return
-  demoError.value = store.declare(market.value.id, declared.value, note.value, Date.now(), { photo: photo.value }) ?? ''
+/* Declaring is the resolver's. Without a server the demo controls act for the others. */
+async function declare() {
+  const current = market.value
+  if (!current || sending.value) return
+  demoError.value = (await act(() => store.declare(current.id, declared.value, note.value, Date.now(), { photo: photo.value }))) ?? ''
   if (!demoError.value) {
     note.value = ''
     photo.value = undefined
@@ -130,11 +149,14 @@ function ago(at: number) {
   const minutes = Math.max(0, Math.round((Date.now() - at) / 60_000))
   return minutes < 60 ? `${minutes}m ago` : `${Math.round(minutes / 60)}h ago`
 }
-function postComment() {
-  if (!market.value || !comment.value.trim()) return
-  store.comment(market.value.id, comment.value)
-  comment.value = ''
+async function postComment() {
+  const current = market.value
+  if (!current || !comment.value.trim() || sending.value) return
+  const error = await act(() => store.comment(current.id, comment.value))
+  if (!error) comment.value = ''
+  ruling.value = error ?? ''
 }
+const showControls = computed(() => !!market.value && !settled.value && (!store.server || store.canDeclare(market.value)))
 </script>
 
 <template>
@@ -281,7 +303,12 @@ function postComment() {
           <form class="mt-3 flex gap-2" @submit.prevent="postComment">
             <label for="comment" class="sr-only">Add a comment</label>
             <input id="comment" v-model="comment" class="field" placeholder="Add a comment…" />
-            <button class="btn btn-ghost size-11 shrink-0 !p-0" type="submit" :disabled="!comment.trim()" aria-label="Post comment">
+            <button
+              class="btn btn-ghost size-11 shrink-0 !p-0"
+              type="submit"
+              :disabled="!comment.trim() || sending"
+              aria-label="Post comment"
+            >
               <Send :size="17" />
             </button>
           </form>
@@ -327,7 +354,9 @@ function postComment() {
                 <dd class="tabular">{{ format(limit.room) }}</dd>
               </div>
             </dl>
-            <button type="submit" class="btn btn-primary mt-4 w-full" :disabled="!!refused">Bet {{ format(amount || 0) }} chips</button>
+            <button type="submit" class="btn btn-primary mt-4 w-full" :disabled="!!refused || sending">
+              Bet {{ format(amount || 0) }} chips
+            </button>
             <p v-if="refused" class="mt-2 text-sm text-gold">{{ refused }}</p>
           </form>
 
@@ -337,8 +366,12 @@ function postComment() {
               <span class="tabular text-ink">{{ format(held.pays) }}</span> if it wins.
             </p>
             <div v-if="!barred" class="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" class="btn btn-ghost !px-2 text-sm" @click="sellHeld(0.5)">Sell half · {{ format(sellHalf) }}</button>
-              <button type="button" class="btn btn-ghost !px-2 text-sm" @click="sellHeld(1)">Sell all · {{ format(held.sellsFor) }}</button>
+              <button type="button" class="btn btn-ghost !px-2 text-sm" :disabled="sending" @click="sellHeld(0.5)">
+                Sell half · {{ format(sellHalf) }}
+              </button>
+              <button type="button" class="btn btn-ghost !px-2 text-sm" :disabled="sending" @click="sellHeld(1)">
+                Sell all · {{ format(held.sellsFor) }}
+              </button>
             </div>
           </div>
           <p class="mt-3 text-sm" role="status">{{ feedback }}</p>
@@ -349,7 +382,12 @@ function postComment() {
             <Gavel :size="17" /> Pays out in {{ timeUntil(market.settlesAt ?? 0) }}
           </h2>
           <p class="mt-1 text-sm text-muted">{{ MARKET_RULES.disputesNeeded }} flags from people who bet here pause it for a vote.</p>
-          <button type="button" class="btn btn-danger mt-3 w-full" :disabled="!mayFlag || flagged" @click="store.flag(market.id)">
+          <button
+            type="button"
+            class="btn btn-danger mt-3 w-full"
+            :disabled="!mayFlag || flagged || sending"
+            @click="quietly(() => store.flag(market!.id))"
+          >
             <Flag :size="16" /> {{ flagged ? 'Flagged' : 'Flag a dispute' }} ({{ market.disputedBy.length }}/{{
               MARKET_RULES.disputesNeeded
             }})
@@ -362,8 +400,8 @@ function postComment() {
             <Gavel :size="17" /> Vote closes in {{ timeUntil(market.voteEndsAt ?? 0) }}
           </h2>
           <p class="mt-1 text-sm text-muted">
-            {{ Object.keys(market.votes).length }} of {{ jurors.length }} jurors have voted. A tie, or fewer than
-            {{ MARKET_RULES.minJury }} votes, cancels the market.
+            {{ store.voteCount(market) }} of {{ jurors.length }} jurors have voted. A tie, or fewer than {{ MARKET_RULES.minJury }} votes,
+            cancels the market.
           </p>
           <div v-if="jurors.includes(YOU.id)" class="mt-3 space-y-2">
             <button
@@ -373,7 +411,8 @@ function postComment() {
               class="btn w-full !justify-start"
               :class="market.votes[YOU.id] === option.id ? 'btn-primary' : 'btn-ghost'"
               :aria-pressed="market.votes[YOU.id] === option.id"
-              @click="store.vote(market.id, option.id)"
+              :disabled="sending"
+              @click="quietly(() => store.vote(market!.id, option.id))"
             >
               <span class="size-2 rounded-full" :style="{ background: option.color }" aria-hidden="true" /> {{ option.label }}
             </button>
@@ -381,13 +420,22 @@ function postComment() {
           <p v-else class="mt-2 text-sm text-muted">You are not on this jury.</p>
         </section>
 
-        <section v-if="!settled" class="side-note">
-          <h2 class="label-neon">Demo controls</h2>
+        <p v-if="ruling" class="text-sm text-lose" role="alert">{{ ruling }}</p>
+
+        <section v-if="showControls" class="side-note">
+          <h2 class="label-neon">{{ store.server ? 'Declare the result' : 'Demo controls' }}</h2>
           <template v-if="market.status === 'OPEN' || market.status === 'LOCKED'">
             <p class="mt-1 text-sm text-muted">
-              Act as the resolver. With fewer than {{ MARKET_RULES.minBettors }} bettors the market is cancelled.
+              {{ store.server ? 'The result is yours to declare.' : 'Act as the resolver.' }} With fewer than
+              {{ MARKET_RULES.minBettors }} bettors the market is cancelled.
             </p>
-            <button v-if="market.status === 'OPEN'" type="button" class="btn btn-ghost mt-3 w-full" @click="store.closeTrading(market.id)">
+            <button
+              v-if="market.status === 'OPEN'"
+              type="button"
+              class="btn btn-ghost mt-3 w-full"
+              :disabled="sending"
+              @click="quietly(() => store.closeTrading(market!.id))"
+            >
               Close betting now
             </button>
             <form class="mt-3 space-y-2" @submit.prevent="declare">
@@ -401,11 +449,11 @@ function postComment() {
                 <span class="sr-only">Note explaining the result</span>
                 <input v-model="note" class="field" placeholder="What happened?" />
               </label>
-              <label class="block text-sm text-muted">
+              <label v-if="!store.server" class="block text-sm text-muted">
                 Photo (optional)
                 <input type="file" accept="image/*" class="field mt-1" @change="pickPhoto" />
               </label>
-              <button type="submit" class="btn btn-ghost w-full" :disabled="!note.trim()">Declare result</button>
+              <button type="submit" class="btn btn-ghost w-full" :disabled="!note.trim() || sending">Declare result</button>
               <p v-if="demoError" class="text-sm text-lose" role="alert">{{ demoError }}</p>
             </form>
           </template>
@@ -419,7 +467,7 @@ function postComment() {
     </div>
   </div>
   <div v-else class="py-20 text-center">
-    <p class="h-display text-3xl">Market not found.</p>
+    <p class="h-display text-3xl">{{ store.loaded ? 'Market not found.' : 'Fetching the market…' }}</p>
     <RouterLink to="/markets" class="btn btn-quiet mt-4">Back to markets</RouterLink>
   </div>
 </template>

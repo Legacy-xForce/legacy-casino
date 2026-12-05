@@ -16,6 +16,7 @@ export const Me = Member.extend({
   isAdmin: z.boolean(),
   balance: z.number(),
   netWorth: z.number(),
+  tableChips: z.number(),
   streak: z.number().int(),
   dailyAvailable: z.number().int().nullable().openapi({ description: "What today's drop pays, or null once collected" }),
   bailoutAvailable: z.boolean(),
@@ -83,6 +84,16 @@ export const RoundRecord = z
   })
   .openapi('RoundRecord')
 
+/** The messages inside follow `src/shared/wheel.ts`. */
+const wheelState = {
+  serverNow: z.number(),
+  nextOpensAt: z.number().nullable(),
+  open: z.any().openapi({ description: 'The round taking bets, or null' }),
+  spin: z.any().openapi({ description: 'The latest spin until the next round opens, or null' }),
+}
+export const CrazyState = z.object({ ...wheelState, pick: z.any(), history: z.array(z.string()) }).openapi('CrazyTimeState')
+export const RouletteState = z.object({ ...wheelState, history: z.array(z.union([z.number(), z.literal('00')])) }).openapi('RouletteState')
+
 export const StreamTicket = z
   .object({ ticket: z.string(), expiresIn: z.number().int().openapi({ description: 'Seconds' }) })
   .openapi('StreamTicket')
@@ -114,3 +125,23 @@ export const answers = <T extends z.ZodType>(schema: T, description: string) => 
 })
 
 export { json }
+
+/** The messages inside follow `src/shared/blackjack/live.ts`. */
+export const BlackjackState = z
+  .object({
+    version: z.number(),
+    serverNow: z.number(),
+    steps: z.array(z.any()),
+    board: z.any(),
+    turn: z.any(),
+    closesAt: z.number().nullable(),
+    members: z.array(z.any()),
+  })
+  .openapi('BlackjackState')
+
+/** The markets inside follow `src/shared/markets/live.ts`. */
+export const MarketList = z.object({ serverNow: z.number(), markets: z.array(z.any()), members: z.array(z.any()) }).openapi('MarketList')
+
+/** The messages inside follow `src/shared/poker/live.ts`. */
+export const PokerState = z.object({ serverNow: z.number(), tables: z.array(z.any()), holes: z.array(z.any()) }).openapi('PokerState')
+export const PokerHistory = z.object({ hands: z.array(z.any()), members: z.array(Member) }).openapi('PokerHistory')

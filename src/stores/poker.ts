@@ -17,28 +17,20 @@ import { botDecide } from '@/shared/poker/bots'
 import { PokerHand, redactEvent, visibleHole } from '@/shared/poker/engine'
 import type { PokerActionType, PokerEvent, PokerLegal, PokerPhase, PokerSeatView, PokerSnapshot } from '@/shared/poker/events'
 import { playOpening, TABLE_ONE_OPENING } from '@/shared/poker/script'
+import { POKER_RULES } from '@/shared/poker/rules'
+import type { PokerHistoryMessage } from '@/shared/poker/live'
 import { createStageChannel } from '@/shared/stage'
+import { useAccountStore } from './account'
 import { useActivityStore } from './activity'
+import { serverPoker } from './pokerServer'
 import { useSessionStore } from './session'
 
-export const POKER_RULES = {
-  smallBlind: 5,
-  bigBlind: 10,
-  buyIn: 1000,
-  minBuyIn: 400,
-  maxBuyIn: 2000,
-  seats: 10,
-  /** Hands in a row let run out of time before the seat sits out. */
-  missedHands: 3,
-  /** Per action at 3+ players; heads-up gets longer. */
-  actionMs: 10_000,
-  headsUpActionMs: 15_000,
-} as const
+export { POKER_RULES }
 
 const BOT_DELAY_MS = [900, 2200] as const
 const NEXT_HAND_MS = 4000
 
-interface SeatMeta {
+export interface SeatMeta {
   seat: number
   userId?: string
   /** Chips at the table between hands (during a hand the engine holds them). */
@@ -54,9 +46,9 @@ interface SeatMeta {
   timedOut: boolean
 }
 
-const EMPTY_SEAT = { stack: 0, waiting: false, leaving: false, sittingOut: false, missed: 0, timedOut: false } as const
+export const EMPTY_SEAT = { stack: 0, waiting: false, leaving: false, sittingOut: false, missed: 0, timedOut: false } as const
 
-interface TableRuntime {
+export interface TableRuntime {
   id: string
   name: string
   blinds: string
@@ -67,10 +59,15 @@ interface TableRuntime {
   result: string
 }
 
-type Snap = Omit<PokerSnapshot, 'legal' | 'toAct'>
+export type Snap = Omit<PokerSnapshot, 'legal' | 'toAct'>
 type Queued = { event: PokerEvent; snap: Snap }
 
-export const usePokerStore = defineStore('poker', () => {
+export const usePokerStore = defineStore('poker', () => (useAccountStore().enabled ? serverPoker() : mockPoker()))
+
+export type PokerStore = ReturnType<typeof mockPoker>
+
+/** The mockup's tables, run in the browser against mock regulars. */
+function mockPoker() {
   const session = useSessionStore()
   const channel = markRaw(createStageChannel<PokerEvent>())
   const random: () => number = Math.random
@@ -601,5 +598,12 @@ export const usePokerStore = defineStore('poker', () => {
     buyIn,
     buyInAmount,
     canBuyIn,
+    /** What a server adds; the mockup has neither refusals nor a record. */
+    server: false as boolean,
+    problem: ref<string | null>(null),
+    history: shallowRef<PokerHistoryMessage | null>(null),
+    loadHistory: async () => {},
+    connect: () => {},
+    disconnect: () => {},
   }
-})
+}

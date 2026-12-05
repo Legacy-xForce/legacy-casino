@@ -13,10 +13,11 @@ const game = useRouletteStore()
 const seconds = computed(() => Math.max(0, game.countdown))
 const RING = 2 * Math.PI * 32
 const offset = computed(() => RING * (1 - Math.min(1, seconds.value / TIMING.bettingSeconds)))
+const waitingFor = computed(() => (game.bettingOpen ? 'the next spin' : 'bets to open'))
 const recent = computed(() => game.history.slice(0, 7))
 const label = computed(
   () =>
-    `Roulette, live. ${game.spinning ? 'The ball is rolling' : `Next spin in ${seconds.value} seconds`}. ${props.players.length} players at the table.`,
+    `Roulette, live. ${game.spinning ? 'The ball is rolling' : `${seconds.value} seconds to ${waitingFor.value}`}. ${props.players.length} players at the table.`,
 )
 </script>
 
@@ -32,7 +33,7 @@ const label = computed(
     <div class="rr">
       <p class="rr__live">
         <span class="live-dot size-2 rounded-full bg-lose" aria-hidden="true" />
-        Live now <span class="rr__round tabular">· Round {{ game.roundId }}</span>
+        Live now <span class="rr__round tabular">· Round {{ game.roundLabel }}</span>
       </p>
       <h2 class="h-display rr__title">Roulette</h2>
       <div class="rr__clock">
@@ -55,7 +56,7 @@ const label = computed(
         <p class="rr__clock-text">
           <template v-if="game.spinning">The ball is turning.<br /><span class="rr__muted">Results land in a moment</span></template>
           <template v-else
-            >seconds to the next spin<br /><span class="rr__muted"
+            >seconds to {{ waitingFor }}<br /><span class="rr__muted"
               >{{ game.totalBets.toLocaleString('en-US') }} chips on the felt</span
             ></template
           >

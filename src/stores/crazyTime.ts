@@ -2,8 +2,10 @@ import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef } from 'vue'
 import { YOU } from '@/mock/data'
 import { createCryptoRng, type Rng } from '@/shared/rng'
+import type { BonusOutcome } from '@/shared/crazytime/bonus'
+import type { CrazyBetResult, CrazyOutcomeMessage, CrazySpinMessage, CrazyStateMessage } from '@/shared/crazytime/live'
 import { isValidPick, type BonusPick } from '@/shared/crazytime/bonus'
-import { CRAZY_SPOTS, spotConfig, TIMING, type CrazyBet, type CrazySpot } from '@/shared/crazytime/config'
+import { CRAZY_SPOTS, isBonusSpot, spotConfig, TIMING, WHEEL_ORDER, type CrazyBet, type CrazySpot } from '@/shared/crazytime/config'
 import type { CrazyEvent, CrazyPhase, CrazyPickState, CrazyResult, CrazyRoundView, CrazySnapshot } from '@/shared/crazytime/events'
 import {
   applyTopSlot,
@@ -20,8 +22,22 @@ import {
   type Settlement,
 } from '@/shared/crazytime/resolve'
 import { createStageChannel } from '@/shared/stage'
+import { useAccountStore } from './account'
 import { useActivityStore } from './activity'
 import { useSessionStore } from './session'
+import { createWheelLink } from './wheelLink'
+
+/** How long a spin found on arrival waits for the page's stage to load. */
+const STAGE_WAIT_MS = 5000
+
+/** The parts of a round the casino server keeps: the stakes, the pick window, how it ends. */
+interface ServerRound {
+  bets: CrazyBet[]
+  /** Local clock; null when nobody can pick. */
+  pickDeadline: number | null
+  /** Null when the round never ends (voided, or lost). */
+  outcome: Promise<{ bonus: BonusOutcome | null; winners: Settlement[] } | null>
+}
 
 export interface SpotBets {
   total: number
@@ -55,7 +71,12 @@ function openingBets(): CrazyBet[] {
   return rows.map(([spot, userId, amount]) => ({ spot, userId, amount }))
 }
 
+/**
+ * With a casino server the wheel is the server's: rounds, outcomes and payouts
+ * arrive over the live connection (`wheelLink.ts`) and only the presentation is here.
+ */
 export const useCrazyTimeStore = defineStore('crazyTime', () => {
+  const server = useAccountStore().enabled
   const channel = markRaw(createStageChannel<CrazyEvent>())
   let rng: Rng = createCryptoRng()
   let demoRounds = 0
@@ -63,15 +84,15 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
   let closeWindow: (() => void) | null = null
 
   const spots = CRAZY_SPOTS
-  const bets = ref<CrazyBet[]>(openingBets())
+  const bets = ref<CrazyBet[]>(server ? [] : openingBets())
   const selectedSpot = ref<CrazySpot>('TEN')
   const betAmount = ref(100)
 
   const phase = ref<CrazyPhase>('betting')
-  const countdown = ref<number>(18)
+  const countdown = ref<number>(server ? 0 : 18)
   /** Stops the countdown and the feed from starting rounds (debug panel). */
   const held = ref(false)
-  const roundId = ref('CT-1042')
+  const roundId = ref(server ? '' : 'CT-1042')
   /** Resting angle of the wheel; the target angle once a spin is decided. */
   const angle = ref(0)
   /** The current or last round (truth, includes the bonus outcome). */
@@ -81,7 +102,42 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
   const pick = ref<CrazyPickState | null>(null)
   /** Set once a round has been presented and paid. */
   const lastResult = shallowRef<CrazyResult | null>(null)
-  const history = ref<CrazySpot[]>(['TWO', 'FIVE', 'ONE', 'PACHINKO', 'TEN', 'COIN_FLIP'])
+  const history = ref<CrazySpot[]>(server ? [] : ['TWO', 'FIVE', 'ONE', 'PACHINKO', 'TEN', 'COIN_FLIP'])
+
+  const link = createWheelLink<CrazyBet, CrazySpinMessage, CrazyOutcomeMessage, CrazyStateMessage>({
+    name: 'crazy',
+    path: '/api/v1/games/crazy-time',
+    idle: () => phase.value === 'betting',
+    opened(id) {
+      roundId.value = id
+      bets.value = []
+      pick.value = null
+    },
+    felt: (next) => (bets.value = next),
+    localOutcome: (outcome, local) => ({
+      ...outcome,
+      winners: outcome.winners.map((winner) => ({ ...winner, userId: local(winner.userId) })),
+    }),
+    localSpin: (spin) => spin,
+    winnings: (outcome) => outcome.winners.find((winner) => winner.userId === YOU.id)?.amount ?? 0,
+    restore(state, shown) {
+      // The spin on screen joins the history when the wheel lands.
+      const seen = state.spin && state.spin.roundId === shown ? [WHEEL_ORDER[state.spin.payload.winningSegment]!] : []
+      history.value = [...seen, ...state.history].slice(0, 12)
+    },
+    running: (spin, now) => now < Math.max(spin.payload.startedAt + spin.payload.durationMs, spin.pickDeadline ?? 0),
+    ready: () => channel.ready(STAGE_WAIT_MS),
+    present: (spin, shift, outcome) =>
+      startRound(
+        { ...spin.payload, startedAt: spin.payload.startedAt + shift },
+        { bets: spin.bets, pickDeadline: spin.pickDeadline === null ? null : spin.pickDeadline + shift, outcome },
+      ),
+    skip,
+  })
+  /** Chips may go on the felt now. */
+  const bettingOpen = computed(() => phase.value === 'betting' && (!server || link.taking.value))
+  /** The round's name as shown; server ids are long. */
+  const roundLabel = computed(() => (!server ? roundId.value : roundId.value ? `CT-${roundId.value.slice(0, 4).toUpperCase()}` : '…'))
 
   /** True from the moment a round starts until it has been paid. */
   const spinning = computed(() => phase.value !== 'betting')
@@ -131,9 +187,19 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
     lastResult: lastResult.value,
   }))
 
+  async function sendBet(spot: CrazySpot, amount: number) {
+    const result = await link.send<CrazyBetResult>('CRAZY_BET', { spot, amount })
+    if (result) useAccountStore().settle(result.balance)
+  }
+
+  /** True when the bet was taken here, or sent to the server, which may still refuse it. */
   function placeBet(spot: CrazySpot = selectedSpot.value, amount: number = betAmount.value): boolean {
     const session = useSessionStore()
-    if (phase.value !== 'betting' || !Number.isInteger(amount) || amount <= 0 || amount > session.balance) return false
+    if (!bettingOpen.value || !Number.isInteger(amount) || amount <= 0 || amount > session.spendable) return false
+    if (server) {
+      void sendBet(spot, amount)
+      return true
+    }
     const existing = bets.value.find((bet) => bet.spot === spot && bet.userId === YOU.id)
     if (existing) existing.amount += amount
     else bets.value.push({ spot, userId: YOU.id, amount })
@@ -146,6 +212,7 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
     const state = pick.value
     if (!state?.open || !state.canPick || !isValidPick(state.kind, choice)) return false
     pick.value = { ...state, selection: choice }
+    if (server) void link.send('CRAZY_PICK', { pick: choice })
     return true
   }
 
@@ -173,15 +240,17 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
   }
 
   /**
-   * Run a round from a published payload (feed or demo). Ignored while another round
-   * is running, if already settled, or if inconsistent. Resolves after payout.
+   * Run a round from a published payload (server, feed or demo). Ignored while another
+   * round is running, if already settled, or if inconsistent. Resolves after payout.
    */
-  async function startRound(payload: CrazyRoundPayload): Promise<boolean> {
-    if (phase.value !== 'betting' || !isValidPayload(payload) || settled.has(payload.roundId)) return false
-    const current = resolveRound(payload, angle.value)
+  async function startRound(payload: CrazyRoundPayload, remote?: ServerRound): Promise<boolean> {
+    // The server withholds a pick bonus until picks close, so its payload may lack one.
+    if (phase.value !== 'betting' || settled.has(payload.roundId) || (!(remote && !payload.bonus) && !isValidPayload(payload))) return false
+    let current = resolveRound(payload, angle.value)
     settled.add(current.roundId)
     // Betting is closed: these stakes are what this round settles.
-    const stakes = bets.value.map((bet) => ({ ...bet }))
+    const stakes = (remote?.bets ?? bets.value).map((bet) => ({ ...bet }))
+    if (remote) bets.value = stakes.map((bet) => ({ ...bet }))
     const yourStake = stakes
       .filter((bet) => bet.userId === YOU.id && bet.spot === current.winningSpot)
       .reduce((sum, bet) => sum + bet.amount, 0)
@@ -223,34 +292,60 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
     })
 
     let choice: BonusPick | null = null
-    if (current.bonus) {
+    const bonus = isBonusSpot(current.winningSpot) ? current.winningSpot : null
+    if (bonus) {
       phase.value = 'bonus-intro'
       await channel.play({
         type: 'bonus-intro',
         roundId: current.roundId,
-        bonus: current.bonus.kind,
+        bonus,
         topMultiplier: current.topMultiplier,
         yourStake,
         bets: stakes,
       })
-      if (needsPick(current)) choice = await runPickWindow(current, yourStake > 0)
+      if (bonus === 'CASH_HUNT' || bonus === 'CRAZY_TIME') {
+        choice = await runPickWindow(current.roundId, bonus, yourStake > 0, remote?.pickDeadline ?? null)
+      }
     }
 
-    const winners = settleRound(current, stakes, choice === null ? {} : { [YOU.id]: choice })
+    let winners: Settlement[]
+    if (remote) {
+      const outcome = await remote.outcome
+      if (!outcome) return abandon()
+      current = { ...current, bonus: outcome.bonus }
+      round.value = current
+      winners = outcome.winners
+    } else winners = settleRound(current, stakes, choice === null ? {} : { [YOU.id]: choice })
     if (current.bonus) await revealBonus(current, winners)
     await payOut(current, stakes, winners, yourStake)
     return true
   }
 
-  async function runPickWindow(current: CrazyRound, canPick: boolean): Promise<BonusPick | null> {
-    const kind = current.bonus!.kind as 'CASH_HUNT' | 'CRAZY_TIME'
-    const windowMs = TIMING.pickWindowMs
+  /** A round that ends without an outcome: back to the felt, with nothing shown or paid here. */
+  function abandon() {
+    channel.skip()
+    round.value = null
+    bonusRevealed.value = false
+    pick.value = null
+    bets.value = []
+    countdown.value = 0
+    phase.value = 'betting'
+    return false
+  }
+
+  async function runPickWindow(
+    id: string,
+    kind: 'CASH_HUNT' | 'CRAZY_TIME',
+    canPick: boolean,
+    closes: number | null,
+  ): Promise<BonusPick | null> {
+    const windowMs = closes === null ? TIMING.pickWindowMs : Math.max(0, closes - Date.now())
     const deadline = Date.now() + windowMs
     phase.value = 'bonus-pick'
     pick.value = { kind, deadline, windowMs, canPick, selection: null, open: true }
     // Only a backer holds the round open; the window runs even if nobody is watching.
     const waiting = canPick ? waitForPick(windowMs) : Promise.resolve()
-    await Promise.all([channel.play({ type: 'bonus-pick', roundId: current.roundId, bonus: kind, windowMs, deadline, canPick }), waiting])
+    await Promise.all([channel.play({ type: 'bonus-pick', roundId: id, bonus: kind, windowMs, deadline, canPick }), waiting])
     const selection = pick.value?.selection ?? null
     pick.value = { ...pick.value!, open: false }
     return selection
@@ -337,8 +432,10 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
     })
 
     const label = spotConfig(current.winningSpot).label
+    // The server has already paid; the chips it holds back may show now.
+    if (server) useSessionStore().revealPending('crazy')
     if (won > 0) {
-      useSessionStore().applyDelta(won, `Crazy Time win · ${label}`)
+      if (!server) useSessionStore().applyDelta(won, `Crazy Time win · ${label}`)
       const activity = useActivityStore()
       activity.add({
         id: `act-${current.roundId}`,
@@ -365,13 +462,13 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
       winners,
     }
     bets.value = []
-    countdown.value = TIMING.bettingSeconds
+    countdown.value = server ? 0 : TIMING.bettingSeconds
     phase.value = 'betting'
   }
 
   /** Demo round, built by the same resolver as the feed. */
   function spinNow(): Promise<boolean> {
-    if (phase.value !== 'betting') return Promise.resolve(false)
+    if (server || phase.value !== 'betting') return Promise.resolve(false)
     demoRounds += 1
     const startedAt = Date.now()
     return startRound(createRoundPayload(rng, { roundId: `CT-D${demoRounds}-${startedAt.toString(36)}`, startedAt }))
@@ -379,6 +476,11 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
 
   /** Called once a second by the app shell. */
   function tick() {
+    if (server) {
+      link.tick()
+      if (phase.value === 'betting') countdown.value = link.remaining()
+      return
+    }
     if (phase.value !== 'betting' || held.value) return
     countdown.value -= 1
     if (countdown.value <= 0) void spinNow()
@@ -390,6 +492,12 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
   }
 
   return {
+    server,
+    bettingOpen,
+    roundLabel,
+    problem: link.problem,
+    connect: link.connect,
+    disconnect: link.disconnect,
     channel,
     snapshot,
     spots,

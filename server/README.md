@@ -46,6 +46,10 @@ sh scripts/smoke.sh     # builds the image and boots it against an empty databas
 | `POST /api/v1/claims/bailout` | `casino.write` | once a day, only at zero chips |
 | `POST /api/v1/streams/ticket` | `casino.read` | single-use ticket for a live connection, 30 s |
 | `GET /api/v1/rounds/:id` | `casino.read` | a round; seed and outcome once it has ended |
+| `GET /api/v1/games/crazy-time` | `casino.read` | the open round or the latest spin, and recent results |
+| `GET /api/v1/games/roulette` | `casino.read` | the same for the roulette wheel |
+| `GET /api/v1/games/blackjack` | `casino.read` | the table: seats, cards (hole card hidden), whose turn |
+| `GET /api/v1/markets`, `GET /api/v1/markets/{id}` | `casino.read` | markets, with your own trades and vote only |
 | `GET /api/v1/state/snapshot?client=` | `casino.read` | member, open rounds, own stakes, intent position |
 | `POST /auth/backchannel-logout` | logout token | Legacy Auth ends a session |
 
@@ -89,9 +93,67 @@ hand, then loads a snapshot.
 | Intent | Data | Result |
 | :--- | :--- | :--- |
 | `SPIN` | `{ bet, mode: base \| ante \| buy }` | a whole slot round, settled, with its revealed seed |
+| `CRAZY_BET` (in a round) | `{ spot, amount }` | the chips left |
+| `CRAZY_PICK` (in a round) | `{ pick }` | a Cash Hunt tile or Crazy Time flapper, until the window closes |
+| `ROULETTE_BET` (in a round) | `{ key, amount }` | the chips left |
+| `BJ_SIT`, `BJ_LEAVE` | `{ seat }`, `{}` | |
+| `BJ_BET` | `{ amount }` | the chips left |
+| `BJ_ACT`, `BJ_INSURE` (in a round) | `{ move }`, `{ take }` | the chips left |
+| `MARKET_CREATE` | `{ question, options, lockDays, resolverId, excludedIds }` | `{ marketId }` |
+| `MARKET_BUY`, `MARKET_SELL` | `{ marketId, optionId, chips, minShares }`, `{ …, fraction, minChips }` | the chips left |
+| `MARKET_LOCK`, `MARKET_FLAG`, `MARKET_DECLARE`, `MARKET_VOTE`, `MARKET_COMMENT` | `{ marketId }`, plus `optionId`, `note` or `body` | |
 
 A slot round commits and reveals in the same transaction, so the revealed seed
 shows that the round replays, not that the seed was fixed before the bet.
+
+## Wheels
+
+`src/games/wheel.ts` runs a wheel everyone shares: a round commits to a seed as
+bets open, is decided from it when they close, and the next one follows. Messages
+(`<game>:open`, `bets`, `spin`, `outcome`, `paid`, `void`) are in
+`../src/shared/wheel.ts`; `paid` goes only to the winner. A round a restart
+interrupts is voided.
+
+| Wheel | Round every | Bets for | |
+| :--- | :--- | :--- | :--- |
+| Crazy Time (`crazy`) | `CRAZY_ROUND_SECONDS` (120) | 15 s | Cash Hunt and Crazy Time rounds that someone backs are settled when the pick window ends |
+| Roulette (`roulette`) | `ROULETTE_ROUND_SECONDS` (45) | 20 s | settled as the wheel starts to turn; at most 5,000 on one bet |
+
+## Blackjack
+
+`src/games/blackjack.ts` holds one five-seat table. The first bet opens a hand and
+a 15 s betting window, which closes early once everyone seated and connected has
+bet. Decisions have 15 s plus the time it takes to watch the cards before them; a
+timeout stands, or declines insurance. Updates (`blackjack:update`, each step with
+the table as of that moment) and `blackjack:paid` are in
+`../src/shared/blackjack/live.ts`. A seat is given up after two missed hands, or
+after two minutes without a connection while it has nothing at stake. Each hand is
+dealt from six decks shuffled from the round's seed, so the revealed seed and the
+recorded moves replay it. Seats live in memory: a restart empties them and voids
+the hand in play.
+
+## Markets
+
+`src/markets.ts` keeps the books; the maths and rules are `../src/shared/markets/`.
+Every change locks the market's row, so each trade is priced after the one before,
+and carries the least the member will accept (`minShares`, `minChips`). Trades, new
+markets and comments are limited per member (`TRADE_LIMIT`). A timer closes
+betting, pays undisputed results after 12 h and ends votes after 24 h.
+`markets:changed` tells clients to read again; wire types are in
+`../src/shared/markets/live.ts`. Photos on results are not stored.
+
+`node dist/flows.js [days]` prints chips minted, kept by the games and paid by the
+market maker on each settled market (default 14 days), for reviewing `b`, the
+limits and the subsidy. Run it two weeks after members start trading.
+
+## Poker
+
+`src/games/poker.ts` runs the tables; wire types are in
+`../src/shared/poker/live.ts`. Intents: `POKER_JOIN`, `POKER_LEAVE`, `POKER_BACK`,
+`POKER_ACT` (in the hand's round). Routes: `GET /api/v1/games/poker` and
+`/api/v1/games/poker/hands`. Buy-in and cash-out are ledger entries; stacks are
+saved when a hand ends. Own hole cards are sent to their owner only, and a poker
+round's seed is never published.
 
 ## Schema
 
@@ -103,4 +165,5 @@ migration by hand.
 
 `docker build -f server/Dockerfile .` from the repository root. It applies pending
 migrations, then serves on `PORT` (3000). Needs `DATABASE_URL`; optional
-`AUTH_ISSUER`, `OIDC_CLIENT_ID`, `CORS_ORIGINS`, `APP_VERSION`.
+`AUTH_ISSUER`, `OIDC_CLIENT_ID`, `CORS_ORIGINS`, `APP_VERSION`,
+`CRAZY_ROUND_SECONDS` (at least 45), `ROULETTE_ROUND_SECONDS` (at least 35).

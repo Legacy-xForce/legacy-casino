@@ -8,7 +8,7 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { createApiClient } from '@/lib/api/client'
 import { apiUrl, serverAccounts } from '@/lib/api/config'
-import { createLiveClient } from '@/lib/live/client'
+import { createLiveClient, type Watch } from '@/lib/live/client'
 import type { ApiClaim, ApiLeaderboard, ApiLedgerEntry, ApiLedgerPage, ApiMe, ApiStanding, ApiStreamTicket } from '@/shared/api'
 import { useAuthStore } from './auth'
 
@@ -61,13 +61,24 @@ export const useAccountStore = defineStore('account', () => {
     await load()
   }
 
-  /** Asks the server to act. Rejects with its reason. */
-  function intent<T>(type: string, data: unknown): Promise<T> {
-    live ??= createLiveClient({
+  const connection = () =>
+    (live ??= createLiveClient({
       url: apiUrl,
       ticket: async () => (await request<ApiStreamTicket>('/api/v1/streams/ticket', 'POST')).ticket,
-    })
-    return live.intent<T>(type, data)
+    }))
+
+  /** Asks the server to act, inside `roundId` when the intent belongs to a round. Rejects with its reason. */
+  function intent<T>(type: string, data: unknown, roundId?: string): Promise<T> {
+    return connection().intent<T>(type, data, roundId)
+  }
+
+  /** Hears what the server says until the returned function is called. */
+  function watch(next: Watch) {
+    return connection().watch(next)
+  }
+
+  function read<T>(path: string) {
+    return request<T>(path)
   }
 
   /** The chips the server says are left after acting, before the next full read. */
@@ -93,5 +104,5 @@ export const useAccountStore = defineStore('account', () => {
     }
   }
 
-  return { enabled: serverAccounts, me, entries, standings, error, claiming, load, refresh, claim, intent, settle }
+  return { enabled: serverAccounts, me, entries, standings, error, claiming, load, refresh, claim, intent, watch, read, settle }
 })

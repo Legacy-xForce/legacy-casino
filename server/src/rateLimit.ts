@@ -9,6 +9,9 @@ export const WRITE_LIMIT: Limit = { burst: 20, perSecond: 5 }
 /** Intents over live connections: per member, and per connection. */
 export const INTENT_LIMIT: Limit = { burst: 20, perSecond: 5 }
 
+/** Market trades, new markets and comments, per member. */
+export const TRADE_LIMIT: Limit = { burst: 10, perSecond: 0.5 }
+
 export function createRateLimiter({ burst, perSecond }: Limit, now: () => number = Date.now) {
   const buckets = new Map<string, { tokens: number; at: number }>()
   return {

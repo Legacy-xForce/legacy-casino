@@ -4,6 +4,11 @@ import { createLogoutVerifier } from '../src/auth/logout.ts'
 import { createSessions } from '../src/auth/sessions.ts'
 import { createTickets } from '../src/auth/tickets.ts'
 import { createVerifier } from '../src/auth/verify.ts'
+import { createBlackjackTable, registerBlackjack, type DealShoe } from '../src/games/blackjack.ts'
+import { createMarkets, registerMarkets } from '../src/markets.ts'
+import { createPokerRoom, registerPoker, type DeckShoe } from '../src/games/poker.ts'
+import { createRouletteTable, registerRoulette, type DecideRoulette } from '../src/games/roulette.ts'
+import { createCrazyTable, registerCrazyTime, type DecideCrazy } from '../src/games/crazytime.ts'
 import { createIntents } from '../src/live/intents.ts'
 import { createDb, UserRole, type Db } from '../src/db.ts'
 import { silentLogger } from '../src/log.ts'
@@ -72,12 +77,43 @@ export function token(name: string, options: TokenOptions = {}) {
 }
 
 /** The app on the test database, with a clock the test can move. */
-export function testApp(db: Db, start = Date.parse('2026-03-10T12:00:00Z')) {
+export function testApp(
+  db: Db,
+  start = Date.parse('2026-03-10T12:00:00Z'),
+  decide?: DecideCrazy,
+  spinRoulette?: DecideRoulette,
+  shoe?: DealShoe,
+  deck?: DeckShoe,
+) {
   const clock = { now: start }
   const tickets = createTickets(() => clock.now)
   const sessions = createSessions(db)
   const intents = createIntents({ db, log: silentLogger, now: () => clock.now })
+  const sent: { to: string; event: string; payload: any }[] = []
+  const deps = {
+    db,
+    log: silentLogger,
+    now: () => clock.now,
+    live: {
+      publish: (to: string, event: string, payload: unknown) => void sent.push({ to, event, payload: structuredClone(payload) }),
+      tell: (to: string, event: string, payload: unknown) => void sent.push({ to, event, payload }),
+    },
+  }
+  const crazy = createCrazyTable({ ...deps, everyMs: 120_000, decide })
+  registerCrazyTime(intents, crazy)
+  const roulette = createRouletteTable({ ...deps, everyMs: 45_000, decide: spinRoulette })
+  registerRoulette(intents, roulette)
+  /** Members this test treats as without a connection. */
+  const offline = new Set<string>()
+  const blackjack = createBlackjackTable({ ...deps, shoe, live: { ...deps.live, online: (userId) => !offline.has(userId) } })
+  registerBlackjack(intents, blackjack)
+  const poker = createPokerRoom({ ...deps, shoe: deck, live: { ...deps.live, online: (userId) => !offline.has(userId) } })
+  registerPoker(intents, poker)
+  const markets = createMarkets(deps)
+  registerMarkets(intents, markets)
   const app = createApp({
+    games: { crazy, roulette, blackjack, poker },
+    markets,
     db,
     verify,
     verifyLogout,
@@ -101,6 +137,13 @@ export function testApp(db: Db, start = Date.parse('2026-03-10T12:00:00Z')) {
     sessions,
     tickets,
     intents,
+    crazy,
+    roulette,
+    blackjack,
+    poker,
+    markets,
+    offline,
+    sent,
     call,
     claim: (kind: 'daily' | 'bailout', bearer: string) => call(`/api/v1/claims/${kind}`, bearer, { method: 'POST' }),
   }

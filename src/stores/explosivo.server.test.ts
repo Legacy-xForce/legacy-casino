@@ -27,6 +27,7 @@ const me: ApiMe = {
   isAdmin: false,
   balance: 500,
   netWorth: 500,
+  tableChips: 0,
   streak: 1,
   dailyAvailable: null,
   bailoutAvailable: false,
@@ -79,7 +80,7 @@ describe('slots with a casino server', () => {
     expect(game.sending).toBe(true)
     expect(await game.spin()).toBeNull()
     await vi.waitFor(() => expect(game.presenting).toBe(true))
-    expect(live.intent).toHaveBeenCalledExactlyOnceWith('SPIN', { bet: 100, mode: 'base' })
+    expect(live.intent).toHaveBeenCalledExactlyOnceWith('SPIN', { bet: 100, mode: 'base' }, undefined)
     expect(session.balance).toBe(400 + round.win)
     expect(session.visibleBalance).toBe(400)
     await useAccountStore().refresh()
@@ -100,7 +101,7 @@ describe('slots with a casino server', () => {
     serverPlays(winningRound())
     game.setAnte(true)
     await game.spin()
-    expect(live.intent).toHaveBeenLastCalledWith('SPIN', { bet: 100, mode: 'ante' })
+    expect(live.intent).toHaveBeenLastCalledWith('SPIN', { bet: 100, mode: 'ante' }, undefined)
   })
 
   it('bets only saved chips, never practice ones', () => {

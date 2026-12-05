@@ -12,6 +12,8 @@ export interface ApiMe extends ApiMember {
   isAdmin: boolean
   balance: number
   netWorth: number
+  /** Chips sitting on poker tables; part of the net worth, not of the balance. */
+  tableChips: number
   streak: number
   /** What today's drop pays, or null once collected. */
   dailyAvailable: number | null
