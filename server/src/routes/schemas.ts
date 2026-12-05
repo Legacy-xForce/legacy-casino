@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi'
-import type { ApiClaim, ApiLeaderboard, ApiLedgerPage, ApiMe, ApiMember, ApiStreamTicket } from '../shared.ts'
+import type { ApiClaim, ApiLeaderboard, ApiLedgerPage, ApiMe, ApiMember, ApiSnapshot, ApiStreamTicket } from '../shared.ts'
 
 export const ErrorBody = z.object({ error: z.string(), message: z.string() }).openapi('Error')
 
@@ -51,6 +51,24 @@ export const Leaderboard = z
   .object({ standings: z.array(Member.extend({ rank: z.number().int(), netWorth: z.number() })) })
   .openapi('Leaderboard')
 
+export const Snapshot = z
+  .object({
+    serverNow: z.number(),
+    epoch: z.string().openapi({ description: 'Send with every intent; a new one means the server restarted' }),
+    seq: z.number().int().openapi({ description: 'The last intent accepted from this client' }),
+    me: Me,
+    rounds: z.array(
+      z.object({
+        id: z.string(),
+        game: z.string(),
+        seedHash: z.string(),
+        startedAt: z.iso.datetime(),
+        bets: z.array(z.object({ betKey: z.string(), amount: z.number() })),
+      }),
+    ),
+  })
+  .openapi('Snapshot')
+
 export const StreamTicket = z
   .object({ ticket: z.string(), expiresIn: z.number().int().openapi({ description: 'Seconds' }) })
   .openapi('StreamTicket')
@@ -68,7 +86,8 @@ export const contract: [
   Same<z.infer<typeof LedgerPage>, ApiLedgerPage>,
   Same<z.infer<typeof Leaderboard>, ApiLeaderboard>,
   Same<z.infer<typeof StreamTicket>, ApiStreamTicket>,
-] = [true, true, true, true, true, true]
+  Same<z.infer<typeof Snapshot>, ApiSnapshot>,
+] = [true, true, true, true, true, true, true]
 
 const json = <T extends z.ZodType>(schema: T, description: string) => ({ description, content: { 'application/json': { schema } } })
 

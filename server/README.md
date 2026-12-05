@@ -45,6 +45,7 @@ sh scripts/smoke.sh     # builds the image and boots it against an empty databas
 | `POST /api/v1/claims/daily` | `casino.write` | once per Europe/Rome day |
 | `POST /api/v1/claims/bailout` | `casino.write` | once a day, only at zero chips |
 | `POST /api/v1/streams/ticket` | `casino.read` | single-use ticket for a live connection, 30 s |
+| `GET /api/v1/state/snapshot?client=` | `casino.read` | member, open rounds, own stakes, intent position |
 | `POST /auth/backchannel-logout` | logout token | Legacy Auth ends a session |
 
 Requests carry the Legacy Auth access token (`Authorization: Bearer`), verified
@@ -71,6 +72,18 @@ than 2,000× its stake (20,000× on Crazy Time bonus spots) voids the round. Rou
 left open by a stopped server are voided at the next start.
 
 Routes that change something allow a burst of 20 per member, then 5 a second.
+
+## Live connection
+
+Socket.IO on the same port, WebSocket only; the wire types are
+`../src/shared/live.ts`. Connect with `auth: { ticket, clientId }`. Every
+connection joins `lobby` and a private channel; `subscribe` adds `market:<id>`,
+`table:<id>` or `round:<id>`. Changes are sent as `intent` with `epoch`, a rising
+`seq` and, inside a round, `roundId`; repeats, overtaken ones, ones written for a
+previous server process and ones for an ended round are refused. The server
+closes a connection on logout, or when the token behind its ticket lapses unless
+a fresh ticket arrives as `renew` first; a client closed that way reconnects by
+hand, then loads a snapshot. No game registers an intent yet.
 
 ## Schema
 

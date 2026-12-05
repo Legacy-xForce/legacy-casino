@@ -6,10 +6,13 @@ export interface Limit {
 }
 
 export const WRITE_LIMIT: Limit = { burst: 20, perSecond: 5 }
+/** Intents over live connections: per member, and per connection. */
+export const INTENT_LIMIT: Limit = { burst: 20, perSecond: 5 }
 
 export function createRateLimiter({ burst, perSecond }: Limit, now: () => number = Date.now) {
   const buckets = new Map<string, { tokens: number; at: number }>()
   return {
+    forget: (key: string) => void buckets.delete(key),
     /** False when `key` has used up its allowance; nothing is counted then. */
     take(key: string): boolean {
       const time = now()

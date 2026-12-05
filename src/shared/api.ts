@@ -56,3 +56,28 @@ export interface ApiStreamTicket {
   ticket: string
   expiresIn: number
 }
+
+export interface ApiRoundBet {
+  betKey: string
+  amount: number
+}
+
+/** A round still open. Its outcome is not here: nothing is revealed before it ends. */
+export interface ApiRound {
+  id: string
+  game: string
+  seedHash: string
+  startedAt: string
+  /** The member's own stakes in it. */
+  bets: ApiRoundBet[]
+}
+
+/** Replaces what a client holds, on connecting and after any doubt. */
+export interface ApiSnapshot {
+  serverNow: number
+  epoch: string
+  /** The last `seq` accepted from the client asking. */
+  seq: number
+  me: ApiMe
+  rounds: ApiRound[]
+}

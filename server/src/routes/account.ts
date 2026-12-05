@@ -19,6 +19,11 @@ async function standings(db: Db) {
     .map((row, index) => ({ rank: index + 1, ...row }))
 }
 
+export async function memberState(db: Db, user: User, now: number) {
+  const [worth, faucets] = await Promise.all([netWorth(db, user), faucetState(db, user, now)])
+  return { ...member(user), isAdmin: user.role === 'ADMIN', balance: user.balance.toNumber(), netWorth: worth, ...faucets }
+}
+
 export function accountRoutes(app: OpenAPIHono<AppEnv>, { now, ...auth }: AuthDeps & { now: () => number }) {
   const { db } = auth
   const read = requireScope(auth, 'casino.read')
@@ -33,11 +38,7 @@ export function accountRoutes(app: OpenAPIHono<AppEnv>, { now, ...auth }: AuthDe
       middleware: [read] as const,
       responses: answers(Me, 'The member'),
     }),
-    async (c) => {
-      const user = c.get('user')
-      const [worth, faucets] = await Promise.all([netWorth(db, user), faucetState(db, user, now())])
-      return c.json({ ...member(user), isAdmin: user.role === 'ADMIN', balance: user.balance.toNumber(), netWorth: worth, ...faucets }, 200)
-    },
+    async (c) => c.json(await memberState(db, c.get('user'), now()), 200),
   )
 
   app.openapi(

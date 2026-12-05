@@ -4,6 +4,7 @@ import { createLogoutVerifier } from '../src/auth/logout.ts'
 import { createSessions } from '../src/auth/sessions.ts'
 import { createTickets } from '../src/auth/tickets.ts'
 import { createVerifier } from '../src/auth/verify.ts'
+import { createIntents } from '../src/live/intents.ts'
 import { createDb, UserRole, type Db } from '../src/db.ts'
 import { silentLogger } from '../src/log.ts'
 import { testDatabaseUrl } from './databaseUrl.ts'
@@ -75,12 +76,14 @@ export function testApp(db: Db, start = Date.parse('2026-03-10T12:00:00Z')) {
   const clock = { now: start }
   const tickets = createTickets(() => clock.now)
   const sessions = createSessions(db)
+  const intents = createIntents({ db, log: silentLogger, now: () => clock.now })
   const app = createApp({
     db,
     verify,
     verifyLogout,
     sessions,
     tickets,
+    intents,
     log: silentLogger,
     now: () => clock.now,
     config: { authIssuer: ISSUER, corsOrigins: ['https://casino.test'], version: 'test' },
@@ -97,6 +100,7 @@ export function testApp(db: Db, start = Date.parse('2026-03-10T12:00:00Z')) {
     clock,
     sessions,
     tickets,
+    intents,
     call,
     claim: (kind: 'daily' | 'bailout', bearer: string) => call(`/api/v1/claims/${kind}`, bearer, { method: 'POST' }),
   }

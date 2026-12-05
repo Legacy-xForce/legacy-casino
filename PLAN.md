@@ -32,7 +32,7 @@ commit before it):
 | Check | Result |
 | :--- | :--- |
 | `format:check`, `typecheck`, `build` | pass |
-| `npm test` | 43 files, 468 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 73 pass |
+| `npm test` | 43 files, 468 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 94 pass |
 | `npm run budget` | entry 101.3 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
 | `npm run a11y`, `npm run validate` | pass |
 | Browser walk, every route at 1440 and 360 px | no page errors or sideways scroll; its gaps (T-50 to T-54) are fixed |
@@ -50,9 +50,10 @@ commit before it):
 | Ledger, idempotency, daily claim, streak, bailout, reconciliation, net worth, leaderboard | DONE | `server/test/ledger.test.ts`, `api.test.ts` |
 | Back-channel logout, single-use socket tickets | DONE | `server/test/session.test.ts` |
 | Commit–reveal RNG, round ledger, payout ceilings, write rate limit | DONE | `server/test/rounds.test.ts`, `rng.test.ts` |
+| Socket.IO connection by ticket, rooms, intent checks, snapshot | DONE | `server/test/live.test.ts` |
 
-MISSING: Socket.IO, game and market routes, metrics, FCM, admin tools,
-deployment.
+MISSING: game and market routes and intents, chat, activity and presence,
+metrics, FCM, admin tools, deployment.
 
 Sign-in (2026-12-05) is browser-only: code + PKCE as public client `casino-spa`
 (`src/lib/auth/`, `src/stores/auth.ts`, `src/stores/auth.test.ts`), access token
@@ -144,7 +145,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-12 | ~~Auth~~: JWKS verification, back-channel logout, socket tickets; SPA sign-in with browser-held tokens and serialized refresh (D6) | T-10, T-11 | DONE: `server/test/auth.test.ts`, `session.test.ts`, `src/stores/auth.test.ts`. At deployment: set `backchannel_logout_uri` on `casino-spa` |
 | T-13 | Ledger, daily claim, streak, bailout, idempotency, `CHECK (balance >= 0)`, reconciliation, net worth | T-11 | DONE: `server/test/ledger.test.ts`, `api.test.ts`; Phase 0 exit also walked through the web app against a local `legacy-auth` (2026-12-05) |
 | T-14 | ~~`Rng` + commit/reveal + ledger payout caps (§6)~~ | T-13 | DONE: a round verifies from its revealed seed and an over-cap settlement is voided (`server/test/rounds.test.ts`, `rng.test.ts`); writes are rate limited per member. Left to later tasks: socket intent limits (T-15), market trade limits (T-18) |
-| T-15 | Socket.IO rooms, snapshot endpoint, intent `seq`/`roundId` rejection (§8) | T-12 | late join gets a snapshot; stale/duplicate intents rejected |
+| T-15 | ~~Socket.IO rooms, snapshot endpoint, intent `seq`/`roundId` rejection (§8)~~ | T-12 | DONE: late join gets a snapshot, stale and duplicate intents rejected (`server/test/live.test.ts`). The web app connects from T-16 |
 | T-16 | Phase 1 — Slots server rounds | T-14, T-15 | round settles atomically and is verifiable; calibration test green |
 | T-17 | Phase 2 — Blackjack server tables, timers, disconnects | T-15 | two clients play one hand; timeout/disconnect settle correctly |
 | T-18 | Phase 3 — Markets server, persisted price points, 48 h/admin fallback | T-15 | disputed market resolves by vote; net worth matches leaderboard; two-week chips in/out review scheduled |

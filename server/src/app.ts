@@ -11,11 +11,13 @@ import type { VerifyToken } from './auth/verify.ts'
 import type { Config } from './config.ts'
 import type { Db } from './db.ts'
 import { ApiError } from './errors.ts'
+import type { Intents } from './live/intents.ts'
 import { describeError, type Logger } from './log.ts'
 import { createRateLimiter, WRITE_LIMIT } from './rateLimit.ts'
 import { accountRoutes } from './routes/account.ts'
 import { healthRoutes } from './routes/health.ts'
 import { sessionRoutes } from './routes/session.ts'
+import { stateRoutes } from './routes/state.ts'
 
 export interface Deps {
   db: Db
@@ -23,12 +25,13 @@ export interface Deps {
   verifyLogout: VerifyLogoutToken
   sessions: Sessions
   tickets: Tickets
+  intents: Intents
   config: Pick<Config, 'authIssuer' | 'corsOrigins' | 'version'>
   log: Logger
   now?: () => number
 }
 
-export function createApp({ db, verify, verifyLogout, sessions, tickets, config, log, now = Date.now }: Deps) {
+export function createApp({ db, verify, verifyLogout, sessions, tickets, intents, config, log, now = Date.now }: Deps) {
   sessions.onRevoked((sid) => tickets.dropSession(sid))
 
   const app = new OpenAPIHono<AppEnv>({
@@ -69,6 +72,7 @@ export function createApp({ db, verify, verifyLogout, sessions, tickets, config,
   healthRoutes(app, { db, version: config.version, log })
   const auth = { db, verify, sessions, issuer: config.authIssuer, writes: createRateLimiter(WRITE_LIMIT, now) }
   accountRoutes(app, { ...auth, now })
+  stateRoutes(app, { ...auth, intents, now })
   sessionRoutes(app, { ...auth, verifyLogout, tickets, log })
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'bearer', { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })
