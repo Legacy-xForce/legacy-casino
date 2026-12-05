@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, useId, watch } from 'vue'
 import { ChevronDown, Gift } from '@lucide/vue'
+import AccountRow from '@/components/AccountRow.vue'
 import CasinoChip from '@/components/stage/hud/CasinoChip.vue'
 import { FAUCETS } from '@/shared/economy'
 import { useSessionStore } from '@/stores/session'
@@ -57,7 +58,7 @@ onBeforeUnmount(() => {
       <div
         v-if="open"
         :id="panelId"
-        class="wallet-panel absolute right-0 top-[calc(100%+8px)] z-50 w-[min(20rem,calc(100vw-2rem))] p-5"
+        class="wallet-panel absolute right-0 top-[calc(100%+8px)] z-50 max-h-[calc(100dvh-5rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto p-5"
         role="region"
         aria-label="Wallet"
       >
@@ -101,6 +102,7 @@ onBeforeUnmount(() => {
           <li v-if="!session.history.length" class="py-2 text-muted">No moves yet.</li>
         </ul>
         <p class="mt-2 text-xs text-muted">Last move {{ session.history[0] ? time(session.history[0].at) : '—' }}</p>
+        <AccountRow />
       </div>
     </Transition>
   </div>

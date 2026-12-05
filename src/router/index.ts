@@ -1,9 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { authEnabled, CALLBACK_PATH, LOGIN_PATH } from '@/lib/auth/config'
+import { safeReturnPath } from '@/lib/auth/profile'
+import { useAuthStore } from '@/stores/auth'
 import LobbyView from '@/views/LobbyView.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
+    { path: LOGIN_PATH, name: 'login', component: () => import('@/views/SignInView.vue'), meta: { title: 'Sign in', public: true } },
+    { path: CALLBACK_PATH, name: 'callback', component: { render: () => null }, meta: { title: 'Signing in', public: true } },
     { path: '/', name: 'lobby', component: LobbyView, meta: { title: 'Lobby', stage: true } },
     { path: '/markets', name: 'markets', component: () => import('@/views/MarketsView.vue'), meta: { title: 'Markets' } },
     { path: '/markets/:id', name: 'market', component: () => import('@/views/MarketDetailView.vue'), meta: { title: 'Market' } },
@@ -48,4 +53,20 @@ export const router = createRouter({
       : []),
   ],
   scrollBehavior: () => ({ top: 0 }),
+})
+
+/**
+ * Every page needs a Legacy Auth session; `meta.public` marks the exceptions. The OP's
+ * redirect to `/callback` is completed here, before anything renders.
+ */
+router.beforeEach(async (to) => {
+  if (!authEnabled) return true
+  const auth = useAuthStore()
+  if (to.path === CALLBACK_PATH) {
+    return { path: await auth.completeSignIn(new URL(to.fullPath, window.location.origin)), replace: true }
+  }
+  const signedIn = await auth.restore()
+  if (to.name === 'login') return signedIn ? { path: safeReturnPath(to.query.redirect) } : true
+  if (signedIn || to.meta.public) return true
+  return { name: 'login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
 })

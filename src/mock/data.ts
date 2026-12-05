@@ -1,7 +1,11 @@
+import { reactive } from 'vue'
 import type { ActivityEvent, PokerTable, Seat, User, UserId } from '@/types'
 
+/** The signed-in member. Reactive: Legacy Auth fills in who it is. */
+const you = reactive<User>({ id: 'u-you', username: 'you', displayName: 'You', color: '#10b981', isYou: true })
+
 export const USERS: User[] = [
-  { id: 'u-you', username: 'you', displayName: 'You', color: '#10b981', isYou: true },
+  you,
   { id: 'u-marco', username: 'marco', displayName: 'Marco', color: '#f59e0b', isAdmin: true },
   { id: 'u-giulia', username: 'giulia', displayName: 'Giulia', color: '#60a5fa' },
   { id: 'u-luca', username: 'luca', displayName: 'Luca', color: '#f472b6' },
@@ -17,6 +21,15 @@ export const USERS: User[] = [
 
 export const YOU: User = USERS[0]!
 export const ADMIN: User = USERS.find((user) => user.isAdmin)!
+
+/**
+ * Puts the Legacy Auth account on the member the mock data calls `u-you`. The id stays
+ * until a backend owns accounts.
+ */
+export function applyIdentity(identity: Pick<User, 'username' | 'displayName' | 'avatarUrl' | 'isAdmin'>) {
+  const { username, displayName, avatarUrl, isAdmin } = identity
+  Object.assign(you, { username, displayName, avatarUrl, isAdmin })
+}
 
 export function getUser(id?: UserId): User | undefined {
   return USERS.find((user) => user.id === id)

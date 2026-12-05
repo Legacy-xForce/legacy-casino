@@ -5,7 +5,8 @@
 </p>
 
 A Vite + Vue 3 + TypeScript prototype of the Legacy Casino UI. Everything runs on
-local mock data: no backend, no auth and no real database yet. The point is to
+local mock data: no backend and no real database yet. Sign-in is real, through
+Legacy Auth. The point is to
 see the layout, flows and realtime wiring before any backend implementation.
 
 ## Run
@@ -18,6 +19,16 @@ npm run typecheck
 npm test
 npm run format     # Prettier; CI runs format:check
 ```
+
+## Sign-in
+
+Every page needs a Legacy Auth session (OIDC, authorization code + PKCE, public
+client `casino-spa`). An account gets in only with casino access turned on in the
+Legacy Auth console, and the client must be enabled there
+(`POST /admin/oidc/clients/casino-spa/enable`). Redirect URIs cover
+`casino.legacy-group.tech`, `legacy-casino.pages.dev` (and previews) and
+`localhost:5173`. For UI work without an account, put `VITE_AUTH_DISABLED=true`
+in `.env.local`; `VITE_AUTH_URL` points at another OP.
 
 ## Screenshots
 
@@ -81,10 +92,10 @@ and `connected`:
   (`src/stores/realtime.ts`), so no view needs to change.
 
 Copy `.env.example` to `.env` to get started. Later the backend will also issue
-single-use socket tickets (the mock authenticates nobody).
+single-use socket tickets (the mock feed authenticates nobody).
 
 ## Not implemented yet
 
-Authentication (Legacy Auth OIDC), real ledger transactions, persisted data,
+Server-side token verification and back-channel logout, real ledger transactions, persisted data,
 server-authoritative game logic and RNG commit/reveal verification.
 Status, roadmap and backend spec live in [PLAN.md](PLAN.md).
