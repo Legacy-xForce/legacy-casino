@@ -44,6 +44,8 @@ export const useSessionStore = defineStore('session', () => {
     set: (value: number) => (own.value = value - (account.me?.balance ?? 0)),
   })
   const practice = computed(() => (server ? own.value : 0))
+  /** What a bet in a game the server runs may use: saved chips only, never practice ones. */
+  const spendable = computed(() => (server ? (account.me?.balance ?? 0) : balance.value))
   /** Sell-now value of open positions: the server's, or else what the markets store writes. */
   const mockMarketValue = ref(0)
   const marketValue = computed({
@@ -74,7 +76,10 @@ export const useSessionStore = defineStore('session', () => {
   /** Newest first: this page's moves, with the server's ledger when there is one. */
   const history = computed(() => {
     if (!server) return moves.value
-    const saved = account.entries.map((entry) => ({
+    // A win the server has paid stays off the list until it has been shown.
+    const held = new Set(Object.values(pending.value).map((hold) => hold.round))
+    const shown = account.entries.filter((entry) => entry.type !== 'GAME_PAYOUT' || !held.has(entry.referenceId ?? ''))
+    const saved = shown.map((entry) => ({
       id: entry.id,
       label: LEDGER_LABELS[entry.type] ?? 'Chips',
       amount: entry.amount,
@@ -92,7 +97,7 @@ export const useSessionStore = defineStore('session', () => {
    * `revealPending(key)` — called by the game store once its presentation resolved.
    * Without `defer` both follow `balance` immediately, so existing callers are unchanged.
    */
-  const pending = ref<Record<string, { amount: number; entries: WalletEntry[] }>>({})
+  const pending = ref<Record<string, { amount: number; entries: WalletEntry[]; round?: string }>>({})
   const pendingTotal = computed(() => Object.values(pending.value).reduce((sum, hold) => sum + hold.amount, 0))
   const visibleBalance = computed(() => Math.max(0, balance.value - pendingTotal.value))
 
@@ -120,6 +125,11 @@ export const useSessionStore = defineStore('session', () => {
     pending.value[key] = hold
   }
 
+  /** Like a deferred delta, for a win the server has already paid in `roundId`. */
+  function holdWin(key: string, roundId: string, amount: number) {
+    pending.value[key] = { amount, entries: [], round: roundId }
+  }
+
   /** Show deferred deltas: one key, or every key when omitted. Safe to call twice. */
   function revealPending(key?: string) {
     const keys = key === undefined ? Object.keys(pending.value) : [key]
@@ -128,6 +138,7 @@ export const useSessionStore = defineStore('session', () => {
       if (!hold) continue
       delete pending.value[name]
       for (const entry of hold.entries) pushHistory(entry)
+      if (hold.round) void account.refresh()
     }
   }
 
@@ -179,6 +190,7 @@ export const useSessionStore = defineStore('session', () => {
   return {
     user,
     balance,
+    spendable,
     visibleBalance,
     practice,
     marketValue,
@@ -190,6 +202,7 @@ export const useSessionStore = defineStore('session', () => {
     setTheme,
     applyDelta,
     revealPending,
+    holdWin,
     claimDaily,
     dailyAmount,
     bailoutAvailable,

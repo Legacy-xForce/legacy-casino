@@ -45,6 +45,7 @@ sh scripts/smoke.sh     # builds the image and boots it against an empty databas
 | `POST /api/v1/claims/daily` | `casino.write` | once per Europe/Rome day |
 | `POST /api/v1/claims/bailout` | `casino.write` | once a day, only at zero chips |
 | `POST /api/v1/streams/ticket` | `casino.read` | single-use ticket for a live connection, 30 s |
+| `GET /api/v1/rounds/:id` | `casino.read` | a round; seed and outcome once it has ended |
 | `GET /api/v1/state/snapshot?client=` | `casino.read` | member, open rounds, own stakes, intent position |
 | `POST /auth/backchannel-logout` | logout token | Legacy Auth ends a session |
 
@@ -83,7 +84,14 @@ connection joins `lobby` and a private channel; `subscribe` adds `market:<id>`,
 previous server process and ones for an ended round are refused. The server
 closes a connection on logout, or when the token behind its ticket lapses unless
 a fresh ticket arrives as `renew` first; a client closed that way reconnects by
-hand, then loads a snapshot. No game registers an intent yet.
+hand, then loads a snapshot.
+
+| Intent | Data | Result |
+| :--- | :--- | :--- |
+| `SPIN` | `{ bet, mode: base \| ante \| buy }` | a whole slot round, settled, with its revealed seed |
+
+A slot round commits and reveals in the same transaction, so the revealed seed
+shows that the round replays, not that the seed was fixed before the bet.
 
 ## Schema
 

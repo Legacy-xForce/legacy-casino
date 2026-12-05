@@ -154,6 +154,7 @@ describe('service', () => {
       '/api/v1/leaderboard',
       '/api/v1/me',
       '/api/v1/me/ledger',
+      '/api/v1/rounds/{id}',
       '/api/v1/state/snapshot',
       '/api/v1/streams/ticket',
       '/auth/backchannel-logout',

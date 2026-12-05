@@ -7,6 +7,7 @@ import { createTickets } from './auth/tickets.ts'
 import { createVerifier, remoteKeys } from './auth/verify.ts'
 import { loadConfig } from './config.ts'
 import { createDb } from './db.ts'
+import { registerSlots } from './games/slots.ts'
 import { createHub } from './live/hub.ts'
 import { createIntents } from './live/intents.ts'
 import { findMismatches } from './ledger/reconcile.ts'
@@ -25,6 +26,7 @@ const keys = remoteKeys(config.authIssuer)
 const sessions = createSessions(db)
 const tickets = createTickets()
 const intents = createIntents({ db, log: logger })
+registerSlots(intents, { db, log: logger })
 const app = createApp({
   db,
   config,

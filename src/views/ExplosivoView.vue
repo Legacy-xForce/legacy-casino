@@ -58,7 +58,7 @@ function onReady(next: GameScene) {
   if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__explosivo = { stage: stageRef.value?.stage, scene: next, game }
 }
 function onPick(id: string) {
-  if (id === 'spin' && !game.presenting && !short.value) spin()
+  if (id === 'spin' && !game.busy && !short.value) spin()
 }
 
 /** A cluster's pay floats over it for a moment (decorative; the total is announced). */
@@ -109,7 +109,7 @@ watch(
   },
 )
 
-const short = computed(() => game.cost > session.balance)
+const short = computed(() => game.cost > session.spendable)
 /** From the award until the round settles. */
 const freeSpins = computed(() => game.shown.free || game.shown.freeSpinsLeft > 0)
 /** A bought round shows its scatter-trigger spin before handing over the bonus. */
@@ -156,7 +156,7 @@ onMounted(() => (warmTimer = window.setTimeout(warm, 600)))
 onBeforeUnmount(() => window.clearTimeout(warmTimer))
 
 function spin() {
-  if (game.presenting) return
+  if (game.busy) return
   void game.spin()
 }
 function skip() {
@@ -270,13 +270,7 @@ function buyBonus() {
 
     <template #actions>
       <div class="ex-bet hud-plate" role="group" aria-label="Stake">
-        <button
-          type="button"
-          class="hud-icon-btn"
-          :disabled="game.presenting || levelIndex <= 0"
-          aria-label="Lower stake"
-          @click="stepBet(-1)"
-        >
+        <button type="button" class="hud-icon-btn" :disabled="game.busy || levelIndex <= 0" aria-label="Lower stake" @click="stepBet(-1)">
           <Minus :size="18" />
         </button>
         <div class="ex-bet__value">
@@ -286,7 +280,7 @@ function buyBonus() {
         <button
           type="button"
           class="hud-icon-btn"
-          :disabled="game.presenting || levelIndex >= levels.length - 1"
+          :disabled="game.busy || levelIndex >= levels.length - 1"
           aria-label="Raise stake"
           @click="stepBet(1)"
         >
@@ -294,7 +288,7 @@ function buyBonus() {
         </button>
       </div>
 
-      <button type="button" class="ex-ante hud-plate" :aria-pressed="game.ante" :disabled="game.presenting" @click="toggleAnte">
+      <button type="button" class="ex-ante hud-plate" :aria-pressed="game.ante" :disabled="game.busy" @click="toggleAnte">
         <span class="ex-ante__switch" aria-hidden="true"><span /></span>
         <span class="ex-ante__text">
           <span>Ante bet</span>
@@ -307,7 +301,7 @@ function buyBonus() {
         class="ex-buy hud-plate"
         :disabled="!game.canBuyBonus"
         :aria-label="`Buy bonus ${format(game.bonusCost)} chips: free spins`"
-        :title="game.bonusCost > session.balance ? `The bonus costs ${format(game.bonusCost)} chips` : undefined"
+        :title="game.bonusCost > session.spendable ? `The bonus costs ${format(game.bonusCost)} chips` : undefined"
         @click="buyBonus"
       >
         <Sparkles :size="16" :stroke-width="1.9" aria-hidden="true" />
@@ -322,7 +316,7 @@ function buyBonus() {
         round
         hotkey=" "
         sound="slot-button"
-        :disabled="short"
+        :disabled="short || game.sending"
         :sub="format(game.cost)"
         @click="spin"
       >
@@ -332,7 +326,8 @@ function buyBonus() {
         <template #icon><FastForward :size="20" /></template>
         <span class="sr-only">Skip animation</span>
       </ActionButton>
-      <p v-if="short && !game.presenting" class="ex-short">Not enough chips for this stake.</p>
+      <p v-if="game.problem" class="ex-short" role="alert">{{ game.problem }}</p>
+      <p v-else-if="short && !game.busy" class="ex-short">Not enough chips for this stake.</p>
     </template>
 
     <template #drawer>

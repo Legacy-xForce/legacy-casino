@@ -4,10 +4,11 @@
   <img alt="Legacy Casino" src="docs/brand/legacy-casino.svg" width="96">
 </p>
 
-A Vite + Vue 3 + TypeScript build of the Legacy Casino UI. Everything on screen still
-runs on local mock data; sign-in is real, through Legacy Auth. The backend is being
-built in [`server/`](server/README.md): set `VITE_API_URL` to take chips, daily claim
-and leaderboard from it (games stay practice).
+A Vite + Vue 3 + TypeScript build of the Legacy Casino UI. By default everything on
+screen runs on local mock data; sign-in is real, through Legacy Auth. The backend is
+being built in [`server/`](server/README.md): with `VITE_API_URL` set, chips, the
+daily claim, the leaderboard and slot rounds come from it, and the other games stay
+practice.
 
 ## Run
 

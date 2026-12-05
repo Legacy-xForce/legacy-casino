@@ -1,5 +1,6 @@
 /**
- * The member's chips, claims and the standings as the casino server holds them.
+ * The member's chips, claims and the standings as the casino server holds them, and
+ * the live connection to it.
  * Idle, and never called, unless `serverAccounts`. Nothing here is computed in the
  * browser: every figure is the server's last answer.
  */
@@ -7,7 +8,8 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { createApiClient } from '@/lib/api/client'
 import { apiUrl, serverAccounts } from '@/lib/api/config'
-import type { ApiClaim, ApiLeaderboard, ApiLedgerEntry, ApiLedgerPage, ApiMe, ApiStanding } from '@/shared/api'
+import { createLiveClient } from '@/lib/live/client'
+import type { ApiClaim, ApiLeaderboard, ApiLedgerEntry, ApiLedgerPage, ApiMe, ApiStanding, ApiStreamTicket } from '@/shared/api'
 import { useAuthStore } from './auth'
 
 export const useAccountStore = defineStore('account', () => {
@@ -24,6 +26,8 @@ export const useAccountStore = defineStore('account', () => {
     token: () => useAuthStore().getAccessToken(),
     renew: () => useAuthStore().refresh(),
   })
+
+  let live: ReturnType<typeof createLiveClient> | null = null
 
   const failed = (failure: unknown) => {
     error.value = failure instanceof Error ? failure.message : 'The casino server isn’t answering.'
@@ -51,15 +55,35 @@ export const useAccountStore = defineStore('account', () => {
     return loading
   }
 
+  /** Reads again, once a read already under way (which may predate a change) is done. */
+  async function refresh() {
+    await loading
+    await load()
+  }
+
+  /** Asks the server to act. Rejects with its reason. */
+  function intent<T>(type: string, data: unknown): Promise<T> {
+    live ??= createLiveClient({
+      url: apiUrl,
+      ticket: async () => (await request<ApiStreamTicket>('/api/v1/streams/ticket', 'POST')).ticket,
+    })
+    return live.intent<T>(type, data)
+  }
+
+  /** The chips the server says are left after acting, before the next full read. */
+  function settle(balance: number) {
+    if (!me.value) return
+    me.value = { ...me.value, balance, netWorth: me.value.netWorth + balance - me.value.balance }
+    if (loading) void refresh()
+  }
+
   /** Returns what the server paid, or null when it paid nothing. */
   async function claim(kind: 'daily' | 'bailout'): Promise<ApiClaim | null> {
     if (!serverAccounts || claiming.value) return null
     claiming.value = true
     try {
       const result = await request<ApiClaim>(`/api/v1/claims/${kind}`, 'POST')
-      // A read already under way may predate the claim.
-      await loading
-      await load()
+      await refresh()
       return result.claimed ? result : null
     } catch (failure) {
       failed(failure)
@@ -69,5 +93,5 @@ export const useAccountStore = defineStore('account', () => {
     }
   }
 
-  return { enabled: serverAccounts, me, entries, standings, error, claiming, load, claim }
+  return { enabled: serverAccounts, me, entries, standings, error, claiming, load, refresh, claim, intent, settle }
 })

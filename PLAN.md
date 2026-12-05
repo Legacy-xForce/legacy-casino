@@ -24,16 +24,15 @@ uncommitted change to the roulette ball.
 
 ## S. Status snapshot
 
-One line: **the frontend mockup is largely built and signs in through Legacy Auth; the server has its scaffold, token checks and ledger and is not deployed; the web app takes chips, claims and standings from it only when `VITE_API_URL` is set.**
+One line: **the frontend is largely built and signs in through Legacy Auth; the server has sign-in checks, the ledger, fair rounds, a live connection and the slots, and is not deployed; the web app uses it only when `VITE_API_URL` is set.**
 
-Checks run on 2026-12-05 on branch `feat/server` (`validate` last ran on the
-commit before it):
+Checks run on 2026-12-05 on branch `feat/server`:
 
 | Check | Result |
 | :--- | :--- |
 | `format:check`, `typecheck`, `build` | pass |
-| `npm test` | 43 files, 468 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 94 pass |
-| `npm run budget` | entry 101.3 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
+| `npm test` | 45 files, 478 tests pass, 1 skipped (`calibrate`, on demand); in `server/`, 103 pass |
+| `npm run budget` | entry 102.3 of 130 kB gzip; largest lazy chunk 208.5 of 280 kB |
 | `npm run a11y`, `npm run validate` | pass |
 | Browser walk, every route at 1440 and 360 px | no page errors or sideways scroll; its gaps (T-50 to T-54) are fixed |
 | CI | `.github/workflows/ci.yml`, green on PR #2 and #3; `main` has no branch protection |
@@ -51,6 +50,7 @@ commit before it):
 | Back-channel logout, single-use socket tickets | DONE | `server/test/session.test.ts` |
 | Commit–reveal RNG, round ledger, payout ceilings, write rate limit | DONE | `server/test/rounds.test.ts`, `rng.test.ts` |
 | Socket.IO connection by ticket, rooms, intent checks, snapshot | DONE | `server/test/live.test.ts` |
+| Slot rounds: `SPIN` intent, round record with revealed seed | DONE | `server/test/slots.test.ts` |
 
 MISSING: game and market routes and intents, chat, activity and presence,
 metrics, FCM, admin tools, deployment.
@@ -64,7 +64,7 @@ against a local `legacy-auth`; `casino-spa` is enabled in production
 
 With `VITE_API_URL` set and sign-in on (`src/lib/api/`, `src/stores/account.ts`,
 `account.test.ts`), balance, net worth, streak, daily claim, bailout, wallet
-history and the leaderboard are the server's. Games, markets, activity, chat and
+history, the leaderboard and slot rounds are the server's. The other games, markets, activity, chat and
 presence stay mock: their chips show on top of the saved balance as practice
 play and are dropped on reload. Seen end to end on 2026-12-05 with a local
 `legacy-auth`, the server and the web app (real OIDC access tokens accepted; two
@@ -146,7 +146,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-13 | Ledger, daily claim, streak, bailout, idempotency, `CHECK (balance >= 0)`, reconciliation, net worth | T-11 | DONE: `server/test/ledger.test.ts`, `api.test.ts`; Phase 0 exit also walked through the web app against a local `legacy-auth` (2026-12-05) |
 | T-14 | ~~`Rng` + commit/reveal + ledger payout caps (§6)~~ | T-13 | DONE: a round verifies from its revealed seed and an over-cap settlement is voided (`server/test/rounds.test.ts`, `rng.test.ts`); writes are rate limited per member. Left to later tasks: socket intent limits (T-15), market trade limits (T-18) |
 | T-15 | ~~Socket.IO rooms, snapshot endpoint, intent `seq`/`roundId` rejection (§8)~~ | T-12 | DONE: late join gets a snapshot, stale and duplicate intents rejected (`server/test/live.test.ts`). The web app connects from T-16 |
-| T-16 | Phase 1 — Slots server rounds | T-14, T-15 | round settles atomically and is verifiable; calibration test green |
+| T-16 | ~~Phase 1 — Slots server rounds~~ | T-14, T-15 | DONE: `SPIN` intent settles in one transaction and replays from its seed (`server/test/slots.test.ts`); calibration test green; played in a browser against a local `legacy-auth` and server (2026-12-05) |
 | T-17 | Phase 2 — Blackjack server tables, timers, disconnects | T-15 | two clients play one hand; timeout/disconnect settle correctly |
 | T-18 | Phase 3 — Markets server, persisted price points, 48 h/admin fallback | T-15 | disputed market resolves by vote; net worth matches leaderboard; two-week chips in/out review scheduled |
 | T-19 | Phase 4 — Crazy Time 24/7 scheduler (T-03 done) | T-15 | all clients render one spin; restart resumes safely |
@@ -171,7 +171,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-52 | ~~Whole game titles at 360 px~~ | medium | DONE: all five measured clear of the controls at 360 and 390 px |
 | T-53 | ~~Entry bundle headroom~~ | high, before T-12 | DONE: the lobby is a lazy route, entry 100.2 of 130 kB; `vite.config.ts` keeps three and post-processing in separate chunks |
 | T-54 | ~~`/lab` out of production, tab titles~~ | low | DONE: lab is a development route; the title follows `meta.title` |
-| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | PARTIAL: API client, wallet, claims and leaderboard take server data (`src/stores/account.test.ts`). Left: member ids, connection state, snapshots, and every game and market (practice until T-15 to T-21) |
+| T-55 | Ready the client for server truth: member ids from the token (today every store uses `u-you`), an API client with loading and error states, connection and reconnect state, snapshot apply; blackjack, poker, slots, markets and the wallet decide outcomes in the browser | with T-12 to T-21 | PARTIAL: API client, wallet, claims, leaderboard and slot rounds take server data (`src/stores/account.test.ts`, `explosivo.server.test.ts`, `src/lib/live/client.test.ts`). Left: member ids, connection state, snapshot apply, and the other games and markets (practice until T-17 to T-21) |
 
 ### Z. Last
 

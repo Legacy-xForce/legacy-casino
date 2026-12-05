@@ -5,6 +5,8 @@
  * and a random id this client keeps across reconnects. The server answers `hello`.
  * Anything that changes something is an `intent`, acknowledged with a `LiveAck`.
  */
+import type { RoundOutcome } from './explosivo/types'
+
 export interface LiveHello {
   /** Changes when the server restarts; an intent written for another one is stale. */
   epoch: string
@@ -27,6 +29,21 @@ export type LiveAck =
   | { ok: true; seq: number; result?: unknown }
   /** `error` is a code: `duplicate_intent`, `stale_intent`, `round_closed`, `rate_limited`, … */
   | { ok: false; seq: number; error: string; message: string }
+
+/** `SPIN`: one whole slot round, free spins included, decided and paid by the server. */
+export interface SpinIntentData {
+  bet: number
+  /** `ante` pays 25% more for more scatters; `buy` buys the free-spin feature. */
+  mode: 'base' | 'ante' | 'buy'
+}
+
+export interface SpinIntentResult {
+  /** Already settled. `outcome.seed` is the revealed seed of `seedHash`. */
+  outcome: RoundOutcome
+  seedHash: string
+  /** The member's chips after the round. */
+  balance: number
+}
 
 /** `lobby`, `market:<id>`, `table:<id>` or `round:<id>`. */
 export type LiveRoom = string

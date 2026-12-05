@@ -4,6 +4,7 @@ export type ErrorCode =
   | 'insufficient_funds'
   | 'idempotency_conflict'
   | 'round_closed'
+  | 'round_voided'
   | 'duplicate_intent'
   | 'stale_intent'
   | 'unknown_intent'
@@ -19,6 +20,7 @@ const STATUS = {
   insufficient_funds: 409,
   idempotency_conflict: 409,
   round_closed: 409,
+  round_voided: 500,
   duplicate_intent: 409,
   stale_intent: 409,
   unknown_intent: 400,

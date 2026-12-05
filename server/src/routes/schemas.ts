@@ -1,5 +1,5 @@
 import { z } from '@hono/zod-openapi'
-import type { ApiClaim, ApiLeaderboard, ApiLedgerPage, ApiMe, ApiMember, ApiSnapshot, ApiStreamTicket } from '../shared.ts'
+import type { ApiClaim, ApiLeaderboard, ApiLedgerPage, ApiMe, ApiMember, ApiRoundRecord, ApiSnapshot, ApiStreamTicket } from '../shared.ts'
 
 export const ErrorBody = z.object({ error: z.string(), message: z.string() }).openapi('Error')
 
@@ -69,6 +69,20 @@ export const Snapshot = z
   })
   .openapi('Snapshot')
 
+export const RoundRecord = z
+  .object({
+    id: z.string(),
+    game: z.string(),
+    status: z.string(),
+    seedHash: z.string(),
+    seed: z.string().nullable().openapi({ description: 'Null until the round has ended' }),
+    result: z.unknown(),
+    startedAt: z.iso.datetime(),
+    settledAt: z.iso.datetime().nullable(),
+    bets: z.array(z.object({ betKey: z.string(), amount: z.number(), payout: z.number() })),
+  })
+  .openapi('RoundRecord')
+
 export const StreamTicket = z
   .object({ ticket: z.string(), expiresIn: z.number().int().openapi({ description: 'Seconds' }) })
   .openapi('StreamTicket')
@@ -87,7 +101,8 @@ export const contract: [
   Same<z.infer<typeof Leaderboard>, ApiLeaderboard>,
   Same<z.infer<typeof StreamTicket>, ApiStreamTicket>,
   Same<z.infer<typeof Snapshot>, ApiSnapshot>,
-] = [true, true, true, true, true, true, true]
+  Same<z.infer<typeof RoundRecord>, ApiRoundRecord>,
+] = [true, true, true, true, true, true, true, true]
 
 const json = <T extends z.ZodType>(schema: T, description: string) => ({ description, content: { 'application/json': { schema } } })
 
