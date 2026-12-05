@@ -20,6 +20,7 @@ import {
 import AppSwitcher from '@/components/AppSwitcher.vue'
 import BrandMark from '@/components/BrandMark.vue'
 import LoadErrorNotice from '@/components/LoadErrorNotice.vue'
+import ServerNotice from '@/components/ServerNotice.vue'
 import LivePresence from '@/components/LivePresence.vue'
 import ProfileButton from '@/components/ProfileButton.vue'
 import SocialDrawer from '@/components/SocialDrawer.vue'
@@ -28,6 +29,7 @@ import WalletPill from '@/components/WalletPill.vue'
 import ShellControls from '@/components/stage/hud/ShellControls.vue'
 import { installAudioUnlock, shell } from '@/components/stage/hud/shell'
 import { LOGIN_PATH } from '@/lib/auth/config'
+import { useAccountStore } from '@/stores/account'
 import { useAuthStore } from '@/stores/auth'
 import { useBlackjackStore } from '@/stores/blackjack'
 import { useCrazyTimeStore } from '@/stores/crazyTime'
@@ -39,6 +41,7 @@ import { useSessionStore, type Theme } from '@/stores/session'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const account = useAccountStore()
 const session = useSessionStore()
 const realtime = useRealtimeStore()
 const presence = usePresenceStore()
@@ -105,6 +108,11 @@ watch(
   },
 )
 
+// Coming back to the tab: claims and standings may have moved on elsewhere.
+const onVisible = () => {
+  if (document.visibilityState === 'visible' && auth.signedIn) void account.load()
+}
+
 let stopWatching: (() => void) | undefined
 let ticker: number | undefined
 onMounted(() => {
@@ -112,6 +120,7 @@ onMounted(() => {
   registerRealtime()
   installAudioUnlock()
   stopWatching = auth.watchSession()
+  document.addEventListener('visibilitychange', onVisible)
   ticker = window.setInterval(() => {
     session.tick()
     blackjack.tick()
@@ -122,6 +131,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.clearInterval(ticker)
   stopWatching?.()
+  document.removeEventListener('visibilitychange', onVisible)
 })
 </script>
 
@@ -130,6 +140,7 @@ onUnmounted(() => {
   <!-- The door: no shell, nothing of the club, until there is a session. -->
   <RouterView v-if="route.meta.public" />
   <template v-else>
+    <ServerNotice />
     <a href="#main" class="sr-only-focusable fixed left-3 top-3 z-[80] rounded-md bg-accent px-4 py-2 font-semibold text-on-accent"
       >Skip to content</a
     >

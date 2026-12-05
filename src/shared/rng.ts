@@ -14,7 +14,8 @@ export interface Rng {
 
 const TWO_32 = 0x1_0000_0000
 
-function fromUint32(source: () => number): Rng {
+/** An Rng over any stream of uniform 32-bit integers. */
+export function createRngFromUint32(source: () => number): Rng {
   function int(maxExclusive: number): number {
     if (!Number.isInteger(maxExclusive) || maxExclusive <= 0 || maxExclusive > TWO_32) {
       throw new RangeError(`int() needs an integer in [1, 2^32], got ${maxExclusive}`)
@@ -43,7 +44,7 @@ export function hashSeed(seed: string): number {
 /** Deterministic mulberry32 stream. Same seed, same sequence, on every machine. */
 export function createSeededRng(seed: number | string): Rng {
   let state = typeof seed === 'string' ? hashSeed(seed) : seed >>> 0
-  return fromUint32(() => {
+  return createRngFromUint32(() => {
     state = (state + 0x6d2b79f5) >>> 0
     let t = state
     t = Math.imul(t ^ (t >>> 15), t | 1)
@@ -55,7 +56,7 @@ export function createSeededRng(seed: number | string): Rng {
 /** Backed by Web Crypto (browsers and Node). */
 export function createCryptoRng(): Rng {
   const buffer = new Uint32Array(1)
-  return fromUint32(() => {
+  return createRngFromUint32(() => {
     globalThis.crypto.getRandomValues(buffer)
     return buffer[0]!
   })

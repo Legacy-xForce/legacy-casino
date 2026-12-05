@@ -53,7 +53,7 @@ const format = (value: number) => Math.round(value).toLocaleString('en-US')
         <dl class="mt-4 grid grid-cols-3 border-y border-line py-3">
           <div>
             <dt class="label">Place</dt>
-            <dd class="mt-0.5 font-semibold tabular">{{ you?.rank }}</dd>
+            <dd class="mt-0.5 font-semibold tabular">{{ you?.rank ?? '—' }}</dd>
           </div>
           <div class="border-x border-line">
             <dt class="label">Net worth</dt>

@@ -7,6 +7,9 @@
  * final state, then queue every event on `channel` and follow along in `shown`.
  * When the last event resolves (or is skipped: route change, skip button) the
  * session reveals the win and `announcement` gets the result sentence.
+ *
+ * With a casino server the round is not decided here: a `SPIN` intent returns it
+ * already settled, and only the presentation is the browser's.
  */
 import { defineStore } from 'pinia'
 import { computed, markRaw, reactive, ref, shallowRef } from 'vue'
@@ -27,6 +30,8 @@ import {
   type SpinEvent,
   type WinTier,
 } from '@/shared/explosivo'
+import type { SpinIntentData, SpinIntentResult } from '@/shared/live'
+import { useAccountStore } from './account'
 import { useActivityStore } from './activity'
 import { useSessionStore } from './session'
 
@@ -53,6 +58,11 @@ export const useExplosivoStore = defineStore('slots', () => {
   const outcome = shallowRef<RoundOutcome | null>(null)
   const grid = shallowRef<Grid>(OPENING)
   const presenting = ref(false)
+  /** Waiting for the server to answer a spin. */
+  const sending = ref(false)
+  /** Why the last spin did not happen, or could not be confirmed. */
+  const problem = ref<string | null>(null)
+  const server = useAccountStore().enabled
   const spins = ref(0)
   const lastWin = ref(0)
   const lastTier = ref<WinTier>('none')
@@ -81,8 +91,9 @@ export const useExplosivoStore = defineStore('slots', () => {
 
   const cost = computed(() => spinCost(bet.value, ante.value, config))
   const bonusCostChips = computed(() => bonusCost(bet.value, config))
-  const canSpin = computed(() => !presenting.value && useSessionStore().balance >= cost.value)
-  const canBuyBonus = computed(() => !presenting.value && useSessionStore().balance >= bonusCostChips.value)
+  const busy = computed(() => presenting.value || sending.value)
+  const canSpin = computed(() => !busy.value && useSessionStore().spendable >= cost.value)
+  const canBuyBonus = computed(() => !busy.value && useSessionStore().spendable >= bonusCostChips.value)
 
   const snapshot = computed<ExplosivoSnapshot>(() => ({
     roundId: outcome.value?.roundId ?? null,
@@ -185,11 +196,9 @@ export const useExplosivoStore = defineStore('slots', () => {
   }
 
   /** Settle and present an already-decided round. Resolves after its presentation. */
-  async function runRound(round: RoundOutcome, label: string): Promise<RoundOutcome> {
+  async function runRound(round: RoundOutcome): Promise<RoundOutcome> {
     const session = useSessionStore()
     const startedAt = Date.now()
-    session.applyDelta(-round.cost, label)
-    if (round.win > 0) session.applyDelta(round.win, `${GAME} win`, { defer: HOLD })
 
     outcome.value = round
     grid.value = round.spins.at(-1)!.final
@@ -219,20 +228,49 @@ export const useExplosivoStore = defineStore('slots', () => {
     return round
   }
 
+  /** Practice and mock data: decided here, settled on the local balance. */
+  function playLocally(round: RoundOutcome, label: string) {
+    const session = useSessionStore()
+    session.applyDelta(-round.cost, label)
+    if (round.win > 0) session.applyDelta(round.win, `${GAME} win`, { defer: HOLD })
+    return runRound(round)
+  }
+
+  async function playOnServer(mode: SpinIntentData['mode']): Promise<RoundOutcome | null> {
+    const account = useAccountStore()
+    const session = useSessionStore()
+    const wager: SpinIntentData = { bet: bet.value, mode }
+    sending.value = true
+    problem.value = null
+    let result: SpinIntentResult
+    try {
+      result = await account.intent<SpinIntentResult>('SPIN', wager)
+    } catch (failure) {
+      problem.value = failure instanceof Error ? failure.message : 'That spin did not go through.'
+      await account.refresh()
+      sending.value = false
+      return null
+    }
+    // Held before the balance moves, so the win never shows ahead of the reels.
+    if (result.outcome.win > 0) session.holdWin(HOLD, result.outcome.roundId, result.outcome.win)
+    account.settle(result.balance)
+    sending.value = false
+    return runRound(result.outcome)
+  }
+
   /** Decide, settle and present one paid spin. */
   async function spin(): Promise<RoundOutcome | null> {
-    const session = useSessionStore()
-    if (presenting.value || !config.betLevels.includes(bet.value) || session.balance < cost.value) return null
+    if (!canSpin.value || !config.betLevels.includes(bet.value)) return null
+    if (server) return playOnServer(ante.value ? 'ante' : 'base')
     const round = decideRound(rng, { bet: bet.value, ante: ante.value })
-    return runRound(round, `${GAME} bet${round.ante ? ' · ante' : ''}`)
+    return playLocally(round, `${GAME} bet${round.ante ? ' · ante' : ''}`)
   }
 
   /** Buy the free-spin feature: a spin that lands the scatters, then the bonus. */
   async function buyFeature(): Promise<RoundOutcome | null> {
-    const session = useSessionStore()
-    if (presenting.value || !config.betLevels.includes(bet.value) || session.balance < bonusCostChips.value) return null
-    const round = decideBonus(rng, { bet: bet.value })
-    return runRound(round, `${GAME} · bonus buy`)
+    if (!canBuyBonus.value || !config.betLevels.includes(bet.value)) return null
+    if (server) return playOnServer('buy')
+    return playLocally(decideBonus(rng, { bet: bet.value }), `${GAME} · bonus buy`)
   }
 
   /** Finish the current presentation now (skip button, route change). */
@@ -241,12 +279,12 @@ export const useExplosivoStore = defineStore('slots', () => {
   }
 
   function setBet(next: number) {
-    if (presenting.value || !config.betLevels.includes(next)) return
+    if (busy.value || !config.betLevels.includes(next)) return
     bet.value = next
   }
 
   function setAnte(next: boolean) {
-    if (presenting.value) return
+    if (busy.value) return
     ante.value = next
   }
 
@@ -268,6 +306,9 @@ export const useExplosivoStore = defineStore('slots', () => {
     outcome,
     grid,
     presenting,
+    sending,
+    busy,
+    problem,
     spins,
     lastWin,
     lastTier,

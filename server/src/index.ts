@@ -1,0 +1,67 @@
+import type { Server } from 'node:http'
+import { serve } from '@hono/node-server'
+import { createApp } from './app.ts'
+import { createLogoutVerifier } from './auth/logout.ts'
+import { createSessions } from './auth/sessions.ts'
+import { createTickets } from './auth/tickets.ts'
+import { createVerifier, remoteKeys } from './auth/verify.ts'
+import { loadConfig } from './config.ts'
+import { createDb } from './db.ts'
+import { registerSlots } from './games/slots.ts'
+import { createHub } from './live/hub.ts'
+import { createIntents } from './live/intents.ts'
+import { findMismatches } from './ledger/reconcile.ts'
+import { voidAbandonedRounds } from './ledger/rounds.ts'
+import { describeError, logger } from './log.ts'
+
+const RECONCILE_EVERY_MS = 6 * 3_600_000
+
+const config = loadConfig()
+const db = createDb(config.databaseUrl)
+// Before listening: no request may meet a round left over from the last process.
+const voided = await voidAbandonedRounds(db)
+if (voided) logger.info('voided rounds left open by the last run', { voided })
+
+const keys = remoteKeys(config.authIssuer)
+const sessions = createSessions(db)
+const tickets = createTickets()
+const intents = createIntents({ db, log: logger })
+registerSlots(intents, { db, log: logger })
+const app = createApp({
+  db,
+  config,
+  log: logger,
+  verify: createVerifier(config.authIssuer, keys),
+  verifyLogout: createLogoutVerifier(config.authIssuer, keys, config.clientId),
+  sessions,
+  tickets,
+  intents,
+})
+
+async function reconcile() {
+  try {
+    for (const { userId, brokenEntries } of await findMismatches(db)) {
+      logger.error('balance disagrees with the ledger', { userId, brokenEntries })
+    }
+  } catch (error) {
+    logger.error('reconciliation failed', { error: describeError(error) })
+  }
+}
+void reconcile()
+const timer = setInterval(reconcile, RECONCILE_EVERY_MS)
+
+const server = serve({ fetch: app.fetch, port: config.port }, ({ port }) => logger.info('listening', { port, version: config.version }))
+
+// `serve` types its result as any of Node's servers; without TLS options it is the plain one.
+const hub = createHub(server as Server, { db, tickets, sessions, intents, corsOrigins: config.corsOrigins, log: logger })
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    clearInterval(timer)
+    void hub.close().then(async () => {
+      await db.$disconnect()
+      process.exit(0)
+    })
+    setTimeout(() => process.exit(1), 10_000).unref()
+  })
+}

@@ -44,3 +44,39 @@ jobs:
           name: scene-screenshots
           path: shots
           if-no-files-found: ignore
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    services:
+      db:
+        # Thrown away with the job.
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: casino
+          POSTGRES_PASSWORD: casino
+          POSTGRES_DB: casino_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U casino" --health-interval 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run prisma:generate
+      - run: npm run typecheck
+      - run: npm test
+      - name: Migrations match the schema
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+        env:
+          DATABASE_URL: postgresql://casino:casino@127.0.0.1:5433/casino_test?schema=public
+      - run: npm run build
+      - run: sh scripts/smoke.sh
