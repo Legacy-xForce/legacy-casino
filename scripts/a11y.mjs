@@ -15,6 +15,7 @@ import { createServer } from 'vite'
 const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 const ROUTES = [
   '/login',
+  '/no-such-page',
   '/',
   '/markets',
   '/markets/m2',

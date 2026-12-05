@@ -9,7 +9,7 @@ import tokens from '@/shared/tokens.json'
  *
  * Query: ?still (bare scene, no HUD: lobby captures)  ?t=<seconds> (frozen clock)
  */
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { FastForward } from '@lucide/vue'
 import Avatar from '@/components/Avatar.vue'
@@ -29,6 +29,9 @@ import { useCrazyTimeStore } from '@/stores/crazyTime'
 import { useSessionStore } from '@/stores/session'
 import type { GameScene } from '@/three/core/types'
 import type { CrazyTimeScene } from '@/three/games/crazytime'
+
+/** Development builds only: force a result to watch its animation. */
+const DebugPanel = import.meta.env.DEV ? defineAsyncComponent(() => import('@/components/stage/CrazyDebugPanel.vue')) : null
 
 const game = useCrazyTimeStore()
 const session = useSessionStore()
@@ -213,6 +216,10 @@ const historyLabel = computed(() => `Recent results: ${history.value.map(spotNam
           spotConfig(spot).short
         }}</span>
       </span>
+    </template>
+
+    <template v-if="DebugPanel" #overlay>
+      <component :is="DebugPanel" />
     </template>
 
     <template #status>

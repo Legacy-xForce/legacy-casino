@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useSlots } from 'vue'
 import { BookOpen, ChevronLeft, MessagesSquare } from '@lucide/vue'
+import ProfileButton from '@/components/ProfileButton.vue'
 import WalletPill from '@/components/WalletPill.vue'
 import { usePresenceStore } from '@/stores/presence'
 import SlideOver from './SlideOver.vue'
@@ -134,6 +135,7 @@ defineExpose({ openDrawer, insets })
             {{ presence.onlineUsers.length }}
           </span>
         </button>
+        <ProfileButton plate />
       </div>
     </header>
 
@@ -283,6 +285,14 @@ defineExpose({ openDrawer, insets })
 .game-shell__info:empty,
 .game-shell__status:empty {
   display: none;
+}
+
+/* Back, title, balance, chat and profile share one row on a phone. */
+@media (max-width: 439px) {
+  .game-shell__title {
+    margin-left: 0;
+    font-size: 1.2rem;
+  }
 }
 
 @media (min-width: 768px) {

@@ -1,7 +1,7 @@
 /** Paints the picture on a lobby monitor. Laid out on a 640 × 360 grid. */
 import { css } from '@/three/kit/canvas'
 import { palette } from '@/three/look'
-import type { MonitorId, ScreenData } from './monitorIds'
+import { avatarBox, BOARD, type MonitorId, type ScreenData } from './monitorIds'
 
 export const PICTURE = { width: 1024, height: 576 } as const
 /** Rows under the picture holding the solid patch the power light samples. */
@@ -70,9 +70,26 @@ function paintMarkets(g: Ctx, rows: ScreenData['markets']) {
   })
 }
 
+/** Who has no picture, and what shows under one while it loads or in the floor's reflection. */
+function paintInitials(g: Ctx, row: ScreenData['board'][number], box: ReturnType<typeof avatarBox>) {
+  const radius = box.size / 2
+  g.beginPath()
+  g.arc(box.x + radius, box.y + radius, radius - 1, 0, Math.PI * 2)
+  g.fillStyle = '#1a1240'
+  g.fill()
+  g.lineWidth = 2
+  g.strokeStyle = row.color
+  g.stroke()
+  g.font = `600 22px ${FONT}`
+  g.fillStyle = INK
+  g.textAlign = 'center'
+  g.fillText(row.name.slice(0, 1).toUpperCase(), box.x + radius, box.y + radius + 8)
+  g.textAlign = 'left'
+}
+
 function paintBoard(g: Ctx, rows: ScreenData['board'], tint: number) {
   rows.forEach((row, i) => {
-    const y = 120 + i * 60
+    const y = BOARD.baseline + i * BOARD.step
     if (row.you) {
       g.fillStyle = css(palette.studioAmber, 0.16)
       g.fillRect(14, y - 42, 612, 56)
@@ -80,9 +97,10 @@ function paintBoard(g: Ctx, rows: ScreenData['board'], tint: number) {
     g.font = `700 36px ${FONT}`
     g.fillStyle = row.you ? css(palette.studioAmber) : css(tint)
     g.fillText(String(row.rank), 28, y)
+    paintInitials(g, row, avatarBox(i))
     g.font = `500 40px ${FONT}`
     g.fillStyle = row.you ? css(palette.studioAmber) : INK
-    g.fillText(fit(g, row.name, 340), 96, y)
+    g.fillText(fit(g, row.name, 285), 154, y)
     g.font = `600 40px ${FONT}`
     g.textAlign = 'right'
     g.fillText(row.worth.toLocaleString('en-US'), 612, y)

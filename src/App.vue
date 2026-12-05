@@ -18,9 +18,10 @@ import {
   Users,
 } from '@lucide/vue'
 import AppSwitcher from '@/components/AppSwitcher.vue'
-import Avatar from '@/components/Avatar.vue'
 import BrandMark from '@/components/BrandMark.vue'
+import LoadErrorNotice from '@/components/LoadErrorNotice.vue'
 import LivePresence from '@/components/LivePresence.vue'
+import ProfileButton from '@/components/ProfileButton.vue'
 import SocialDrawer from '@/components/SocialDrawer.vue'
 import SynthBackdrop from '@/components/SynthBackdrop.vue'
 import WalletPill from '@/components/WalletPill.vue'
@@ -125,6 +126,7 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <LoadErrorNotice />
   <!-- The door: no shell, nothing of the club, until there is a session. -->
   <RouterView v-if="route.meta.public" />
   <template v-else>
@@ -201,7 +203,10 @@ onUnmounted(() => {
       <!-- Main column -->
       <div class="flex min-h-dvh min-w-0 flex-col">
         <header v-if="!compact" class="topbar sticky top-0 z-30 flex h-16 items-center gap-2 px-4 lg:px-10">
-          <RouterLink to="/" class="lg:hidden" aria-label="Legacy, lobby"><BrandMark variant="inline" /></RouterLink>
+          <RouterLink to="/" class="lg:hidden" aria-label="Legacy, lobby">
+            <span class="block sm:hidden"><BrandMark variant="mark" /></span>
+            <span class="hidden sm:block"><BrandMark variant="inline" /></span>
+          </RouterLink>
           <div class="hidden items-center gap-3 lg:flex">
             <LivePresence :user-ids="presence.onlineUsers.map((user) => user.id)" :max="6" />
             <span class="text-sm text-muted"
@@ -231,7 +236,7 @@ onUnmounted(() => {
             >
               <Palette :size="20" :stroke-width="1.75" />
             </button>
-            <span class="ml-2 hidden lg:block"><Avatar :user="session.user" size="sm" show-online /></span>
+            <ProfileButton />
             <AppSwitcher current="casino" />
           </div>
         </header>

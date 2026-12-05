@@ -69,6 +69,8 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
 
   const phase = ref<CrazyPhase>('betting')
   const countdown = ref<number>(18)
+  /** Stops the countdown and the feed from starting rounds (debug panel). */
+  const held = ref(false)
   const roundId = ref('CT-1042')
   /** Resting angle of the wheel; the target angle once a spin is decided. */
   const angle = ref(0)
@@ -247,8 +249,8 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
     phase.value = 'bonus-pick'
     pick.value = { kind, deadline, windowMs, canPick, selection: null, open: true }
     // Only a backer holds the round open; the window runs even if nobody is watching.
-    const held = canPick ? waitForPick(windowMs) : Promise.resolve()
-    await Promise.all([channel.play({ type: 'bonus-pick', roundId: current.roundId, bonus: kind, windowMs, deadline, canPick }), held])
+    const waiting = canPick ? waitForPick(windowMs) : Promise.resolve()
+    await Promise.all([channel.play({ type: 'bonus-pick', roundId: current.roundId, bonus: kind, windowMs, deadline, canPick }), waiting])
     const selection = pick.value?.selection ?? null
     pick.value = { ...pick.value!, open: false }
     return selection
@@ -377,7 +379,7 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
 
   /** Called once a second by the app shell. */
   function tick() {
-    if (phase.value !== 'betting') return
+    if (phase.value !== 'betting' || held.value) return
     countdown.value -= 1
     if (countdown.value <= 0) void spinNow()
   }
@@ -397,6 +399,7 @@ export const useCrazyTimeStore = defineStore('crazyTime', () => {
     phase,
     spinning,
     countdown,
+    held,
     roundId,
     angle,
     round: roundView,
