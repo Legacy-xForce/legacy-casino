@@ -38,12 +38,17 @@ const openSocket: OpenSocket = async (url, auth) => {
   }
 }
 
+/** `online`: a connection is open. `offline`: something is watching and none is. */
+export type LiveStatus = 'idle' | 'online' | 'offline'
+
 export interface LiveClientOptions {
   url: string
   ticket: () => Promise<string>
   /** Stable across reconnects, so the server can tell a repeat from a new intent. */
   clientId?: string
   open?: OpenSocket
+  /** Called whenever the connection comes up or is lost while something watches. */
+  onStatus?: (status: LiveStatus) => void
 }
 
 export interface Watch {
@@ -59,12 +64,19 @@ interface Connection {
   seq: number
 }
 
-export function createLiveClient({ url, ticket, clientId = crypto.randomUUID(), open = openSocket }: LiveClientOptions) {
+export function createLiveClient({ url, ticket, clientId = crypto.randomUUID(), open = openSocket, onStatus }: LiveClientOptions) {
   let current: Connection | null = null
   let connecting: Promise<Connection> | null = null
   const watches = new Set<Watch>()
   let retry: ReturnType<typeof setTimeout> | undefined
   let delay: number = RETRY_MS[0]
+  let status: LiveStatus = 'idle'
+
+  function report(next: LiveStatus) {
+    if (next === status) return
+    status = next
+    onStatus?.(next)
+  }
 
   /** Opens a connection for those watching, trying again until one holds. */
   function keep() {
@@ -76,6 +88,7 @@ export function createLiveClient({ url, ticket, clientId = crypto.randomUUID(), 
   function later() {
     clearTimeout(retry)
     if (!watches.size) return
+    report('offline')
     retry = setTimeout(keep, delay)
     delay = Math.min(delay * 2, RETRY_MS[1])
   }
@@ -120,6 +133,7 @@ export function createLiveClient({ url, ticket, clientId = crypto.randomUUID(), 
       .then((next) => {
         current = next
         delay = RETRY_MS[0]
+        report('online')
         queueMicrotask(() => watches.forEach((watch) => watch.connected()))
         return next
       })
@@ -142,7 +156,10 @@ export function createLiveClient({ url, ticket, clientId = crypto.randomUUID(), 
       } else keep()
       return () => {
         watches.delete(watch)
-        if (!watches.size) clearTimeout(retry)
+        if (!watches.size) {
+          clearTimeout(retry)
+          report('idle')
+        }
       }
     },
     async intent<T>(type: string, data: unknown, roundId?: string): Promise<T> {
@@ -164,6 +181,7 @@ export function createLiveClient({ url, ticket, clientId = crypto.randomUUID(), 
       watches.clear()
       clearTimeout(retry)
       drop()
+      report('idle')
     },
   }
 }

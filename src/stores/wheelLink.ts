@@ -5,7 +5,7 @@
  * Wire shape: `src/shared/wheel.ts`.
  */
 import { ref } from 'vue'
-import { registerMembers, YOU } from '@/mock/data'
+import { registerMembers } from '@/mock/data'
 import type { WheelFelt, WheelOpenMessage, WheelPaidMessage, WheelSpinMessage, WheelStateMessage } from '@/shared/wheel'
 import { useAccountStore } from './account'
 import { useSessionStore } from './session'
@@ -22,10 +22,7 @@ export interface WheelGame<B extends { userId: string }, S extends Spin<B, O>, O
   /** A new round takes bets: clear the felt. */
   opened(roundId: string): void
   felt(bets: B[]): void
-  /** Ids of members, in an outcome, rewritten for this browser. */
-  localOutcome(outcome: O, local: (userId: string) => string): O
-  localSpin(spin: S, local: (userId: string) => string): S
-  /** This browser's chips in a local outcome. */
+  /** This browser's chips in an outcome. */
   winnings(outcome: O): number
   /** What the server holds, read on connecting. `shown` is the spin this browser has presented. */
   restore(state: T, shown: string | null): void
@@ -54,10 +51,9 @@ export function createWheelLink<B extends { userId: string }, S extends Spin<B, 
   let stop: (() => void) | null = null
 
   const session = () => useSessionStore()
-  const local = (userId: string) => (userId === useAccountStore().me?.id ? YOU.id : userId)
   const bets = (felt: WheelFelt<B>) => {
-    registerMembers(felt.members.filter((member) => local(member.id) === member.id))
-    return felt.bets.map((bet) => ({ ...bet, userId: local(bet.userId) }))
+    registerMembers(felt.members)
+    return felt.bets
   }
   const clock = (serverNow: number) => (shift = Date.now() - serverNow)
   const busy = () => waiting !== null || !game.idle()
@@ -103,10 +99,10 @@ export function createWheelLink<B extends { userId: string }, S extends Spin<B, 
       taking.value = false
       until = 0
       const outcome = new Promise<O | null>((done) => (waiting = { roundId: message.roundId, done }))
-      if (message.outcome) answer(game.localOutcome(message.outcome, local))
+      if (message.outcome) answer(message.outcome)
       try {
         if (late) await game.ready()
-        await game.present(game.localSpin({ ...message, bets: bets(message) }, local), shift, outcome)
+        await game.present({ ...message, bets: bets(message) }, shift, outcome)
       } finally {
         if (waiting?.roundId === message.roundId) waiting = null
         session().revealPending(game.name)
@@ -117,7 +113,7 @@ export function createWheelLink<B extends { userId: string }, S extends Spin<B, 
   }
 
   function outcome(message: O) {
-    if (waiting?.roundId === message.roundId) answer(game.localOutcome(message, local))
+    if (waiting?.roundId === message.roundId) answer(message)
   }
 
   /** Our own win, sent just before the message that shows it. */

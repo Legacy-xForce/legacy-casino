@@ -14,6 +14,7 @@ watch(
 </script>
 
 <template>
+  <p v-if="account.link === 'offline'" class="link" role="status">Reconnecting to the casino… Tables update again once it’s back.</p>
   <div v-if="account.error && !dismissed" class="notice" role="alert">
     <p class="font-semibold">{{ account.error }}</p>
     <p class="mt-1 text-sm text-muted">
@@ -27,6 +28,19 @@ watch(
 </template>
 
 <style scoped>
+.link {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 85;
+  transform: translateX(-50%);
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  color: var(--c-ink);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line-strong);
+  border-radius: 999px;
+}
 .notice {
   position: fixed;
   left: 50%;

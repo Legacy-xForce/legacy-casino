@@ -4,6 +4,7 @@ import { authEnabled, LOGIN_PATH, profilePictureUrl } from '@/lib/auth/config'
 import { AuthError, AuthRejectedError, SignInDeniedError } from '@/lib/auth/errors'
 import { withRefreshLock } from '@/lib/auth/lock'
 import { profileFromToken, safeReturnPath, type Profile } from '@/lib/auth/profile'
+import { serverAccounts } from '@/lib/api/config'
 import { applyIdentity } from '@/mock/data'
 
 /** The refresh token and ID token (sign-out hint). The access token never leaves memory. */
@@ -55,7 +56,8 @@ export const useAuthStore = defineStore('auth', () => {
     profile.value = next
     error.value = null
     denied.value = false
-    applyIdentity({ ...next, avatarUrl: profilePictureUrl(next.id) })
+    // With a casino server the token's subject is the account id the tables name; the mock cast keeps its own.
+    applyIdentity({ ...next, id: serverAccounts ? next.id : undefined, avatarUrl: profilePictureUrl(next.id) })
     schedule(grant.expiresAt - Date.now() - MARGIN_MS)
   }
 

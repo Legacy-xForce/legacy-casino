@@ -95,7 +95,6 @@ export function serverPoker(): PokerStore {
   /** A hand of yours has ended: read your chips again once it has been shown. */
   let stale = false
 
-  const local = (userId: string) => (userId === account.me?.id ? YOU.id : userId)
   const spendable = () => Math.floor(session.spendable)
   const buyInAmount = computed(() => {
     const wanted = Math.min(POKER_RULES.maxBuyIn, Math.max(POKER_RULES.minBuyIn, Math.round(buyIn.value)))
@@ -109,7 +108,7 @@ export function serverPoker(): PokerStore {
     const mine = holes.get(board.handId)
     const reveal = (card: SeenCard): SeenCard => (isHidden(card) ? (mine?.get(card.id) ?? card) : card)
     const seats = board.seats.map((seat) => {
-      const playerId = seat.userId ? local(seat.userId) : undefined
+      const playerId = seat.userId ? seat.userId : undefined
       const isYou = playerId === YOU.id
       return {
         seat: seat.seat,
@@ -175,7 +174,7 @@ export function serverPoker(): PokerStore {
       seats: board.seats.map((seat) => ({
         ...EMPTY_SEAT,
         seat: seat.seat,
-        userId: seat.userId ? local(seat.userId) : undefined,
+        userId: seat.userId ? seat.userId : undefined,
         stack: seat.stack,
         sittingOut: seat.sittingOut,
         leaving: seat.leaving,
@@ -279,7 +278,7 @@ export function serverPoker(): PokerStore {
   // ------------------------------------------------------------ the server
 
   function keep(update: PokerUpdate) {
-    registerMembers(update.members.filter((member) => local(member.id) === member.id))
+    registerMembers(update.members)
     held.set(update.tableId, { version: update.version, board: update.board, turn: update.turn, shift: Date.now() - update.serverNow })
   }
 
@@ -476,10 +475,10 @@ export function serverPoker(): PokerStore {
     async loadHistory() {
       try {
         const next = await account.read<PokerHistoryMessage>('/api/v1/games/poker/hands')
-        registerMembers(next.members.filter((member) => local(member.id) === member.id))
+        registerMembers(next.members)
         history.value = {
           members: next.members,
-          hands: next.hands.map((hand) => ({ ...hand, seats: hand.seats.map((seat) => ({ ...seat, userId: local(seat.userId) })) })),
+          hands: next.hands.map((hand) => ({ ...hand, seats: hand.seats.map((seat) => ({ ...seat, userId: seat.userId })) })),
         }
       } catch (failure) {
         problem.value = failure instanceof Error ? failure.message : 'The casino server isn’t answering.'

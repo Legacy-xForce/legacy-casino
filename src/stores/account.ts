@@ -8,8 +8,9 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { createApiClient } from '@/lib/api/client'
 import { apiUrl, serverAccounts } from '@/lib/api/config'
-import { createLiveClient, type Watch } from '@/lib/live/client'
+import { createLiveClient, type LiveStatus, type Watch } from '@/lib/live/client'
 import type { ApiClaim, ApiLeaderboard, ApiLedgerEntry, ApiLedgerPage, ApiMe, ApiStanding, ApiStreamTicket } from '@/shared/api'
+import { applyIdentity } from '@/mock/data'
 import { useAuthStore } from './auth'
 
 export const useAccountStore = defineStore('account', () => {
@@ -19,6 +20,8 @@ export const useAccountStore = defineStore('account', () => {
   /** Why the last exchange failed; null once one succeeds. */
   const error = ref<string | null>(null)
   const claiming = ref(false)
+  /** The live connection: `offline` while something watches and it is down. */
+  const link = ref<LiveStatus>('idle')
   let loading: Promise<void> | null = null
 
   const request = createApiClient({
@@ -41,6 +44,8 @@ export const useAccountStore = defineStore('account', () => {
       request<ApiLeaderboard>('/api/v1/leaderboard'),
     ])
     me.value = next
+    // The tables name members by account id, and so does the server: one id for you everywhere.
+    applyIdentity({ id: next.id })
     entries.value = ledger.entries
     standings.value = board.standings
     error.value = null
@@ -64,6 +69,7 @@ export const useAccountStore = defineStore('account', () => {
   const connection = () =>
     (live ??= createLiveClient({
       url: apiUrl,
+      onStatus: (status) => (link.value = status),
       ticket: async () => (await request<ApiStreamTicket>('/api/v1/streams/ticket', 'POST')).ticket,
     }))
 
@@ -104,5 +110,5 @@ export const useAccountStore = defineStore('account', () => {
     }
   }
 
-  return { enabled: serverAccounts, me, entries, standings, error, claiming, load, refresh, claim, intent, watch, read, settle }
+  return { enabled: serverAccounts, me, entries, standings, error, claiming, link, load, refresh, claim, intent, watch, read, settle }
 })

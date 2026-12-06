@@ -104,11 +104,6 @@ export const useRouletteStore = defineStore('roulette', () => {
       bets.value = []
     },
     felt: (next) => (bets.value = next),
-    localOutcome: (outcome, local) => ({
-      ...outcome,
-      winners: outcome.winners.map((winner) => ({ ...winner, userId: local(winner.userId) })),
-    }),
-    localSpin: (spin) => spin,
     winnings: (outcome) => yourReturn(outcome.winners, YOU.id),
     restore(state, shown) {
       // The spin on screen joins the history when the ball lands.

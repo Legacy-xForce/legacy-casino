@@ -22,7 +22,7 @@ import GameShell from '@/components/stage/hud/GameShell.vue'
 import ResultBanner from '@/components/stage/hud/ResultBanner.vue'
 import SlideOver from '@/components/stage/hud/SlideOver.vue'
 import { tap } from '@/components/stage/hud/shell'
-import { getUser } from '@/mock/data'
+import { YOU, getUser } from '@/mock/data'
 import { cardLabel, isHidden } from '@/shared/cards'
 import { describeHand } from '@/shared/poker/describe'
 import type { PokerActionType, PokerSeatView } from '@/shared/poker/events'
@@ -239,7 +239,7 @@ const tableList = computed(() =>
     name: t.name,
     blinds: t.blinds,
     players: t.seats.filter((s) => s.userId).length,
-    mine: t.seats.some((s) => s.userId === 'u-you'),
+    mine: t.seats.some((s) => s.userId === YOU.id),
     active: t.id === game.activeTableId,
   })),
 )
