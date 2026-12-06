@@ -24,12 +24,12 @@ export const YOU: User = USERS[0]!
 export const ADMIN: User = USERS.find((user) => user.isAdmin)!
 
 /**
- * Puts the Legacy Auth account on the member the mock data calls `u-you`. The id stays
- * until a backend owns accounts.
+ * Puts the Legacy Auth account on the member the mock data calls `u-you`. The id changes
+ * only when the casino server names the account (`stores/account.ts`).
  */
-export function applyIdentity(identity: Pick<User, 'username' | 'displayName' | 'avatarUrl' | 'isAdmin'>) {
-  const { username, displayName, avatarUrl, isAdmin } = identity
-  Object.assign(you, { username, displayName, avatarUrl, isAdmin })
+export function applyIdentity(identity: Partial<Pick<User, 'id' | 'username' | 'displayName' | 'avatarUrl' | 'isAdmin'>>) {
+  // Undefined fields leave the member as it is: the token and the server each know part of it.
+  Object.assign(you, Object.fromEntries(Object.entries(identity).filter(([, value]) => value !== undefined)))
 }
 
 /** Members the casino server has named, by account id. */

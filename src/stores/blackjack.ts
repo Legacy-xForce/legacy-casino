@@ -310,15 +310,13 @@ export const useBlackjackStore = defineStore('blackjack', () => {
 
   // ------------------------------------------------------------ server
 
-  const local = (userId: string) => (userId === account.me?.id ? YOU.id : userId)
-
   function fromBoard(board: BlackjackBoard): Queued['snap'] {
     return {
       roundId: board.roundId ?? '',
       handNo: board.handNo,
       phase: board.phase,
       seats: board.seats.map((item) => {
-        const playerId = item.userId === null ? undefined : local(item.userId)
+        const playerId = item.userId === null ? undefined : item.userId
         return {
           seat: item.seat,
           playerId,
@@ -359,10 +357,10 @@ export const useBlackjackStore = defineStore('blackjack', () => {
   function take(update: BlackjackUpdate) {
     shift = Date.now() - update.serverNow
     version = update.version
-    registerMembers(update.members.filter((member) => local(member.id) === member.id))
+    registerMembers(update.members)
     seats.value = update.board.seats.map((item) => ({
       seat: item.seat,
-      userId: item.userId === null ? undefined : local(item.userId),
+      userId: item.userId === null ? undefined : item.userId,
       stack: item.stack,
       connected: item.connected,
       baseBet: item.bet,

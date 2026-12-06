@@ -129,4 +129,37 @@ describe('live client', () => {
     state.refuse = false
     await expect(client.intent('SPIN', {})).resolves.toBe('done')
   })
+
+  it('reports offline while watched and down, online once back, and idle when nobody watches', async () => {
+    vi.useFakeTimers()
+    const seen: string[] = []
+    const state = { sockets: [] as FakeLink[] }
+    const again = createLiveClient({
+      url: 'https://api.test',
+      ticket: async () => 't',
+      onStatus: (status) => seen.push(status),
+      open: async () => {
+        const link: FakeLink = { up: true, handlers: new Map() }
+        state.sockets.push(link)
+        return {
+          get connected() {
+            return link.up
+          },
+          on: (event, handler) =>
+            void link.handlers.set(event, [...(link.handlers.get(event) ?? []), handler as (payload: unknown) => void]),
+          once: (event, handler) =>
+            event === 'hello' && queueMicrotask(() => (handler as (payload: unknown) => void)({ epoch: 'e1', seq: 0 })),
+          emitWithAck: async () => ({ ok: true, seq: 1, result: 'done' }),
+          disconnect: () => drop(link),
+        } satisfies LiveSocket
+      },
+    })
+    const stop = again.watch({ events: {}, connected() {} })
+    await vi.advanceTimersByTimeAsync(0)
+    drop(state.sockets[0]!)
+    await vi.advanceTimersByTimeAsync(1000)
+    stop()
+    expect(seen).toEqual(['online', 'offline', 'online', 'idle'])
+    vi.useRealTimers()
+  })
 })

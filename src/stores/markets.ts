@@ -105,9 +105,6 @@ export const useMarketsStore = defineStore('markets', () => {
 
   // ------------------------------------------------------------ server
 
-  const local = (userId: string) => (userId === account.me?.id ? YOU.id : userId)
-  const remote = (userId: string) => (userId === YOU.id ? account.me!.id : userId)
-
   /** A server's market as the views know one, with its times on this clock. */
   function fromServer(item: ApiMarket, shift: number): Market {
     const at = (time: number | null) => (time === null ? undefined : time + shift)
@@ -116,9 +113,9 @@ export const useMarketsStore = defineStore('markets', () => {
       question: item.question,
       category: 'Inside jokes',
       status: item.status,
-      creatorId: local(item.creatorId),
-      resolverId: local(item.resolverId),
-      excludedIds: item.excludedIds.map(local),
+      creatorId: item.creatorId,
+      resolverId: item.resolverId,
+      excludedIds: item.excludedIds,
       options: item.options.map((option, index) => ({
         id: option.id,
         label: option.label,
@@ -135,16 +132,16 @@ export const useMarketsStore = defineStore('markets', () => {
       voteEndsAt: at(item.voteEndsAt),
       resolvesAt: at(item.resolvedAt),
       resolutionNote: item.resolutionNote ?? undefined,
-      declaredBy: item.declaredBy === null ? undefined : local(item.declaredBy),
+      declaredBy: item.declaredBy === null ? undefined : item.declaredBy,
       winningOptionId: item.winningOptionId ?? undefined,
-      disputedBy: item.disputedBy.map(local),
+      disputedBy: item.disputedBy,
       votes: item.yourVote ? { [YOU.id]: item.yourVote } : {},
-      comments: item.comments.map((comment) => ({ ...comment, userId: local(comment.userId), createdAt: comment.createdAt + shift })),
+      comments: item.comments.map((comment) => ({ ...comment, createdAt: comment.createdAt + shift })),
       rulings: {
-        declarerId: local(item.declarerId),
+        declarerId: item.declarerId,
         canDeclare: item.canDeclare,
         canDispute: item.canDispute,
-        jury: item.jury.map(local),
+        jury: item.jury,
         voteCount: item.voteCount,
       },
     }
@@ -156,8 +153,10 @@ export const useMarketsStore = defineStore('markets', () => {
 
   async function readAll() {
     try {
+      // Your trades carry your account id, which the account read names.
+      if (!account.me) await account.load()
       const message = await account.read<MarketsMessage>('/api/v1/markets')
-      registerMembers(message.members.filter((member) => local(member.id) === member.id))
+      registerMembers(message.members)
       markets.value = message.markets.map((item) => fromServer(item, Date.now() - message.serverNow))
       loaded.value = true
     } catch {
@@ -278,8 +277,8 @@ export const useMarketsStore = defineStore('markets', () => {
         question,
         options: labels,
         lockDays: payload.lockDays,
-        resolverId: remote(payload.resolverId),
-        excludedIds: payload.excludedIds.map(remote),
+        resolverId: payload.resolverId,
+        excludedIds: payload.excludedIds,
       }).then((failure) => {
         if (!failure) announce('MARKET_CREATED', 'You opened a new market', question)
         return failure
