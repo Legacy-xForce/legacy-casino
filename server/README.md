@@ -163,7 +163,11 @@ migration by hand.
 
 ## Container
 
-`docker build -f server/Dockerfile .` from the repository root. It applies pending
+`docker build -f server/Dockerfile .` from the repository root. CI builds it on
+pull requests that touch `server/` or `src/shared/`, and on `main` publishes
+`ghcr.io/legacy-xforce/legacy-casino-server` (`latest`, `sha-<commit>`; amd64 and
+arm64), then triggers Coolify when the repository has `COOLIFY_WEBHOOK` and
+`COOLIFY_TOKEN` (`.github/workflows/server-image.yml`). It applies pending
 migrations, then serves on `PORT` (3000). Needs `DATABASE_URL`; optional
 `AUTH_ISSUER`, `OIDC_CLIENT_ID`, `CORS_ORIGINS`, `APP_VERSION`,
 `CRAZY_ROUND_SECONDS` (at least 45), `ROULETTE_ROUND_SECONDS` (at least 35).
