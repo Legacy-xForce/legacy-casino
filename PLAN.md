@@ -157,7 +157,7 @@ Track F can run in parallel at any time. This ordering is a proposal made on
 | T-19 | ~~Phase 4 — Crazy Time 24/7 scheduler~~ | T-15 | DONE: one server wheel, a round every 120 s; a restart voids the open round and the wheel goes on (`server/test/crazytime.test.ts`, `src/stores/crazyTime.server.test.ts`); played in a browser with two members, including a reload mid-spin and a server restart (2026-12-05) |
 | T-20 | ~~Roulette server rounds (not in the original phases; shares T-19's scheduler)~~ | T-19 | DONE: one server wheel, a round every 45 s, settled with a seed committed before the bets (`server/test/roulette.test.ts`, `src/stores/roulette.server.test.ts`); played in a browser with two members, including a winner reloading mid-spin (2026-12-05) |
 | T-21 | Phase 5 — Poker server | T-15 | 10-player all-in splits exactly; no hole-card leak; second table opens without config change; hand history. DONE 2026-12-05: `server/test/poker.test.ts`, `src/stores/poker.server.test.ts`, and a local two-member browser run (hand to showdown, no card leak, reload, sit-out and return, cash-out matching the ledger, history, second table) |
-| T-22 | Deploy to `casino.legacy-group.tech`, DB container, backups (§10.3) | T-16 | healthcheck gates the deploy |
+| T-22 | Deploy to `casino.legacy-group.tech`, DB container, backups (§10.3) | T-16 | healthcheck gates the deploy. Image: `.github/workflows/server-image.yml` publishes `ghcr.io/legacy-xforce/legacy-casino-server` from `main` and triggers Coolify. Left: API hostname, Coolify service and database, secrets, back-channel logout URI, `VITE_API_URL` |
 
 ### F. Frontend track (parallel)
 
