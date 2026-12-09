@@ -30,13 +30,15 @@ export interface HubDeps {
   intents: Intents
   corsOrigins: string[]
   log: Logger
+  /** A member's first connection opened or their last one closed. */
+  onPresence?: () => void
   now?: () => number
 }
 
 const userRoom = (userId: string) => `user:${userId}`
 const sessionRoom = (sid: string) => `sid:${sid}`
 
-export function createHub(server: HttpServer, { db, tickets, sessions, intents, corsOrigins, log, now = Date.now }: HubDeps) {
+export function createHub(server: HttpServer, { db, tickets, sessions, intents, corsOrigins, log, onPresence, now = Date.now }: HubDeps) {
   const io = new Server(server, {
     serveClient: false,
     transports: ['websocket'],
@@ -106,6 +108,7 @@ export function createHub(server: HttpServer, { db, tickets, sessions, intents, 
     if (mine && mine.size >= CONNECTIONS_PER_MEMBER) io.sockets.sockets.get(mine.values().next().value!)?.disconnect(true)
     void socket.join([userRoom(userId), 'lobby'])
     keep(socket, grant)
+    if (!mine?.size) onPresence?.()
 
     // Every listener is attached before anything awaits: a client may speak at once.
     socket.on('intent', async (raw: unknown, reply: unknown) => {
@@ -140,6 +143,7 @@ export function createHub(server: HttpServer, { db, tickets, sessions, intents, 
       clearTimeout(held(socket).expiry)
       intents.forgetConnection(socket.id)
       subscribing.forget(socket.id)
+      if (!io.sockets.adapter.rooms.has(userRoom(userId))) onPresence?.()
     })
 
     socket.emit('hello', { epoch: intents.epoch, seq: intents.lastSeq(userId, clientId) } satisfies LiveHello)
@@ -161,6 +165,8 @@ export function createHub(server: HttpServer, { db, tickets, sessions, intents, 
     tell: (userId: string, event: string, payload: unknown) => void io.to(userRoom(userId)).emit(event, payload),
     /** Whether a member has a connection open. */
     online: (userId: string) => io.sockets.adapter.rooms.has(userRoom(userId)),
+    /** Every member with a connection open, by internal id. */
+    onlineIds: () => [...io.sockets.adapter.rooms.keys()].filter((room) => room.startsWith('user:')).map((room) => room.slice(5)),
     /** Closes every connection and the HTTP server under them. */
     close() {
       stopListening()

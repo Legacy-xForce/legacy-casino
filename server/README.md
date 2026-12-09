@@ -50,6 +50,9 @@ sh scripts/smoke.sh     # builds the image and boots it against an empty databas
 | `GET /api/v1/games/roulette` | `casino.read` | the same for the roulette wheel |
 | `GET /api/v1/games/blackjack` | `casino.read` | the table: seats, cards (hole card hidden), whose turn |
 | `GET /api/v1/markets`, `GET /api/v1/markets/{id}` | `casino.read` | markets, with your own trades and vote only |
+| `GET /api/v1/chat/{room}` | `casino.read` | the latest 50 messages of a room (`lobby` or a game's room) |
+| `GET /api/v1/activity` | `casino.read` | recent group activity |
+| `GET /api/v1/presence` | `casino.read` | members with a connection open, and where each says they are |
 | `GET /api/v1/state/snapshot?client=` | `casino.read` | member, open rounds, own stakes, intent position |
 | `POST /auth/backchannel-logout` | logout token | Legacy Auth ends a session |
 
@@ -100,6 +103,8 @@ hand, then loads a snapshot.
 | `BJ_BET` | `{ amount }` | the chips left |
 | `BJ_ACT`, `BJ_INSURE` (in a round) | `{ move }`, `{ take }` | the chips left |
 | `MARKET_CREATE` | `{ question, options, lockDays, resolverId, excludedIds }` | `{ marketId }` |
+| `CHAT_SEND` | `{ room, body }` (≤ 200 characters; 5 at once, then one every 2 s) | `{ id }`; everyone hears `chat:message` |
+| `PRESENCE_SET` | `{ place }` | `{}`; everyone hears `presence:update` |
 | `MARKET_BUY`, `MARKET_SELL` | `{ marketId, optionId, chips, minShares }`, `{ …, fraction, minChips }` | the chips left |
 | `MARKET_LOCK`, `MARKET_FLAG`, `MARKET_DECLARE`, `MARKET_VOTE`, `MARKET_COMMENT` | `{ marketId }`, plus `optionId`, `note` or `body` | |
 

@@ -149,6 +149,8 @@ describe('service', () => {
   it('publishes its OpenAPI document', async () => {
     const { body } = await testApp(db).call('/api/openapi.json')
     expect(Object.keys(body.paths).sort()).toEqual([
+      '/api/v1/activity',
+      '/api/v1/chat/{room}',
       '/api/v1/claims/bailout',
       '/api/v1/claims/daily',
       '/api/v1/games/blackjack',
@@ -161,6 +163,7 @@ describe('service', () => {
       '/api/v1/markets/{id}',
       '/api/v1/me',
       '/api/v1/me/ledger',
+      '/api/v1/presence',
       '/api/v1/rounds/{id}',
       '/api/v1/state/snapshot',
       '/api/v1/streams/ticket',

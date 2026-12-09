@@ -103,3 +103,14 @@ export type {
   PokerTurn,
   PokerUpdate,
 } from '../../src/shared/poker/live.ts'
+export {
+  CHAT_BODY_MAX,
+  CHAT_ROOM,
+  type ApiActivityEvent,
+  type ApiActivityList,
+  type ApiChatMessage,
+  type ApiChatPage,
+  type ApiPresence,
+  type ChatSendData,
+  type PresenceSetData,
+} from '../../src/shared/social.ts'

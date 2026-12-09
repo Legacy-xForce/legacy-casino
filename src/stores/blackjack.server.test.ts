@@ -177,7 +177,6 @@ describe('blackjack with a casino server', () => {
     finish()
     await vi.waitFor(() => expect(table.result).toBe('Win — +100 chips'))
     expect(session.visibleBalance).toBe(1100)
-    expect(session.practice).toBe(0)
   })
 
   it('drops a replayed update, and goes back to the felt when a hand is voided', async () => {

@@ -21,13 +21,22 @@ function toEnd() {
     if (box.value) box.value.scrollTop = box.value.scrollHeight
   })
 }
-function send() {
-  if (!text.value.trim()) return
-  chat.send(props.roomId, text.value)
+async function send() {
+  const body = text.value
+  if (!body.trim()) return
   text.value = ''
+  await chat.send(props.roomId, body)
+  // A message that did not go is given back to be sent again.
+  if (chat.error && !text.value) text.value = body
   toEnd()
 }
 watch(() => messages.value.length, toEnd)
+// The room's recent messages, read again when the drawer moves to another room.
+watch(
+  () => props.roomId,
+  (room) => void chat.open(room).catch(() => {}),
+  { immediate: true },
+)
 onMounted(toEnd)
 
 function clock(at: number) {
@@ -56,6 +65,7 @@ function clock(at: number) {
       </div>
       <p v-if="!messages.length" class="text-sm text-muted">No messages yet. Say hi.</p>
     </div>
+    <p v-if="chat.error" class="px-4 pb-1 text-xs text-lose" role="alert">{{ chat.error }}</p>
     <form class="flex gap-2 border-t border-line p-3" @submit.prevent="send">
       <label class="sr-only" :for="`chat-${roomId}`">Message</label>
       <input

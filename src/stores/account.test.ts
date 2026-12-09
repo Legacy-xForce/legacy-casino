@@ -83,17 +83,15 @@ describe('with a casino server', () => {
     expect([session.balance, session.loginStreak, session.dailyClaimed]).toEqual([1700, 3, true])
   })
 
-  it('keeps practice chips apart from the saved balance', async () => {
+  it('never lets the browser change the saved balance', async () => {
     const session = useSessionStore()
     const account = useAccountStore()
     await account.load()
     session.applyDelta(-200, 'Crazy Time bet')
-    expect([session.balance, session.practice]).toEqual([300, -200])
+    expect(session.balance).toBe(500)
+    expect(session.spendable).toBe(500)
     await account.load()
-    expect([session.balance, session.practice]).toEqual([300, -200])
-    session.applyDelta(-1000, 'All of it')
-    expect(session.balance).toBe(0)
-    expect(account.me!.balance).toBe(500)
+    expect([session.balance, account.me!.balance]).toEqual([500, 500])
   })
 
   it('keeps the last figures and says so when the server is gone', async () => {

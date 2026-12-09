@@ -79,21 +79,17 @@ artwork are still being removed (PLAN.md T-35).
 - `src/lib/cards.ts` — card drawing and blackjack hand totals.
 - `src/shared/roulette/` — American roulette rules, wheel maths, resolver and exact RTP table (see `PLAN.md` §7.6). Scene: `src/three/games/roulette/`, 2D wheel `src/components/fallback/Roulette2D.vue`, store `src/stores/roulette.ts`.
 
-## Realtime (Socket.IO ready)
+## Server and realtime
 
-`src/lib/realtime.ts` exports one socket-like interface with `on`, `off`, `emit`
-and `connected`:
+The app plays against `server/`: set `VITE_API_URL` (see `.env.example`). Chips,
+every game, markets, chat, activity and presence are the server's, over REST and one
+Socket.IO connection (`src/stores/account.ts`, `src/lib/live/`). Without
+`VITE_API_URL` a signed-in build refuses to start.
 
-- With no `VITE_REALTIME_URL`, a `MockSocket` emits the same event names on
-  timers: `presence:update`, `market:trade`, `crazy:round:start`,
-  `roulette:round:start`, `activity:new`, and `chat:message`. This is what the
-  screenshots use.
-- Set `VITE_REALTIME_URL` in `.env` to use `socket.io-client` against a real
-  backend instead. The stores subscribe in `registerRealtime()`
-  (`src/stores/realtime.ts`), so no view needs to change.
-
-Copy `.env.example` to `.env` to get started. Later the backend will also issue
-single-use socket tickets (the mock feed authenticates nobody).
+For UI work, screenshots and the CI browser checks, `VITE_AUTH_DISABLED=true` skips
+sign-in and the server. The stores then run on local practice data, and
+`src/lib/realtime.ts` provides a `MockSocket` that emits the same event names on
+timers. Never set it for a deployment.
 
 ## Not implemented yet
 

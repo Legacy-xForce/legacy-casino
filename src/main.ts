@@ -1,11 +1,21 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
-import { serverAccounts } from './lib/api/config'
+import { serverAccounts, serverMissing } from './lib/api/config'
 import { router } from './router'
 import { useAccountStore } from './stores/account'
 import { useAuthStore } from './stores/auth'
 import './style.css'
+
+if (serverMissing) {
+  // Nothing here can run without the server: say so, rather than showing made-up chips.
+  const notice = document.createElement('p')
+  notice.setAttribute('role', 'alert')
+  notice.style.cssText = 'font:16px system-ui;max-width:32rem;margin:20vh auto;padding:0 1rem;color:#e5e7eb'
+  notice.textContent = 'This build has no casino server. Set VITE_API_URL to the server and build again.'
+  document.getElementById('app')!.replaceChildren(notice)
+  throw new Error('VITE_API_URL is not set')
+}
 
 const app = createApp(App).use(createPinia()).use(router)
 
