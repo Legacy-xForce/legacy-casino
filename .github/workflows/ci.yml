@@ -31,7 +31,9 @@ jobs:
       - run: npm run budget
 
   a11y:
-    runs-on: ubuntu-latest
+    # Playwright's Chromium dependencies are only packaged for the LTS image;
+    # ubuntu-latest (26.04) is missing several of them.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -45,7 +47,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
-          key: chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: chromium-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('package-lock.json') }}
       - run: npx playwright-core install --with-deps chromium
         if: steps.chromium.outputs.cache-hit != 'true'
       - run: npx playwright-core install-deps chromium
@@ -53,7 +55,7 @@ jobs:
       - run: npm run a11y
 
   scenes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
@@ -67,7 +69,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
-          key: chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: chromium-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('package-lock.json') }}
       - run: npx playwright-core install --with-deps chromium
         if: steps.chromium.outputs.cache-hit != 'true'
       - run: npx playwright-core install-deps chromium
