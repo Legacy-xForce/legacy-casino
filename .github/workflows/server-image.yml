@@ -1,19 +1,19 @@
 name: Server image
 
-# Builds server/Dockerfile. Pull requests only check that it builds; main pushes
+# Builds src/server/Dockerfile. Pull requests only check that it builds; main pushes
 # ghcr.io/<owner>/legacy-casino-server (amd64 + arm64) and asks Coolify to deploy.
 
 on:
   push:
     branches: [main]
     paths:
-      - server/**
-      - src/shared/**
+      - src/server/**
+      - src/client/src/shared/**
       - .github/workflows/server-image.yml
   pull_request:
     paths:
-      - server/**
-      - src/shared/**
+      - src/server/**
+      - src/client/src/shared/**
       - .github/workflows/server-image.yml
   workflow_dispatch:
 
@@ -81,13 +81,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The context is the repository root: the image needs src/shared as well as server/.
+      # The context is the repository root: the image needs src/client/src/shared as well as src/server/.
       - name: Build ${{ matrix.arch }} image
         id: build
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: ./server/Dockerfile
+          file: ./src/server/Dockerfile
           platforms: linux/${{ matrix.arch }}
           labels: ${{ needs.prepare.outputs.labels }}
           outputs: ${{ github.event_name != 'pull_request' && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', env.IMAGE_NAME) || '' }}

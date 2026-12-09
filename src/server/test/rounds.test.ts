@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { createSeededRng } from '../../src/shared/rng.ts'
-import { spin } from '../../src/shared/explosivo/spin.ts'
+import { createSeededRng } from '../../client/src/shared/rng.ts'
+import { spin } from '../../client/src/shared/explosivo/spin.ts'
 import { LedgerType, type GameKind, type Prisma } from '../src/db.ts'
 import { post } from '../src/ledger/ledger.ts'
 import { findMismatches } from '../src/ledger/reconcile.ts'

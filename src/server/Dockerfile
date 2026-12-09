@@ -1,12 +1,12 @@
-# Build from the repository root: docker build -f server/Dockerfile .
+# Build from the repository root: docker build -f src/server/Dockerfile .
 FROM node:26-alpine AS deps
 WORKDIR /app/server
-COPY server/package.json server/package-lock.json ./
+COPY src/server/package.json src/server/package-lock.json ./
 RUN npm ci
 
 FROM deps AS build
-COPY server ./
-COPY src/shared /app/src/shared
+COPY src/server ./
+COPY src/client/src/shared /app/client/src/shared
 RUN npx prisma generate && npm run build && npm prune --omit=dev
 
 FROM node:26-alpine
@@ -15,7 +15,7 @@ WORKDIR /app/server
 COPY --from=build /app/server/node_modules ./node_modules
 COPY --from=build /app/server/dist ./dist
 COPY --from=build /app/server/prisma ./prisma
-COPY server/package.json server/prisma.config.ts ./
+COPY src/server/package.json src/server/prisma.config.ts ./
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

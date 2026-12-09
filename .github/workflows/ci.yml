@@ -17,12 +17,16 @@ jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/client
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
+          cache-dependency-path: src/client/package-lock.json
       - run: npm ci
       - run: npm run format:check
       - run: npm run typecheck
@@ -35,19 +39,23 @@ jobs:
     # ubuntu-latest (26.04) is missing several of them.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src/client
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
+          cache-dependency-path: src/client/package-lock.json
       - run: npm ci
       - name: Chromium cache
         id: chromium
         uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
-          key: chromium-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('package-lock.json') }}
+          key: chromium-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('src/client/package-lock.json') }}
       - run: npx playwright-core install --with-deps chromium
         if: steps.chromium.outputs.cache-hit != 'true'
       - run: npx playwright-core install-deps chromium
@@ -57,6 +65,9 @@ jobs:
   scenes:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: src/client
     strategy:
       # Every shard covers a slice of the same validation; one failing shard
       # should not hide the others.
@@ -81,13 +92,14 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+          cache-dependency-path: src/client/package-lock.json
       - run: npm ci
       - name: Chromium cache
         id: chromium
         uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright
-          key: chromium-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('package-lock.json') }}
+          key: chromium-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('src/client/package-lock.json') }}
       - run: npx playwright-core install --with-deps chromium
         if: steps.chromium.outputs.cache-hit != 'true'
       - run: npx playwright-core install-deps chromium
@@ -97,7 +109,7 @@ jobs:
         if: always()
         with:
           name: scene-screenshots-${{ matrix.name }}
-          path: shots
+          path: src/client/shots
           if-no-files-found: ignore
 
   server:
@@ -105,7 +117,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: server
+        working-directory: src/server
     services:
       db:
         # Thrown away with the job.
@@ -124,7 +136,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: server/package-lock.json
+          cache-dependency-path: src/server/package-lock.json
       - run: npm ci
       - run: npm run prisma:generate
       - run: npm run typecheck

@@ -1,7 +1,7 @@
 # Legacy Casino server
 
 Hono on Node, PostgreSQL through Prisma. The rules it runs are the web app's
-`../src/shared/`, re-exported by `src/shared.ts` and bundled into the build.
+`../client/src/shared/`, re-exported by `src/shared.ts` and bundled into the build.
 
 ## Run
 
@@ -84,7 +84,7 @@ Routes that change something allow a burst of 20 per member, then 5 a second.
 ## Live connection
 
 Socket.IO on the same port, WebSocket only; the wire types are
-`../src/shared/live.ts`. Connect with `auth: { ticket, clientId }`. Every
+`../client/src/shared/live.ts`. Connect with `auth: { ticket, clientId }`. Every
 connection joins `lobby` and a private channel; `subscribe` adds `market:<id>`,
 `table:<id>` or `round:<id>`. Changes are sent as `intent` with `epoch`, a rising
 `seq` and, inside a round, `roundId`; repeats, overtaken ones, ones written for a
@@ -116,7 +116,7 @@ shows that the round replays, not that the seed was fixed before the bet.
 `src/games/wheel.ts` runs a wheel everyone shares: a round commits to a seed as
 bets open, is decided from it when they close, and the next one follows. Messages
 (`<game>:open`, `bets`, `spin`, `outcome`, `paid`, `void`) are in
-`../src/shared/wheel.ts`; `paid` goes only to the winner. A round a restart
+`../client/src/shared/wheel.ts`; `paid` goes only to the winner. A round a restart
 interrupts is voided.
 
 | Wheel | Round every | Bets for | |
@@ -131,7 +131,7 @@ a 15 s betting window, which closes early once everyone seated and connected has
 bet. Decisions have 15 s plus the time it takes to watch the cards before them; a
 timeout stands, or declines insurance. Updates (`blackjack:update`, each step with
 the table as of that moment) and `blackjack:paid` are in
-`../src/shared/blackjack/live.ts`. A seat is given up after two missed hands, or
+`../client/src/shared/blackjack/live.ts`. A seat is given up after two missed hands, or
 after two minutes without a connection while it has nothing at stake. Each hand is
 dealt from six decks shuffled from the round's seed, so the revealed seed and the
 recorded moves replay it. Seats live in memory: a restart empties them and voids
@@ -139,13 +139,13 @@ the hand in play.
 
 ## Markets
 
-`src/markets.ts` keeps the books; the maths and rules are `../src/shared/markets/`.
+`src/markets.ts` keeps the books; the maths and rules are `../client/src/shared/markets/`.
 Every change locks the market's row, so each trade is priced after the one before,
 and carries the least the member will accept (`minShares`, `minChips`). Trades, new
 markets and comments are limited per member (`TRADE_LIMIT`). A timer closes
 betting, pays undisputed results after 12 h and ends votes after 24 h.
 `markets:changed` tells clients to read again; wire types are in
-`../src/shared/markets/live.ts`. Photos on results are not stored.
+`../client/src/shared/markets/live.ts`. Photos on results are not stored.
 
 `node dist/flows.js [days]` prints chips minted, kept by the games and paid by the
 market maker on each settled market (default 14 days), for reviewing `b`, the
@@ -154,7 +154,7 @@ limits and the subsidy. Run it two weeks after members start trading.
 ## Poker
 
 `src/games/poker.ts` runs the tables; wire types are in
-`../src/shared/poker/live.ts`. Intents: `POKER_JOIN`, `POKER_LEAVE`, `POKER_BACK`,
+`../client/src/shared/poker/live.ts`. Intents: `POKER_JOIN`, `POKER_LEAVE`, `POKER_BACK`,
 `POKER_ACT` (in the hand's round). Routes: `GET /api/v1/games/poker` and
 `/api/v1/games/poker/hands`. Buy-in and cash-out are ledger entries; stacks are
 saved when a hand ends. Own hole cards are sent to their owner only, and a poker
@@ -168,8 +168,8 @@ migration by hand.
 
 ## Container
 
-`docker build -f server/Dockerfile .` from the repository root. CI builds it on
-pull requests that touch `server/` or `src/shared/`, and on `main` publishes
+`docker build -f src/server/Dockerfile .` from the repository root. CI builds it on
+pull requests that touch `src/server/` or `src/client/src/shared/`, and on `main` publishes
 `ghcr.io/legacy-xforce/legacy-casino-server` (`latest`, `sha-<commit>`; amd64 and
 arm64), then triggers Coolify when the repository has `COOLIFY_WEBHOOK` and
 `COOLIFY_TOKEN` (`.github/workflows/server-image.yml`). It applies pending

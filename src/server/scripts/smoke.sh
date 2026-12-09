@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the image and boots it against an empty database: migrations, /health and a refused request.
 set -eu
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../../.."
 name=casino-smoke
 cleanup() {
   docker rm -f "$name-api" "$name-db" >/dev/null 2>&1 || true
@@ -9,7 +9,7 @@ cleanup() {
 }
 trap cleanup EXIT
 cleanup
-docker build -q -f server/Dockerfile -t "$name" . >/dev/null
+docker build -q -f src/server/Dockerfile -t "$name" . >/dev/null
 docker network create "$name" >/dev/null
 docker run -d --name "$name-db" --network "$name" -e POSTGRES_PASSWORD=smoke -e POSTGRES_DB=casino postgres:17-alpine >/dev/null
 until docker exec "$name-db" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do sleep 1; done

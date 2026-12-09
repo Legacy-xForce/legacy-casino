@@ -1,0 +1,7 @@
+**
+!src/server
+!src/client/src/shared
+src/server/node_modules
+src/server/dist
+src/server/src/generated
+src/server/.env*

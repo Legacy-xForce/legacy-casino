@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { face, Shoe } from '../../src/shared/cards.ts'
-import type { PokerHistoryMessage, PokerHoleMessage, PokerStateMessage, PokerUpdate } from '../../src/shared/poker/live.ts'
+import { face, Shoe } from '../../client/src/shared/cards.ts'
+import type { PokerHistoryMessage, PokerHoleMessage, PokerStateMessage, PokerUpdate } from '../../client/src/shared/poker/live.ts'
 import { LedgerType } from '../src/db.ts'
 import { NEXT_HAND_MS, START_MS, type DeckShoe } from '../src/games/poker.ts'
 import { post } from '../src/ledger/ledger.ts'

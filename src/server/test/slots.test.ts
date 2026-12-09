@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { CALIBRATION } from '../../src/shared/explosivo/calibration.ts'
+import { CALIBRATION } from '../../client/src/shared/explosivo/calibration.ts'
 import { decide, playSpin, registerSlots } from '../src/games/slots.ts'
 import { LedgerType } from '../src/db.ts'
 import { post } from '../src/ledger/ledger.ts'

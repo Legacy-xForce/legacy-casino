@@ -6,13 +6,16 @@
 
 A Vite + Vue 3 + TypeScript build of the Legacy Casino UI. By default everything on
 screen runs on local mock data; sign-in is real, through Legacy Auth. The backend is
-being built in [`server/`](server/README.md): with `VITE_API_URL` set, chips, the
+being built in [`src/server/`](src/server/README.md): with `VITE_API_URL` set, chips, the
 daily claim, the leaderboard, slots, Crazy Time, roulette, blackjack, the markets
 and poker come from it.
 
 ## Run
 
+The web app lives in `src/client/` and the API in `src/server/`.
+
 ```bash
+cd src/client
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck + production build
@@ -56,39 +59,39 @@ in `.env.local`; `VITE_AUTH_URL` points at another OP.
 | `/activity` | Filterable group activity feed + table chat |
 | `/games/blackjack` | 5-seat table, dealer state machine, chip tray, hit/stand/double/split, hand journal |
 | `/games/crazy-time` | 3D 54-segment wheel (SVG fallback), top slot, 8 bet spots with live presence, synchronized spin, four bonus rounds |
-| `/games/roulette` | American 38-pocket wheel, full felt (straight, split, street, corner, six line, first five, dozens, columns, even money), live presence, exact 5.26%/7.89% edges ([PLAN.md](PLAN.md) §7.6). Scene: `src/three/games/roulette/`, 2D wheel `src/components/fallback/RouletteScene.vue` |
-| `/games/slots` | Esqueleto Explosivo: 5×5 cluster pays, avalanches, multiplier ladder, Explosivo Wilds, a wild meter in free spins, ante bet and a 79.1× feature buy, in an original Día de Muertos look ([PLAN.md](PLAN.md) §7.3). Scene: `src/three/games/slots/`, 2D board `src/components/fallback/SlotsScene.vue` |
+| `/games/roulette` | American 38-pocket wheel, full felt (straight, split, street, corner, six line, first five, dozens, columns, even money), live presence, exact 5.26%/7.89% edges ([PLAN.md](PLAN.md) §7.6). Scene: `src/client/src/three/games/roulette/`, 2D wheel `src/client/src/components/fallback/RouletteScene.vue` |
+| `/games/slots` | Esqueleto Explosivo: 5×5 cluster pays, avalanches, multiplier ladder, Explosivo Wilds, a wild meter in free spins, ante bet and a 79.1× feature buy, in an original Día de Muertos look ([PLAN.md](PLAN.md) §7.3). Scene: `src/client/src/three/games/slots/`, 2D board `src/client/src/components/fallback/SlotsScene.vue` |
 | `/games/poker` | 10-seat tables, auto-seating, unlimited new tables, board/dealer button, actions |
 
 The shell has a sticky top bar with wallet pill, desktop left rail, desktop right
 sidebar (activity + chat), and a fixed mobile bottom nav. The look is retrowave
 (Jost, neon on indigo) with three themes, cycled by the palette button:
 Synthwave (default), Midnight (true black) and Vaporwave (pastel). All colours
-come from CSS token blocks in `src/style.css`; hex literals outside
+come from CSS token blocks in `src/client/src/style.css`; hex literals outside
 artwork are still being removed (PLAN.md T-35).
 
 ## Mock data & state
 
-- `src/mock/data.ts` — friends, activity, chat, tables, wheel spots; `src/mock/markets.ts` — markets, built by replaying bets.
-- `src/shared/markets/` — LMSR market maker and market rules (see `PLAN.md` §7.5).
-- `src/shared/explosivo/` — Esqueleto Explosivo rules, config and calibration record (see `PLAN.md` §7.3).
-- `src/stores/` — Pinia stores own the session/wallet, presence, chat, activity,
+- `src/client/src/mock/data.ts` — friends, activity, chat, tables, wheel spots; `src/client/src/mock/markets.ts` — markets, built by replaying bets.
+- `src/client/src/shared/markets/` — LMSR market maker and market rules (see `PLAN.md` §7.5).
+- `src/client/src/shared/explosivo/` — Esqueleto Explosivo rules, config and calibration record (see `PLAN.md` §7.3).
+- `src/client/src/stores/` — Pinia stores own the session/wallet, presence, chat, activity,
   markets, and each game. Actions already follow the plan's rules (idempotent
   claims, buy/sell at LMSR prices, buy-ins, bet accounting, payout caps) but
   settle locally instead of through a backend.
-- `src/lib/cards.ts` — card drawing and blackjack hand totals.
-- `src/shared/roulette/` — American roulette rules, wheel maths, resolver and exact RTP table (see `PLAN.md` §7.6). Scene: `src/three/games/roulette/`, 2D wheel `src/components/fallback/RouletteScene.vue`.
+- `src/client/src/lib/cards.ts` — card drawing and blackjack hand totals.
+- `src/client/src/shared/roulette/` — American roulette rules, wheel maths, resolver and exact RTP table (see `PLAN.md` §7.6). Scene: `src/client/src/three/games/roulette/`, 2D wheel `src/client/src/components/fallback/RouletteScene.vue`.
 
 ## Server and realtime
 
-The app plays against `server/`: set `VITE_API_URL` (see `.env.example`). Chips,
+The app plays against `src/server/`: set `VITE_API_URL` (see `src/client/.env.example`). Chips,
 every game, markets, chat, activity and presence are the server's, over REST and one
-Socket.IO connection (`src/stores/account.ts`, `src/lib/live/`). Without
+Socket.IO connection (`src/client/src/stores/account.ts`, `src/client/src/lib/live/`). Without
 `VITE_API_URL` a signed-in build refuses to start.
 
 For UI work, screenshots and the CI browser checks, `VITE_AUTH_DISABLED=true` skips
 sign-in and the server. The stores then run on local practice data, and
-`src/lib/realtime.ts` provides a `MockSocket` that emits the same event names on
+`src/client/src/lib/realtime.ts` provides a `MockSocket` that emits the same event names on
 timers. Never set it for a deployment.
 
 ## Not implemented yet

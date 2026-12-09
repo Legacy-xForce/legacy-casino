@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import type { ApiMarket, MarketsMessage } from '../../src/shared/markets/live.ts'
-import { MARKET_RULES } from '../../src/shared/markets/rules.ts'
+import type { ApiMarket, MarketsMessage } from '../../client/src/shared/markets/live.ts'
+import { MARKET_RULES } from '../../client/src/shared/markets/rules.ts'
 import { LedgerType, UserRole } from '../src/db.ts'
 import { post } from '../src/ledger/ledger.ts'
 import { chipFlows } from '../src/ledger/flows.ts'

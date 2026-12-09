@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { face, isHidden, Shoe } from '../../src/shared/cards.ts'
-import type { BlackjackUpdate } from '../../src/shared/blackjack/live.ts'
+import { face, isHidden, Shoe } from '../../client/src/shared/cards.ts'
+import type { BlackjackUpdate } from '../../client/src/shared/blackjack/live.ts'
 import { LedgerType } from '../src/db.ts'
 import { BETTING_MS, dealShoe, OFFLINE_MS, SHOWING_MS, type DealShoe } from '../src/games/blackjack.ts'
 import { post } from '../src/ledger/ledger.ts'

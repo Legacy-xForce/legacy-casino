@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
-import { pocketKey, WHEEL_ORDER, type Pocket } from '../../src/shared/roulette/config.ts'
+import { pocketKey, WHEEL_ORDER, type Pocket } from '../../client/src/shared/roulette/config.ts'
 import { LedgerType } from '../src/db.ts'
 import { decideRoulette, type DecideRoulette } from '../src/games/roulette.ts'
 import { post } from '../src/ledger/ledger.ts'
