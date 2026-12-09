@@ -1,4 +1,4 @@
-# Legacy Casino!
+# Legacy Casino
 
 <p align="center">
   <img alt="Legacy Casino" src="docs/brand/legacy-casino.svg" width="96">
@@ -56,8 +56,8 @@ in `.env.local`; `VITE_AUTH_URL` points at another OP.
 | `/activity` | Filterable group activity feed + table chat |
 | `/games/blackjack` | 5-seat table, dealer state machine, chip tray, hit/stand/double/split, hand journal |
 | `/games/crazy-time` | 3D 54-segment wheel (SVG fallback), top slot, 8 bet spots with live presence, synchronized spin, four bonus rounds |
-| `/games/roulette` | American 38-pocket wheel, full felt (straight, split, street, corner, six line, first five, dozens, columns, even money), live presence, exact 5.26%/7.89% edges ([PLAN.md](PLAN.md) §7.6) |
-| `/games/slots` | Esqueleto Explosivo: 5×5 cluster pays, avalanches, multiplier ladder, Explosivo Wilds, a wild meter in free spins, ante bet and a 79.1× feature buy, in an original Día de Muertos skin ([PLAN.md](PLAN.md) §7.3) |
+| `/games/roulette` | American 38-pocket wheel, full felt (straight, split, street, corner, six line, first five, dozens, columns, even money), live presence, exact 5.26%/7.89% edges ([PLAN.md](PLAN.md) §7.6). Scene: `src/three/games/roulette/`, 2D wheel `src/components/fallback/RouletteScene.vue` |
+| `/games/slots` | Esqueleto Explosivo: 5×5 cluster pays, avalanches, multiplier ladder, Explosivo Wilds, a wild meter in free spins, ante bet and a 79.1× feature buy, in an original Día de Muertos look ([PLAN.md](PLAN.md) §7.3). Scene: `src/three/games/slots/`, 2D board `src/components/fallback/SlotsScene.vue` |
 | `/games/poker` | 10-seat tables, auto-seating, unlimited new tables, board/dealer button, actions |
 
 The shell has a sticky top bar with wallet pill, desktop left rail, desktop right
@@ -70,14 +70,14 @@ artwork are still being removed (PLAN.md T-35).
 ## Mock data & state
 
 - `src/mock/data.ts` — friends, activity, chat, tables, wheel spots; `src/mock/markets.ts` — markets, built by replaying bets.
-- `src/shared/markets/` — LMSR market maker and market rules (`PLAN.md` §7.5).
+- `src/shared/markets/` — LMSR market maker and market rules (see `PLAN.md` §7.5).
 - `src/shared/explosivo/` — Esqueleto Explosivo rules, config and calibration record (see `PLAN.md` §7.3).
 - `src/stores/` — Pinia stores own the session/wallet, presence, chat, activity,
   markets, and each game. Actions already follow the plan's rules (idempotent
   claims, buy/sell at LMSR prices, buy-ins, bet accounting, payout caps) but
   settle locally instead of through a backend.
 - `src/lib/cards.ts` — card drawing and blackjack hand totals.
-- `src/shared/roulette/` — American roulette rules, wheel maths, resolver and exact RTP table (see `PLAN.md` §7.6). Scene: `src/three/games/roulette/`, 2D wheel `src/components/fallback/Roulette2D.vue`, store `src/stores/roulette.ts`.
+- `src/shared/roulette/` — American roulette rules, wheel maths, resolver and exact RTP table (see `PLAN.md` §7.6). Scene: `src/three/games/roulette/`, 2D wheel `src/components/fallback/RouletteScene.vue`.
 
 ## Server and realtime
 
