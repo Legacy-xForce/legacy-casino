@@ -92,7 +92,6 @@ describe('slots with a casino server', () => {
     expect(game.outcome).toEqual(round)
     expect(session.visibleBalance).toBe(400 + round.win)
     expect(session.history.map((entry) => entry.label)).toEqual(['Win', 'Bet'])
-    expect(session.practice).toBe(0)
     detach()
   })
 
@@ -104,7 +103,7 @@ describe('slots with a casino server', () => {
     expect(live.intent).toHaveBeenLastCalledWith('SPIN', { bet: 100, mode: 'ante' }, undefined)
   })
 
-  it('bets only saved chips, never practice ones', () => {
+  it('bets only the server’s chips', () => {
     const [game, session] = [useExplosivoStore(), useSessionStore()]
     session.applyDelta(100_000, 'Practice win')
     expect(session.spendable).toBe(500)

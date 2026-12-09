@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A new push makes the run for the old one pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -25,6 +30,28 @@ jobs:
       - run: npm run build
       - run: npm run budget
 
+  a11y:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Chromium cache
+        id: chromium
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright-core install --with-deps chromium
+        if: steps.chromium.outputs.cache-hit != 'true'
+      - run: npx playwright-core install-deps chromium
+        if: steps.chromium.outputs.cache-hit == 'true'
+      - run: npm run a11y
+
   scenes:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -35,8 +62,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Chromium cache
+        id: chromium
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright-core install --with-deps chromium
-      - run: npm run a11y
+        if: steps.chromium.outputs.cache-hit != 'true'
+      - run: npx playwright-core install-deps chromium
+        if: steps.chromium.outputs.cache-hit == 'true'
       - run: npm run validate -- --software --shots shots
       - uses: actions/upload-artifact@v7
         if: always()

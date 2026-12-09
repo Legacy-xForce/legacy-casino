@@ -1,8 +1,8 @@
 # Legacy Casino — working notes
 
-Vue 3 + TypeScript + Vite + Pinia + Tailwind 4 + three.js 0.187. The web app runs
-on local mock data unless `VITE_API_URL` points it at `server/` (chips, claims,
-standings, slots, Crazy Time, roulette, blackjack, markets and poker). Plan: `PLAN.md` is the single plan
+Vue 3 + TypeScript + Vite + Pinia + Tailwind 4 + three.js 0.187. The web app needs
+`VITE_API_URL` to reach `server/` (chips, claims, standings, every game, markets,
+chat, activity and presence). Only `VITE_AUTH_DISABLED=true` runs it on local mock data. Plan: `PLAN.md` is the single plan
 (status, ordered roadmap, spec). Read its §0 first; keep §S and §R current.
 
 ## Commands

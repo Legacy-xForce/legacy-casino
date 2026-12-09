@@ -10,7 +10,8 @@ afterAll(() => {
 })
 
 it('the mock feed publishes rounds the store can settle, landing on the winner', async () => {
-  const { socket } = await import('./realtime')
+  const { createMockSocket } = await import('./realtime')
+  const socket = createMockSocket()
   const rounds: CrazyRoundPayload[] = []
   socket.on('crazy:round:start', (payload: CrazyRoundPayload) => rounds.push(payload))
   vi.advanceTimersByTime(32_000 * 60)

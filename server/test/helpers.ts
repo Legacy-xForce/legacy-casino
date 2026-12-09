@@ -9,6 +9,7 @@ import { createMarkets, registerMarkets } from '../src/markets.ts'
 import { createPokerRoom, registerPoker, type DeckShoe } from '../src/games/poker.ts'
 import { createRouletteTable, registerRoulette, type DecideRoulette } from '../src/games/roulette.ts'
 import { createCrazyTable, registerCrazyTime, type DecideCrazy } from '../src/games/crazytime.ts'
+import { createSocial, registerSocial } from '../src/social.ts'
 import { createIntents } from '../src/live/intents.ts'
 import { createDb, UserRole, type Db } from '../src/db.ts'
 import { silentLogger } from '../src/log.ts'
@@ -105,13 +106,18 @@ export function testApp(
   registerRoulette(intents, roulette)
   /** Members this test treats as without a connection. */
   const offline = new Set<string>()
+  /** Internal ids this test treats as connected, for presence. */
+  const online = new Set<string>()
   const blackjack = createBlackjackTable({ ...deps, shoe, live: { ...deps.live, online: (userId) => !offline.has(userId) } })
   registerBlackjack(intents, blackjack)
   const poker = createPokerRoom({ ...deps, shoe: deck, live: { ...deps.live, online: (userId) => !offline.has(userId) } })
   registerPoker(intents, poker)
   const markets = createMarkets(deps)
   registerMarkets(intents, markets)
+  const social = createSocial({ ...deps, online: () => [...online] })
+  registerSocial(intents, social)
   const app = createApp({
+    social,
     games: { crazy, roulette, blackjack, poker },
     markets,
     db,
@@ -142,6 +148,8 @@ export function testApp(
     blackjack,
     poker,
     markets,
+    social,
+    online,
     offline,
     sent,
     call,

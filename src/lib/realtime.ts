@@ -14,6 +14,10 @@ export interface RealtimeSocket {
   emit(event: string, payload?: unknown): void
 }
 
+/**
+ * A stand-in for the server, for UI work with sign-in off (`VITE_AUTH_DISABLED`). With a
+ * server the app listens to its live connection instead (`stores/account.ts`).
+ */
 class MockSocket implements RealtimeSocket {
   connected = true
   private handlers = new Map<string, Set<Handler>>()
@@ -99,45 +103,4 @@ class MockSocket implements RealtimeSocket {
   }
 }
 
-/**
- * The real client, fetched only when a backend is configured so the mock build does
- * not carry it. Calls made before it arrives are applied in order.
- */
-class LazySocket implements RealtimeSocket {
-  private client: RealtimeSocket | null = null
-  private queue: ((client: RealtimeSocket) => void)[] = []
-
-  constructor(url: string) {
-    void import('socket.io-client').then(({ io }) => {
-      const client = io(url, { transports: ['websocket'], autoConnect: true }) as RealtimeSocket
-      this.client = client
-      this.queue.splice(0).forEach((run) => run(client))
-    })
-  }
-
-  get connected() {
-    return this.client?.connected ?? false
-  }
-
-  private run(call: (client: RealtimeSocket) => void) {
-    if (this.client) call(this.client)
-    else this.queue.push(call)
-  }
-
-  on(event: string, handler: Handler) {
-    this.run((client) => client.on(event, handler))
-  }
-
-  off(event: string, handler: Handler) {
-    this.run((client) => client.off(event, handler))
-  }
-
-  emit(event: string, payload?: unknown) {
-    this.run((client) => client.emit(event, payload))
-  }
-}
-
-const url = (import.meta.env.VITE_REALTIME_URL as string | undefined)?.trim()
-
-export const isMockRealtime = !url
-export const socket: RealtimeSocket = url ? new LazySocket(url) : new MockSocket()
+export const createMockSocket = (): RealtimeSocket => new MockSocket()

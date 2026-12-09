@@ -129,7 +129,7 @@ describe('roulette with a casino server', () => {
     await vi.waitFor(() => expect(game.roundId).toBe('round-2'))
     expect(session.visibleBalance).toBe(1350)
     expect(game.lastResult).toMatchObject({ winningPocket: 17, won: 360, stake: 10, multiplier: 36 })
-    expect([session.practice, game.bettingOpen, game.bets]).toEqual([0, true, []])
+    expect([game.bettingOpen, game.bets]).toEqual([true, []])
     detach()
   })
 

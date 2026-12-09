@@ -82,6 +82,15 @@ const rooms: Record<string, { id: string; name: string }> = {
 }
 const room = computed(() => rooms[String(route.name)] ?? { id: 'lobby', name: 'Lobby' })
 
+// Others see where you are. A failed send only leaves the old place showing.
+watch(
+  () => [room.value.name, account.link] as const,
+  ([name, link]) => {
+    if (account.enabled && link === 'online') void account.intent('PRESENCE_SET', { place: name }).catch(() => {})
+  },
+  { immediate: true },
+)
+
 const THEMES: { id: Theme; name: string }[] = [
   { id: 'synthwave', name: 'Synthwave' },
   { id: 'midnight', name: 'Midnight' },
@@ -222,8 +231,8 @@ onUnmounted(() => {
             <span v-if="!compact" class="flex-1 text-left">{{ THEMES[themeIndex]!.name }}</span>
           </button>
           <p v-if="!compact" class="flex items-center gap-2 px-3 pt-2 text-xs text-muted" :title="`Last event: ${realtime.lastEvent}`">
-            <span class="size-1.5 rounded-full bg-win" aria-hidden="true" />
-            {{ realtime.mock ? 'Mock feed' : 'Connected'
+            <span class="size-1.5 rounded-full" :class="realtime.mock || realtime.connected ? 'bg-win' : 'bg-lose'" aria-hidden="true" />
+            {{ realtime.mock ? 'Practice feed' : realtime.connected ? 'Connected' : 'Reconnecting…'
             }}<template v-if="realtime.lastEvent !== '—'"> · {{ realtime.lastEvent }}</template>
           </p>
         </div>

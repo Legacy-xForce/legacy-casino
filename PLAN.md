@@ -56,9 +56,9 @@ Checks run on 2026-12-05 on branch `feat/server-games`:
 | Blackjack server table: seats, betting window, turns, insurance, splits, disconnects | DONE | `server/test/blackjack.test.ts` |
 | Markets server: trading, price history, resolution, disputes, jury, admin fallback, chip flow report | DONE | `server/test/markets.test.ts` |
 | Poker server tables: private hole cards, side pots, several tables, timers, sit-out, hand history | DONE | `server/test/poker.test.ts`, `src/stores/poker.server.test.ts` |
+| Chat, group activity, presence (`server/src/social.ts`): chat as `CHAT_SEND`, activity read back from settled rounds, claims and markets (big win: one per member per 10 min), presence from live connections | DONE | `server/test/social.test.ts`, `src/stores/social.server.test.ts` |
 
-MISSING: game and market routes and intents, chat, activity and presence,
-metrics, FCM, admin tools, deployment.
+MISSING: metrics, FCM, admin tools, deployment.
 
 Sign-in (2026-12-05) is browser-only: code + PKCE as public client `casino-spa`
 (`src/lib/auth/`, `src/stores/auth.ts`, `src/stores/auth.test.ts`), access token
@@ -69,17 +69,21 @@ against a local `legacy-auth`; `casino-spa` is enabled in production
 
 With `VITE_API_URL` set and sign-in on (`src/lib/api/`, `src/stores/account.ts`,
 `account.test.ts`), balance, net worth, streak, daily claim, bailout, wallet
-history, the leaderboard, slot rounds, Crazy Time, roulette, blackjack, markets and poker are the server's. Activity, chat and
-presence stay mock: their chips show on top of the saved balance as practice
-play and are dropped on reload. Seen end to end on 2026-12-05 with a local
+history, the leaderboard, slot rounds, Crazy Time, roulette, blackjack, markets and poker are the server's. Chat, activity and presence are the server's too. Seen end to end on 2026-12-05 with a local
 `legacy-auth`, the server and the web app (real OIDC access tokens accepted; two
 members; claim kept across a reload; server stopped shows a notice). Production
-builds set no `VITE_API_URL`.
+builds must set `VITE_API_URL`: a signed-in build without it refuses to start
+(`serverMissing`, `src/main.ts`).
 
-Realtime: `src/lib/realtime.ts` switches from a `MockSocket` to
-`socket.io-client` when `VITE_REALTIME_URL` is set.
+Realtime: one connection, opened by `src/stores/account.ts` (`src/lib/live/`);
+`VITE_REALTIME_URL` is gone. With `VITE_AUTH_DISABLED=true` (UI work, CI browser
+checks) there is no server, and `src/lib/realtime.ts`'s `MockSocket` plus the local
+mock stores stand in. That is the only place mocks remain. Not yet seen in a
+browser against a real server since the chat, activity and presence change
+(2026-12-09): covered by `server/test/social.test.ts` and
+`src/stores/social.server.test.ts`.
 
-### S.2 Games (frontend, local mock)
+### S.2 Games (rules and local stores; the server decides when one is configured)
 
 | Game | Rules `src/shared/` | Store | 2D | 3D | Gaps against spec |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -98,7 +102,7 @@ Realtime: `src/lib/realtime.ts` switches from a `MockSocket` to
 | Leaderboard by sell-now net worth, best multiplier, win rate | PARTIAL | others come from `src/mock/standings.ts` |
 | Daily claim + streak | DONE (client mock) | Europe/Rome day, streak reset: `src/shared/economy.ts` + tests; claims are not persisted and the server must enforce them (T-13) |
 | Bailout (100 chips at balance 0) | DONE (client mock) | once per Rome day; `economy.test.ts`, `stores/session.test.ts` |
-| Activity feed, table chat | DONE (mock) | big-win limit tested (`stores/activity.test.ts`); server must enforce it |
+| Activity feed, table chat | DONE | server's (`server/src/social.ts`); the browser announces nothing. Mock only with sign-in off (`stores/activity.test.ts`) |
 | Shell: desktop rail, mobile bottom nav, wallet pill, social drawer, profile popover | DONE | `ProfileButton.vue` beside the chat button: identity, place, net worth, streak, account settings, logout |
 | Profile pictures, animated included | PARTIAL | `AvatarImage.vue` (first frame held under reduced motion); only the signed-in member has one until a server provides the others' |
 | Themes Synthwave / Midnight / Vaporwave | DONE | CSS blocks in `src/style.css`; contrast test `src/style.contrast.test.ts` |

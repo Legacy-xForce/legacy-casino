@@ -151,7 +151,6 @@ describe('Crazy Time with a casino server', () => {
     await vi.waitFor(() => expect(game.roundId).toBe('round-2'))
     expect(session.visibleBalance).toBe(2000)
     expect(game.lastResult).toMatchObject({ winningSpot: 'TEN', won: 1100, stake: 100 })
-    expect(session.practice).toBe(0)
     expect([game.bettingOpen, game.bets]).toEqual([true, []])
     detach()
   })

@@ -35,19 +35,16 @@ export const useSessionStore = defineStore('session', () => {
   const user = YOU
   const account = useAccountStore()
   const server = account.enabled
-  /**
-   * On mock data, the whole balance. With a server, only what practice play has
-   * added on top of its figure: games are still decided in the browser, so their
-   * chips are never saved and a reload drops them.
-   */
-  const own = ref(server ? 0 : 12480)
+  /** Practice chips, for UI work with sign-in off. With a server the balance is only ever its figure. */
+  const own = ref(12480)
   const balance = computed({
-    get: () => Math.max(0, (account.me?.balance ?? 0) + own.value),
-    set: (value: number) => (own.value = value - (account.me?.balance ?? 0)),
+    get: () => (server ? (account.me?.balance ?? 0) : Math.max(0, own.value)),
+    set: (value: number) => {
+      if (!server) own.value = value
+    },
   })
-  const practice = computed(() => (server ? own.value : 0))
-  /** What a bet in a game the server runs may use: saved chips only, never practice ones. */
-  const spendable = computed(() => (server ? (account.me?.balance ?? 0) : balance.value))
+  /** What a bet may use. */
+  const spendable = balance
   /** Sell-now value of open positions: the server's, or else what the markets store writes. */
   const mockMarketValue = ref(0)
   const marketValue = computed({
@@ -118,6 +115,8 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   function applyDelta(amount: number, label: string, options?: { defer?: string }) {
+    // With a server, chips move there and come back as its figures.
+    if (server) return
     const before = balance.value
     own.value += Math.max(0, before + amount) - before
     const applied = balance.value - before
@@ -197,7 +196,6 @@ export const useSessionStore = defineStore('session', () => {
     balance,
     spendable,
     visibleBalance,
-    practice,
     marketValue,
     tableChips,
     netWorth,
