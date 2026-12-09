@@ -1,4 +1,4 @@
-# Legacy Casino
+# Legacy Casino!
 
 <p align="center">
   <img alt="Legacy Casino" src="docs/brand/legacy-casino.svg" width="96">
